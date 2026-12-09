@@ -21,14 +21,17 @@ func _run() -> void:
 	_shop = _scene.world_shop
 	_player.frozen = true
 	_player.release_mouse()
-	_player.position = Vector3(2.42, 0.0, 0.62)
-	_player.look_at_point(Vector3(3.0, 1.18, -2.05))
+	_shop.view.interactor.set_physics_process(false)
+	_shop.view.interactor.focus_part(null)
+	_player.position = Vector3(2.65, 0.0, 0.10)
+	_player.camera.fov = 57.0
+	_player.look_at_point(Vector3(3.35, 1.38, -2.05))
 	_shop.ask("Show me your best weapons.")
-	await create_timer(1.05).timeout
+	await create_timer(0.55).timeout
 	await _snap("world-shop-stream-1.png")
-	await create_timer(0.62).timeout
+	await create_timer(0.65).timeout
 	await _snap("world-shop-stream-2.png")
-	await create_timer(1.9).timeout
+	await create_timer(1.35).timeout
 	await _snap("world-shop-stream-3.png")
 	var sword := _shop.view.statement_node("sword")
 	if sword != null:
@@ -45,5 +48,7 @@ func _run() -> void:
 
 func _snap(file_name: String) -> void:
 	await process_frame
-	root.get_texture().get_image().save_png("res://docs/shots/" + file_name)
+	var image := root.get_texture().get_image()
+	if image.get_width() != 1280: image.resize(1280, roundi(1280.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+	image.save_png("res://docs/shots/" + file_name)
 	print("shot: " + file_name)

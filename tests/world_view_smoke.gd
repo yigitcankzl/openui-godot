@@ -39,6 +39,13 @@ func _run() -> void:
 	streamed.end_stream()
 	assert(streamed.last_result.get("errors", []).is_empty(), "stream ended with errors: %s" % JSON.stringify(streamed.last_result.get("errors", [])))
 	assert(streamed.rendered_node_count() >= 9, "world parts did not all appear")
+	var sword := streamed.statement_node("sword")
+	var shield := streamed.statement_node("shield")
+	var potion := streamed.statement_node("potion")
+	assert(sword.position.z > 0.0 and shield.position.z > 0.0, "counter items were not brought toward the player")
+	assert(sword.position.x < shield.position.x and shield.position.x < potion.position.x, "counter items lost their spaced arc")
+	var tag_props: Dictionary = sword.get_node("PriceTag").props
+	assert(str(tag_props.get("text", "")) == "Iron Sword" and int(tag_props.get("price", 0)) == 60, "price tag data was not readable item data")
 
 	var fresh := _make_view()
 	fresh.set_program(source)
@@ -54,6 +61,7 @@ func _run() -> void:
 	assert(bool(_stock[0].owned), "buy action did not update stock ownership")
 	assert(_inventory.size() == 2, "buy action did not add inventory item")
 	assert(str(streamed.statement_node("sword").get_meta("openui_props", {}).get("owned", false)) == "true", "item did not become owned")
+	assert(bool(sword.call("is_lifted")), "owned item did not lift toward the player's hand")
 	print("world view smoke: OK (parts %d, gold %d)" % [streamed.rendered_node_count(), _gold])
 	quit(0)
 
@@ -67,6 +75,11 @@ func _make_view() -> OpenUIWorldView:
 	var view := OpenUIWorldView.new()
 	view.interaction_enabled = false
 	root.add_child(view)
+	var hand := Marker3D.new()
+	hand.name = "TestHandAnchor"
+	hand.position = Vector3(0.2, 0.2, 0.4)
+	root.add_child(hand)
+	view.register_anchor("hand", hand)
 	view.register_tool("get_player", func(_args: Dictionary) -> Variant:
 		return {"gold": _gold, "hp": 72, "max_hp": 100, "inventory": _inventory.duplicate(true)})
 	view.register_tool("get_shop_stock", func(_args: Dictionary) -> Variant:

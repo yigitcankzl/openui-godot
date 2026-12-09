@@ -65,6 +65,8 @@ class WorldPart extends Node3D:
 			return
 		var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.tween_property(self, "scale", scale * 0.05, 0.16)
+		tween.parallel().tween_property(self, "position:z", position.z + 0.62, 0.22)
+		tween.parallel().tween_property(self, "rotation:y", rotation.y + 0.34, 0.22)
 		tween.tween_callback(queue_free)
 
 	func set_focused(on: bool) -> void:
@@ -107,6 +109,21 @@ class ContainerPart extends WorldPart:
 class CounterPart extends ContainerPart:
 	func _init() -> void: _kind = "Counter"
 
+	func layout(parts: Array[Node3D], keys: Array[String]) -> void:
+		var merchandise := 0
+		for part in parts:
+			if part.has_method("shop_slot_position"): merchandise += 1
+		var slot := 0
+		for i in parts.size():
+			var part := parts[i]
+			if part.has_method("shop_slot_position"):
+				part.call("shop_slot_position", slot, merchandise, spacing)
+				slot += 1
+			elif part.has_method("shop_coin_position"):
+				part.call("shop_coin_position", merchandise)
+			else:
+				part.position = Vector3((i - (parts.size() - 1) * 0.5) * spacing, 0, 0)
+
 
 class ShelfPart extends ContainerPart:
 	func _init() -> void: _kind = "Shelf"
@@ -128,13 +145,14 @@ class ItemPart extends WorldPart:
 	var _visual := Node3D.new()
 	var _tag: PriceTagPart
 	var _asset_key := ""
+	var _lifted := false
 
 	func _ready() -> void:
 		_visual.name = "Model"
 		add_child(_visual)
 		_tag = PriceTagPart.new()
 		_tag.name = "PriceTag"
-		_tag.position = Vector3(0.25, 0.28, 0.16)
+		_tag.position = Vector3(0.0, 0.05, 0.42)
 		add_child(_tag)
 		var body := StaticBody3D.new()
 		body.collision_layer = 8
@@ -157,9 +175,34 @@ class ItemPart extends WorldPart:
 			_build_model(key)
 		if _tag != null:
 			_tag.configure({
-				"text": "OWNED" if bool(next.get("owned", false)) else str(next.get("name", "Item")),
+				"text": str(next.get("name", "Item")),
 				"price": 0 if bool(next.get("owned", false)) else next.get("price", 0),
+				"owned": bool(next.get("owned", false)),
 			})
+
+	func shop_slot_position(index: int, count: int, slot_spacing: float) -> void:
+		if _lifted: return
+		var spread := minf(slot_spacing, 0.78)
+		var x := (index - (count - 1) * 0.5) * spread
+		var arc := [0.12, 0.28, 0.28, 0.12]
+		var z := float(arc[mini(index, arc.size() - 1)])
+		position = Vector3(x, 0.02, z)
+		rotation = Vector3(0, deg_to_rad(float(index - (count - 1) * 0.5) * 4.0), 0)
+
+	func shop_coin_position(count: int) -> void:
+		position = Vector3(1.23 if count < 4 else 1.42, 0.02, 0.23)
+
+	func is_lifted() -> bool:
+		return _lifted
+
+	func lift_to_hand(hand: Node3D) -> void:
+		if _lifted or hand == null: return
+		_lifted = true
+		var target := hand.global_transform
+		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(self, "global_position", target.origin, 0.48)
+		tween.parallel().tween_property(self, "global_rotation", target.basis.get_euler() + Vector3(-0.25, 0.0, -0.35), 0.48)
+		tween.parallel().tween_property(self, "scale", Vector3.ONE * 0.72, 0.48)
 
 	func appear() -> void:
 		if not is_inside_tree(): return
@@ -212,13 +255,13 @@ class ItemPart extends WorldPart:
 
 	func _model_config(key: String) -> Dictionary:
 		if key.contains("shield"):
-			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.42, "offset": Vector3(0, 0.22, 0), "rotation": Vector3(PI * 0.5, 0, 0)}
+			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.34, "offset": Vector3(0, 0.18, 0), "rotation": Vector3(PI * 0.5, 0, 0)}
 		if key.contains("potion") or key.contains("heal"):
-			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.42, "offset": Vector3(0, 0.12, 0), "rotation": Vector3.ZERO}
+			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.34, "offset": Vector3(0, 0.12, 0), "rotation": Vector3.ZERO}
 		if key.contains("helm"):
 			return {"path": CHARACTERS + "Barbarian.glb", "scale": 1.05, "offset": Vector3(0, 0.1, 0), "rotation": Vector3.ZERO, "helmet": true}
 		if key.contains("sword") or key.contains("blade") or key.contains("dagger"):
-			return {"path": ITEMS + "sword_1handed.gltf", "scale": 0.46, "offset": Vector3(0, 0.3, 0), "rotation": Vector3(0, 0, deg_to_rad(-42.0))}
+			return {"path": ITEMS + "sword_1handed.gltf", "scale": 0.34, "offset": Vector3(0, 0.22, 0), "rotation": Vector3(0, 0, deg_to_rad(-38.0))}
 		return {"path": DUNGEON + "box_small.gltf.glb", "scale": 0.34, "offset": Vector3(0, 0.14, 0), "rotation": Vector3.ZERO}
 
 	func _dust() -> void:
@@ -247,11 +290,13 @@ class ItemPart extends WorldPart:
 
 class PriceTagPart extends WorldPart:
 	var _label := Label3D.new()
+	var _paper: MeshInstance3D
 
 	func _ready() -> void:
 		var paper := MeshInstance3D.new()
+		_paper = paper
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.5, 0.26, 0.018)
+		mesh.size = Vector3(0.56, 0.19, 0.018)
 		paper.mesh = mesh
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color("ddc38b")
@@ -259,10 +304,11 @@ class PriceTagPart extends WorldPart:
 		paper.material_override = material
 		add_child(paper)
 		_label.position.z = 0.012
-		_label.pixel_size = 0.00165
-		_label.font_size = 32
+		_label.pixel_size = 0.0011
+		_label.font_size = 31
 		_label.modulate = Color("39291d")
-		_label.outline_size = 0
+		_label.outline_size = 3
+		_label.outline_modulate = Color(1, 0.9, 0.62, 0.6)
 		add_child(_label)
 		configure(props)
 
@@ -270,27 +316,47 @@ class PriceTagPart extends WorldPart:
 		super.configure(next)
 		if _label == null: return
 		var price := int(next.get("price", 0))
-		_label.text = "%s\n%s" % [str(next.get("text", "")), ("%dg" % price) if price > 0 else ""]
+		var text := str(next.get("text", ""))
+		var owned := bool(next.get("owned", false))
+		_label.text = "%s · %dg" % [text, price] if not owned else "%s · SOLD" % text
+		_label.modulate = Color("a7382d") if owned else Color("39291d")
+		if _paper != null:
+			var material := _paper.material_override as StandardMaterial3D
+			if material != null: material.albedo_color = Color("d7a86a") if owned else Color("ead5a1")
 
 
 class SayPart extends WorldPart:
+	var _bubble := MeshInstance3D.new()
 	var _label := Label3D.new()
 
 	func _ready() -> void:
+		_bubble.name = "SpeechBubble"
+		var bubble_mesh := QuadMesh.new()
+		bubble_mesh.size = Vector2(1.86, 0.46)
+		_bubble.mesh = bubble_mesh
+		var bubble_material := StandardMaterial3D.new()
+		bubble_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bubble_material.albedo_color = Color(0.12, 0.06, 0.035, 0.92)
+		bubble_material.roughness = 0.9
+		bubble_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bubble_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_bubble.material_override = bubble_material
+		_bubble.position = Vector3(0, 2.58, 0.025)
+		add_child(_bubble)
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_label.no_depth_test = true
-		_label.pixel_size = 0.0020
-		_label.font_size = 42
-		_label.outline_size = 14
+		_label.pixel_size = 0.0016
+		_label.font_size = 36
+		_label.outline_size = 5
 		_label.outline_modulate = Color(0.08, 0.04, 0.02, 0.92)
 		_label.modulate = Color("fff0c9")
-		_label.position.y = 2.45
+		_label.position = Vector3(0, 2.58, 0.045)
 		add_child(_label)
 		configure(props)
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
-		if _label != null: _label.text = "%s: “%s”" % [str(next.get("speaker", "")), str(next.get("text", ""))]
+		if _label != null: _label.text = "%s\n%s" % [str(next.get("speaker", "")).to_upper(), str(next.get("text", ""))]
 
 
 class CoinPilePart extends WorldPart:

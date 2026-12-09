@@ -435,9 +435,11 @@ func _build_npcs_and_surfaces() -> void:
 		frame.rotation.x = deg_to_rad(-14.0)
 		_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _flat(Color("a26c43"), 0.9), false)
 	brom = TavernNPC.make("Brom", "Blacksmith", "brom")
-	brom.position = Vector3(4.92, 0.0, -3.18)
+	brom.position = Vector3(4.75, 0.0, -3.18)
 	brom.surface = shop
 	add_child(brom)
+	if use_world_shop:
+		for label in brom.find_children("*", "Label3D", true, false): label.visible = false
 	_collider(brom.position + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8))
 	if use_world_shop:
 		world_shop = TavernWorldShop.new()
@@ -460,6 +462,7 @@ func _build_npcs_and_surfaces() -> void:
 		world_shop.view.register_anchor("counter", counter_anchor)
 		world_shop.view.register_anchor("shelf", shelf_anchor)
 		world_shop.view.register_anchor("brom", brom)
+		_build_world_shop_dressing()
 	_surfaces.clear()
 	_surfaces.append(board)
 	if not use_world_shop: _surfaces.append(shop)
@@ -479,8 +482,46 @@ func _build_player() -> void:
 	player.collision_layer = 2
 	add_child(player)
 	player.look_at_point(Vector3(0, 1.4, -3.0))
+	if world_shop != null:
+		var hand := Marker3D.new()
+		hand.name = "ShopHandAnchor"
+		hand.position = Vector3(0.23, -0.24, -0.78)
+		player.camera.add_child(hand)
+		world_shop.view.register_anchor("hand", hand)
 	player.pointer_button.connect(_pointer_button)
 	player.interact_pressed.connect(_interact)
+
+
+func _build_world_shop_dressing() -> void:
+	# The counter reads as a place where a smith laid out wares: a small rack
+	# catches the weapons, while a candle and a warm backlight separate metal
+	# silhouettes from Brom and the room.
+	var rack := _flat(Color("4b2924"), 0.76)
+	_box(Vector3(2.82, 1.16, -2.39), Vector3(1.92, 0.08, 0.10), rack, false)
+	for x: float in [2.0, 2.82, 3.64]:
+		_box(Vector3(x, 1.36, -2.39), Vector3(0.07, 0.42, 0.07), rack, false)
+		_box(Vector3(x, 1.58, -2.39), Vector3(0.16, 0.06, 0.09), _flat(Color("b77a42"), 0.72), false)
+	_model("candle_lit", Vector3(1.43, 1.17, -1.92), 0.0, 0.27)
+	var lantern_light := OmniLight3D.new()
+	lantern_light.name = "ShopCounterLantern"
+	lantern_light.light_color = Color("ffd18a")
+	lantern_light.light_energy = 2.3
+	lantern_light.omni_range = 3.8
+	lantern_light.omni_attenuation = 1.1
+	lantern_light.shadow_enabled = true
+	lantern_light.shadow_bias = 0.045
+	lantern_light.shadow_normal_bias = 0.65
+	lantern_light.position = Vector3(1.43, 1.55, -1.92)
+	add_child(lantern_light)
+	var rim := OmniLight3D.new()
+	rim.name = "ShopItemRim"
+	rim.light_color = Color("a8c5ff")
+	rim.light_energy = 1.15
+	rim.omni_range = 3.0
+	rim.omni_attenuation = 1.6
+	rim.shadow_enabled = false
+	rim.position = Vector3(3.0, 1.82, -2.92)
+	add_child(rim)
 
 
 # ---------------------------------------------------------------- pointer and interaction

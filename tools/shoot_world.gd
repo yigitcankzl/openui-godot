@@ -13,22 +13,26 @@ func _run() -> void:
 	root.add_child(scene)
 	await create_timer(0.6).timeout
 	var player: TavernPlayer = scene.player
+	var world_shop: TavernWorldShop = scene.world_shop
 	player.release_mouse()
 	player.frozen = true
-	player.position = Vector3(3.0, 0, -0.65)
-	player.look_at_point(Vector3(3.0, 1.42, -2.38))
+	world_shop.view.interactor.set_physics_process(false)
+	world_shop.view.interactor.focus_part(null)
+	player.position = Vector3(2.65, 0, 0.10)
+	player.camera.fov = 57.0
+	player.look_at_point(Vector3(3.35, 1.38, -2.05))
 	scene.talk_to(scene.brom, "What do you have for sale?")
-	await scene.shop.answered
+	await world_shop.answered
 	await create_timer(0.2).timeout
 	await _snap("/tmp/world-buy-before.png")
-	_button(scene.shop, "Buy").pressed.emit()
+	world_shop.view.activate("sword")
 	await create_timer(0.14).timeout
 	await _snap("res://docs/shots/world-buy.png")
-	await create_timer(0.7).timeout
+	await create_timer(0.75).timeout
 	await _snap("/tmp/world-followup-before.png")
 	scene.talk_to(scene.brom, "Only what I can afford")
-	await scene.shop.answered
-	await create_timer(0.07).timeout
+	await world_shop.answered
+	await create_timer(0.42).timeout
 	await _snap("res://docs/shots/world-followup.png")
 	player.position = Vector3(-1.25, 0, -0.25)
 	player.look_at_point(Vector3(-3.45, 0.95, -3.15))
@@ -51,6 +55,6 @@ func _button(surface: TavernSurface, label: String) -> Button:
 func _snap(path: String) -> void:
 	await process_frame
 	var image := root.get_texture().get_image()
-	image.resize(1280, roundi(1280.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+	if image.get_width() != 1280: image.resize(1280, roundi(1280.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
 	image.save_png(path)
 	print("shot: " + path)

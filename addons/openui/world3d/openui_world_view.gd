@@ -253,6 +253,12 @@ func _apply_part(part: Node3D, data: Dictionary) -> void:
 	var props: Dictionary = _resolve_bindings(data.get("props", {}))
 	part.set_meta("openui_props", props)
 	if part.has_method("configure"): part.call("configure", props)
+	if part.has_method("lift_to_hand"):
+		var owned := bool(props.get("owned", false))
+		var was_owned := bool(part.get_meta("openui_owned_seen", false))
+		part.set_meta("openui_owned_seen", owned)
+		var hand := _anchors.get("hand") as Node3D
+		if owned and not was_owned and hand != null: part.call("lift_to_hand", hand)
 
 
 func _collect_components(value: Variant, path: String, out: Array[Dictionary]) -> void:

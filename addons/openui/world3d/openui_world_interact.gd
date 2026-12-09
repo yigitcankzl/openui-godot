@@ -13,10 +13,9 @@ func _ready() -> void:
 	_prompt.name = "InteractionPrompt"
 	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt.no_depth_test = true
-	_prompt.fixed_size = true
-	_prompt.pixel_size = 0.0012
-	_prompt.font_size = 34
-	_prompt.outline_size = 10
+	_prompt.pixel_size = 0.0014
+	_prompt.font_size = 32
+	_prompt.outline_size = 7
 	_prompt.outline_modulate = Color(0.04, 0.025, 0.01, 0.95)
 	_prompt.modulate = Color("ffe39a")
 	_prompt.visible = false
