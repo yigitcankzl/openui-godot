@@ -19,6 +19,10 @@ extends Resource
 ## Unknown keys are ignored, so a theme only sets what it wants to change.
 @export var part_styles: Dictionary = {}
 
+## How parts change into this theme during an animated switch: "flip" (turn edge-on and land)
+## or "fold" (fold flat into the table and stand up again, for pop-up themes).
+@export_enum("flip", "fold") var part_transition := "flip"
+
 @export_category("Palette")
 @export var palette: Dictionary = {
 	"bg": Color("10151b"),
@@ -97,6 +101,19 @@ func overlay_ink() -> Color:
 	return ink if absf(ink.get_luminance() - bg.get_luminance()) >= absf(surface.get_luminance() - bg.get_luminance()) else surface
 
 
+## Background of HUD chips and panels over the 3D view: palette "hud_panel", else bg at 82 %.
+## Border: palette "hud_border". A paper theme sets both to a light sheet with an ink rule.
+func hud_panel() -> Color:
+	if palette.get("hud_panel") is Color: return palette["hud_panel"]
+	return Color(color("bg"), 0.82)
+
+
+## Called by the view when a part leaves this theme (switch or reskin), before the next theme
+## dresses it. Themes that add their own nodes to parts take them off here; default: nothing.
+func release_node(_node: Node) -> void:
+	pass
+
+
 func font(display := false) -> Font:
 	var value := display_font if display else ui_font
 	return value if value != null else ThemeDB.fallback_font
@@ -107,15 +124,16 @@ func bold_font() -> Font:
 
 
 ## Restyles generated labels. The original colour is remembered in metadata, so applying
-## a theme twice (or switching back and forth) never compounds tints. A label can opt out
-## with set_meta("openui_theme_skip", true) or keep its own colour with "openui_theme_keep_color".
+## a theme twice (or switching back and forth) never compounds tints. A node (and its subtree)
+## can opt out with set_meta("openui_theme_skip", true) or keep its own colour with "openui_theme_keep_color".
 func apply_to_node(node: Node) -> void:
 	if node == null:
 		return
-	for child in node.get_children():
-		apply_to_node(child)
+	# A skipped node is left alone together with everything under it (a theme's own dressing).
 	if node.get_meta("openui_theme_skip", false):
 		return
+	for child in node.get_children():
+		apply_to_node(child)
 	if node is Label3D:
 		var label := node as Label3D
 		if not label.has_meta("openui_base_modulate"): label.set_meta("openui_base_modulate", label.modulate)

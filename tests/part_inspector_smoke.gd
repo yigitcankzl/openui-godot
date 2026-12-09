@@ -61,6 +61,17 @@ func _run() -> void:
 	paper.palette = {"bg": Color(0.07, 0.06, 0.05), "ink": Color(0.1, 0.08, 0.07), "surface": Color(0.93, 0.89, 0.8)}
 	_check(paper.overlay_ink().get_luminance() > 0.5, "overlay_ink picked dark ink over a dark bg")
 
+	# The bundled paper theme styles the panel through part_styles.Inspector: a light printed
+	# sheet with ink lettering, and its cutout art doubles as the model thumbnails.
+	view.set_theme("paper", false)
+	inspector.open(view.statement_node("bailiff"))
+	var sheet := inspector._panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var title_ink: Color = inspector._title.get_theme_color("font_color")
+	_check(sheet != null and sheet.bg_color.get_luminance() > 0.8 and title_ink.get_luminance() < 0.2, "paper inspector is not ink on paper")
+	var thumb := inspector._thumb_buttons.get("skeleton_mage") as Button
+	_check(thumb != null and thumb.icon is Texture2D, "paper cutouts were not used as model thumbnails")
+	_check(view.current_theme().hud_panel().get_luminance() > 0.8 and OpenUIWorldTheme.new().hud_panel().a < 0.9, "hud_panel fallback/override wrong")
+
 	inspector.close()
 	_check(not inspector.is_open(), "inspector did not close")
 	if _failure.is_empty(): print("part inspector smoke: OK")

@@ -40,8 +40,64 @@ relic = Item("Blue Relic", "relic", 0, "A cold stone", "", false, "table")
 	_check(view.statement_node("warden") == warden_identity and view.statement_node("relic") == relic_identity, "theme switch rebuilt parts")
 	_check(view.state_snapshot() == before_state, "theme switch changed program state")
 	_check(str(view.current_theme().id) == "paper-test", "active theme id was not updated")
-	print("theme switch smoke: %s (parts preserved, state preserved, named fallback)" % ("OK" if _failure.is_empty() else "FAIL " + _failure))
+	await _check_paper(view, warden_identity, relic_identity, before_state)
+	print("theme switch smoke: %s (parts preserved, state preserved, named fallback, paper skins round-trip)" % ("OK" if _failure.is_empty() else "FAIL " + _failure))
 	quit(0 if _failure.is_empty() else 1)
+
+
+## The bundled paper theme: parts get a pop-up skin, unknown keys are lettered on a standee,
+## the part's own meshes are hidden only while paper is active and come back on the way out.
+func _check_paper(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_state: Dictionary) -> void:
+	_check(view.set_theme("paper", false), "paper theme did not load by id")
+	await process_frame
+	await process_frame
+	_check(view.statement_node("warden") == warden and view.statement_node("relic") == relic, "paper switch rebuilt parts")
+	_check(view.state_snapshot() == before_state, "paper switch changed program state")
+	var skin := warden.get_node_or_null("PaperSkin")
+	_check(skin != null and relic.get_node_or_null("PaperSkin") != null, "paper skins missing")
+	var lettering := ""
+	if skin != null:
+		for label in skin.find_children("*", "Label3D", true, false): lettering += " " + (label as Label3D).text
+	_check(lettering.contains("Moss Dragon"), "unknown enemy key was not lettered on the standee: %s" % lettering)
+	var theme := view.current_theme()
+	_check(theme.has_visual("Enemy", "skeleton_mage") and not theme.has_visual("Enemy", "moss_dragon"), "paper vocabulary mismatch")
+	var hidden := 0
+	for mesh in warden.find_children("*", "MeshInstance3D", true, false):
+		if not skin.is_ancestor_of(mesh) and (mesh as MeshInstance3D).layers == 0: hidden += 1
+	_check(hidden > 0, "paper did not hide the part's own meshes")
+	# A direct (non-animated) switch back must take the paper off in the same call: no skin,
+	# no paper pieces riding the part's own nodes, every mesh visible again.
+	view.set_theme("dungeon", false)
+	_check(_paper_left(warden) == 0 and _paper_left(relic) == 0, "direct switch to dungeon left paper on the parts")
+	_check(_hidden_meshes(warden) == 0, "%d meshes stayed hidden after leaving paper" % _hidden_meshes(warden))
+	_check(view.state_snapshot() == before_state, "round trip changed program state")
+	# Animated round trip: paper folds in (part_transition = "fold"), then folds back out.
+	_check(str(view.current_theme().part_transition) == "flip" and (load("res://addons/openui/world3d/themes/paper/theme.tres") as OpenUIWorldTheme).part_transition == "fold", "paper should fold, dungeon should flip")
+	view.set_theme("paper", true)
+	await create_timer(view.theme_transition_length() + 0.6).timeout
+	_check(warden.get_node_or_null("PaperSkin") != null and relic.get_node_or_null("PaperSkin") != null, "animated switch did not dress the parts in paper")
+	_check(warden.scale.is_equal_approx(Vector3.ONE) and not warden.has_meta("openui_flip_home"), "fold did not land the part at rest: %s" % warden.scale)
+	view.set_theme("dungeon", true)
+	await create_timer(view.theme_transition_length() + 0.6).timeout
+	_check(_paper_left(warden) == 0 and _paper_left(relic) == 0, "animated switch to dungeon left paper on the parts")
+	_check(_hidden_meshes(warden) == 0, "meshes stayed hidden after the animated switch")
+	_check(warden.scale.is_equal_approx(Vector3.ONE), "fold out did not restore the part's size: %s" % warden.scale)
+	_check(view.state_snapshot() == before_state, "animated round trip changed program state")
+
+
+## Paper nodes still attached to a part (its skin and pieces parented to the part's own nodes).
+func _paper_left(part: Node3D) -> int:
+	var count := 0
+	for node in part.find_children("*", "", true, false):
+		if node.is_in_group("paper_skin") and not node.is_queued_for_deletion(): count += 1
+	return count
+
+
+func _hidden_meshes(part: Node3D) -> int:
+	var count := 0
+	for mesh in part.find_children("*", "MeshInstance3D", true, false):
+		if (mesh as MeshInstance3D).layers == 0: count += 1
+	return count
 
 
 func _check(condition: bool, message: String) -> void:

@@ -65,6 +65,9 @@ var _first_object_shown := false
 var _prompt_panel: Control
 var _prompt_input: LineEdit
 var _prompt_note: Label
+var _stage_theme: OpenUIWorldTheme
+var _focus_target := ""
+var _focus_props: Dictionary = {}
 var _stage := AdventureStage.new()
 var _hud_title := Label.new()
 var _crosshair := Label.new()
@@ -96,7 +99,7 @@ func _ready() -> void:
 	view.interaction_enabled = true
 	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 0.4), 1.12))
 	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 1.0), 0.46))
-	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.92, TABLE_HEIGHT + 0.02, 0.72), 0.5))
+	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.92, TABLE_HEIGHT + 0.02, 0.72)))
 	# One scale for the whole world: every part is a miniature standing on the table.
 	view.register_anchor("enemy_floor", _anchor("EnemyFloorAnchor", Vector3(0.2, TABLE_HEIGHT + 0.02, 0.3), 0.34))
 	view.register_anchor("board", _anchor("BoardAnchor", Vector3(0, 1.30, -2.28)))
@@ -266,8 +269,14 @@ func _show_prompt_note(message: String) -> void:
 
 ## Called by the CameraFocus world part. Glances toward a named pose or an anchor.
 func focus_on(target: String, props: Dictionary = {}) -> void:
+	_focus_target = target
+	_focus_props = props.duplicate()
+	_focus_props.erase("glide")
 	var pose: Dictionary
-	if POSES.has(target):
+	var themed: Variant = view.theme.call("camera_pose", target) if view.theme != null and view.theme.has_method("camera_pose") else null
+	if themed is Dictionary:
+		pose = themed
+	elif POSES.has(target):
 		pose = (POSES[target] as Dictionary).duplicate()
 	else:
 		var anchor := view._anchors.get(target.to_lower()) as Node3D
@@ -275,13 +284,13 @@ func focus_on(target: String, props: Dictionary = {}) -> void:
 		pose = (POSES.seat as Dictionary).duplicate()
 		pose.target = anchor.global_position
 		pose.dist = 2.2
-	pose.dist = float(pose.dist) * clampf(float(props.get("zoom", 1.0)), 0.5, 2.0)
+	if not themed is Dictionary: pose.dist = float(pose.dist) * clampf(float(props.get("zoom", 1.0)), 0.5, 2.0)
 	if _focus_tween != null and _focus_tween.is_valid(): _focus_tween.kill()
 	if _board_light != null:
 		create_tween().tween_property(_board_light, "light_energy", 3.2 if target == "board" else 0.0, 1.0)
 	_focus_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	for key in ["target", "dist", "pitch", "yaw", "fov"]:
-		_focus_tween.tween_property(self, "cam_" + key, pose[key], 1.25)
+		_focus_tween.tween_property(self, "cam_" + key, pose[key], float(props.get("glide", 1.25)))
 
 
 func _apply_pose(pose: Dictionary, with_look := false) -> void:
@@ -544,6 +553,8 @@ var _theme_applied := false
 ## Re-dresses the table, the practical lights and every HUD string in the theme's two fonts.
 func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 	if theme == null: return
+	# Themes may dress the stage (paper swaps the room for a book) and lock the camera angle.
+	if _stage_theme != null and _stage_theme != theme and _stage_theme.has_method("undress_stage"): _stage_theme.call("undress_stage", self)
 	_stage.apply_theme(theme, maxf(view.theme_transition_length(), 0.0) + 0.4 if _theme_applied else 0.0)
 	_theme_applied = true
 	var rim := get_node_or_null("RimLight") as SpotLight3D
@@ -605,6 +616,13 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 		var chip_label := _mode_chip.get_child(0) as Label
 		_style_label(chip_label, theme.bold_font(), 12, Color(theme.color("muted"), 0.95), shadow)
 	if _xray != null: _xray.header_font = theme.bold_font()
+	_stage_theme = theme
+	if theme.has_method("dress_stage"): theme.call("dress_stage", self)
+	# a new theme may frame the scene differently; glide there quickly, under the part transition
+	if not _focus_target.is_empty():
+		var props := _focus_props.duplicate()
+		props["glide"] = 0.7
+		focus_on(_focus_target, props)
 
 
 func _style_label(label: Label, font: Font, size: int, color: Color, shadow: Color) -> void:

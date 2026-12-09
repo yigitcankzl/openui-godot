@@ -136,11 +136,13 @@ func appear() -> void:
 		position.y = 0.0
 		return
 	visible = true
-	scale = Vector3.ONE * 0.94
+	# Land at the size the anchor placed it at, so a later re-placement (theme switch) agrees.
+	var target := scale
+	scale = target * 0.94
 	position.y -= 0.05
 	var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.set_parallel(true)
-	tween.tween_property(self, "scale", Vector3.ONE, 0.28)
+	tween.tween_property(self, "scale", target, 0.28)
 	tween.tween_property(self, "position:y", position.y + 0.05, 0.28)
 	sfx.emit("dice_spawn")
 

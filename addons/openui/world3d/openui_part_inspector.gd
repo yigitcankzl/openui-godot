@@ -553,10 +553,10 @@ func _refresh_code(changed: bool) -> void:
 ## differ from the previous version are underlined in the accent colour.
 func _highlight(source: String, previous: String) -> String:
 	var c_id := _hex("accent")
-	var c_type := _theme.overlay_ink().to_html(false) if _theme != null else "ffffff"
-	var c_str := _theme.overlay_ink().lerp(_theme.color("success"), 0.55).to_html(false) if _theme != null else "c8d6a0"
+	var c_type := _ui_color("ink", _theme.overlay_ink()).to_html(false) if _theme != null else "ffffff"
+	var c_str := _ui_color("string", _theme.overlay_ink().lerp(_theme.color("success"), 0.55)).to_html(false) if _theme != null else "c8d6a0"
 	var c_num := _hex("accent")
-	var c_punct := _hex("muted")
+	var c_punct := _ui_color("muted", _theme.color("muted")).to_html(false) if _theme != null else "a9a18f"
 	var lines: Array[String] = []
 	var old_args := _args_of(previous)
 	for raw_line in source.split("\n"):
@@ -646,6 +646,9 @@ func _render_thumbs() -> void:
 	for key in _thumb_buttons: keys.append(key)
 	for key in keys:
 		var cache_key := "%s/%s/%s" % [_theme.id, part_type, key]
+		# A theme whose visuals are flat art (paper cutouts) shows the art itself.
+		var art := _theme.visual(part_type, key)
+		if art is Texture2D: _thumbs[cache_key] = art
 		if _thumbs.has(cache_key):
 			(_thumb_buttons[key] as Button).icon = _thumbs[cache_key]
 	if DisplayServer.get_name() == "headless": return
@@ -755,9 +758,11 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 	_panel.theme = ui
 	var bg := theme_res.color("bg")
 	var accent := theme_res.color("accent")
-	var ink := theme_res.overlay_ink()
-	var muted := theme_res.color("muted")
-	var outline := theme_res.color("outline")
+	var ink := _ui_color("ink", theme_res.overlay_ink())
+	var muted := _ui_color("muted", theme_res.color("muted"))
+	var outline := _ui_color("rule", theme_res.color("outline"))
+	var sheet := _ui_color("panel", Color(bg, 0.95))
+	var shadow_offset: Variant = theme_res.style("Inspector", "shadow_offset", Vector2.ZERO)
 	var shell := StyleBoxFlat.new()
 	shell.bg_color = Color(bg, 0.95)
 	shell.border_color = Color(outline, 1.0)
@@ -773,16 +778,21 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 	shell.shadow_size = 18
 	_panel.add_theme_stylebox_override("panel", shell)
 	var accent_edge := StyleBoxFlat.new()
-	accent_edge.bg_color = Color(bg, 0.95)
+	accent_edge.bg_color = sheet
 	accent_edge.border_color = accent
 	accent_edge.border_width_left = 3
 	accent_edge.border_width_top = 0
+	if theme_res.style("Inspector", "ruled", false):
+		# A printed sheet: a thin ink rule all round instead of the accent spine.
+		accent_edge.border_color = outline
+		accent_edge.set_border_width_all(2)
 	accent_edge.content_margin_left = 20
 	accent_edge.content_margin_right = 16
 	accent_edge.content_margin_top = 16
 	accent_edge.content_margin_bottom = 14
-	accent_edge.shadow_color = Color(0, 0, 0, 0.55)
-	accent_edge.shadow_size = 18
+	accent_edge.shadow_color = _ui_color("shadow", Color(0, 0, 0, 0.55))
+	accent_edge.shadow_size = int(theme_res.style("Inspector", "shadow_size", 18))
+	if shadow_offset is Vector2: accent_edge.shadow_offset = shadow_offset
 	_panel.add_theme_stylebox_override("panel", accent_edge)
 	for node in _panel.find_children("*", "Control", true, false):
 		var role := str(node.get_meta("role", ""))
@@ -799,7 +809,7 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 			(node as ColorRect).color = Color(outline, 0.9)
 		elif node is PanelContainer and role == "code":
 			var code_box := StyleBoxFlat.new()
-			code_box.bg_color = bg.darkened(0.45)
+			code_box.bg_color = _ui_color("code", bg.darkened(0.45))
 			code_box.border_color = Color(outline, 0.8)
 			code_box.set_border_width_all(1)
 			code_box.border_width_left = 2
@@ -819,7 +829,7 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 	if _size_slider != null: _style_slider(_size_slider, theme_res)
 	var bar := _scroll.get_v_scroll_bar()
 	var grab := StyleBoxFlat.new()
-	grab.bg_color = Color(theme_res.color("outline"), 0.9)
+	grab.bg_color = Color(outline, 0.9)
 	grab.set_corner_radius_all(2)
 	grab.content_margin_left = 2
 	grab.content_margin_right = 2
@@ -834,16 +844,16 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 
 func _style_button(button: Button, role: String, theme_res: OpenUIWorldTheme) -> void:
 	var accent := theme_res.color("accent")
-	var surface := theme_res.color("surface")
-	var outline := theme_res.color("outline")
-	var ink := theme_res.overlay_ink()
+	var surface := _ui_color("button", theme_res.color("surface"))
+	var outline := _ui_color("rule", theme_res.color("outline"))
+	var ink := _ui_color("ink", theme_res.overlay_ink())
 	button.add_theme_font_override("font", theme_res.bold_font())
 	button.add_theme_font_size_override("font_size", 13)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = surface
 	normal.border_color = outline
 	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(2)
+	normal.set_corner_radius_all(int(theme_res.style("Inspector", "corner", 2)))
 	normal.content_margin_left = 11
 	normal.content_margin_right = 11
 	normal.content_margin_top = 5
@@ -855,10 +865,10 @@ func _style_button(button: Button, role: String, theme_res: OpenUIWorldTheme) ->
 	pressed.border_color = accent
 	button.add_theme_color_override("font_color", ink)
 	button.add_theme_color_override("font_hover_color", ink)
-	button.add_theme_color_override("font_pressed_color", accent.lightened(0.25))
+	button.add_theme_color_override("font_pressed_color", _ui_color("pressed_ink", accent.lightened(0.25)))
 	match role:
 		"thumb":
-			normal.bg_color = theme_res.color("bg").lerp(surface, 0.6)
+			normal.bg_color = _ui_color("thumb", theme_res.color("bg").lerp(surface, 0.6))
 			normal.set_content_margin_all(4)
 			hover.set_content_margin_all(4)
 			pressed.set_content_margin_all(4)
@@ -881,16 +891,16 @@ func _style_button(button: Button, role: String, theme_res: OpenUIWorldTheme) ->
 		"quiet":
 			normal.bg_color = Color(0, 0, 0, 0)
 			normal.border_color = Color(outline, 0.0)
-			button.add_theme_color_override("font_color", theme_res.color("muted"))
+			button.add_theme_color_override("font_color", _ui_color("muted", theme_res.color("muted")))
 		"danger":
-			button.add_theme_color_override("font_color", theme_res.color("danger").lightened(0.35))
+			button.add_theme_color_override("font_color", _ui_color("danger_ink", theme_res.color("danger").lightened(0.35)))
 			hover.border_color = theme_res.color("danger")
 		"primary":
 			normal.bg_color = Color(accent, 0.9)
 			normal.border_color = accent.lightened(0.2)
 			hover.bg_color = accent.lightened(0.1)
-			button.add_theme_color_override("font_color", theme_res.color("bg"))
-			button.add_theme_color_override("font_hover_color", theme_res.color("bg"))
+			button.add_theme_color_override("font_color", _ui_color("on_accent", theme_res.color("bg")))
+			button.add_theme_color_override("font_hover_color", _ui_color("on_accent", theme_res.color("bg")))
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
@@ -901,12 +911,12 @@ func _style_button(button: Button, role: String, theme_res: OpenUIWorldTheme) ->
 func _style_swatch(swatch: Button, theme_res: OpenUIWorldTheme) -> void:
 	var value := str(swatch.get_meta("swatch", ""))
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color.from_string(value, Color(0, 0, 0, 0)) if not value.is_empty() else theme_res.color("bg")
-	fill.border_color = theme_res.color("outline")
+	fill.bg_color = Color.from_string(value, Color(0, 0, 0, 0)) if not value.is_empty() else _ui_color("panel", theme_res.color("bg"))
+	fill.border_color = _ui_color("rule", theme_res.color("outline"))
 	fill.set_border_width_all(1)
 	fill.set_corner_radius_all(15)
 	var selected := fill.duplicate() as StyleBoxFlat
-	selected.border_color = theme_res.overlay_ink()
+	selected.border_color = _ui_color("ink", theme_res.overlay_ink())
 	selected.set_border_width_all(3)
 	swatch.add_theme_stylebox_override("normal", fill)
 	swatch.add_theme_stylebox_override("hover", selected)
@@ -914,13 +924,13 @@ func _style_swatch(swatch: Button, theme_res: OpenUIWorldTheme) -> void:
 	swatch.add_theme_stylebox_override("hover_pressed", selected)
 	swatch.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	swatch.add_theme_font_override("font", theme_res.bold_font())
-	swatch.add_theme_color_override("font_color", theme_res.color("muted"))
+	swatch.add_theme_color_override("font_color", _ui_color("muted", theme_res.color("muted")))
 
 
 func _style_slider(slider: HSlider, theme_res: OpenUIWorldTheme) -> void:
 	var track := StyleBoxFlat.new()
-	track.bg_color = theme_res.color("bg").darkened(0.3)
-	track.border_color = theme_res.color("outline")
+	track.bg_color = _ui_color("track", theme_res.color("bg").darkened(0.3))
+	track.border_color = _ui_color("rule", theme_res.color("outline"))
 	track.set_border_width_all(1)
 	track.set_corner_radius_all(3)
 	track.content_margin_top = 3
@@ -933,7 +943,7 @@ func _style_slider(slider: HSlider, theme_res: OpenUIWorldTheme) -> void:
 	slider.add_theme_stylebox_override("slider", track)
 	slider.add_theme_stylebox_override("grabber_area", fill)
 	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	var knob := _disc(16, theme_res.overlay_ink(), theme_res.color("accent"))
+	var knob := _disc(16, _ui_color("knob", theme_res.overlay_ink()), theme_res.color("accent"))
 	slider.add_theme_icon_override("grabber", knob)
 	slider.add_theme_icon_override("grabber_highlight", knob)
 
@@ -948,6 +958,13 @@ static func _disc(size: int, fill: Color, ring: Color) -> ImageTexture:
 			var color := ring if d > c - 2.5 else fill
 			image.set_pixel(x, y, Color(color, a))
 	return ImageTexture.create_from_image(image)
+
+
+## A colour for the panel from theme.part_styles.Inspector (panel, ink, muted, rule, code, string,
+## button, thumb, track, knob, on_accent, danger_ink, pressed_ink, shadow), else the default.
+func _ui_color(key: String, fallback: Color) -> Color:
+	var value: Variant = _theme.style("Inspector", key, fallback) if _theme != null else fallback
+	return value if value is Color else fallback
 
 
 func _label(label: Label, font: Font, size: int, color: Color) -> void:
