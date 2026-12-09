@@ -5,16 +5,17 @@ signal action(event: Dictionary)
 signal tool_call(name: String, args: Dictionary, callback: Callable)
 signal stream_finished
 signal unknown_component(name: String, props: Dictionary)
+signal component_feedback(kind: String)
 
 @export var library: OpenUIComponentRegistry
 @export var reveal_pacing := true
 @export var reduced_motion := false
 ## Wraps the content in a vertical ScrollContainer so tall output scrolls instead of being clipped.
 @export var scroll_overflow := false
-@export_enum("default_dark", "parchment") var theme_preset: String:
+@export_enum("default_dark", "parchment", "tavern_board", "tavern_shop") var theme_preset: String:
 	get: return _theme_preset
 	set(value):
-		_theme_preset = value if value == "parchment" else "default_dark"
+		_theme_preset = value if ["parchment", "tavern_board", "tavern_shop"].has(value) else "default_dark"
 		if is_node_ready(): _apply_theme_preset()
 
 var last_result: Dictionary = {}
@@ -171,7 +172,7 @@ func program_text() -> String:
 
 
 func set_theme_preset(preset_name: String) -> void:
-	_theme_preset = preset_name if preset_name == "parchment" else "default_dark"
+	_theme_preset = preset_name if ["parchment", "tavern_board", "tavern_shop"].has(preset_name) else "default_dark"
 	_apply_theme_preset()
 
 
@@ -279,6 +280,7 @@ func _place(control: Control, parent: Control, order: int) -> void:
 
 
 func _connect_control(control: Control, type_name: String) -> void:
+	if control.has_signal("feedback"): control.feedback.connect(func(kind: String) -> void: component_feedback.emit(kind))
 	if type_name == "Button" or type_name == "IconButton" or type_name == "Pressable":
 		(control as Button).pressed.connect(_on_button.bind(control))
 	elif type_name == "QuestCard" or type_name == "ItemSlot":

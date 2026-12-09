@@ -20,10 +20,19 @@ extends Resource
 @export var chart6 := Color("b879bd")
 @export var radius := 10.0
 @export var gap := 4
+var preset_name := "default_dark"
+var display_font: Font
+var body_font: Font
+var text_scale := 1.0
+var writes_in := false
 
 
 static func preset(name: String) -> OpenUITheme:
-	return parchment() if name == "parchment" else default_dark()
+	match name:
+		"parchment": return parchment()
+		"tavern_board": return tavern_board()
+		"tavern_shop": return tavern_shop()
+	return default_dark()
 
 
 static func default_dark() -> OpenUITheme:
@@ -53,23 +62,81 @@ static func parchment() -> OpenUITheme:
 	return result
 
 
+static func tavern_board() -> OpenUITheme:
+	var result := OpenUITheme.new()
+	result.preset_name = "tavern_board"
+	result.background = Color("3b2414")
+	result.ink = Color("2b1d12")
+	result.muted = Color("6b5338")
+	result.faint = Color("c9ae7c")
+	result.surface = Color("e9d8b0")
+	result.info = Color("6b5338")
+	result.success = Color("566b3b")
+	result.warning = Color("c8962e")
+	result.danger = Color("8e1b1b")
+	result.chart1 = Color("8e1b1b")
+	result.radius = 2.0
+	result.gap = 6
+	result.text_scale = 1.42
+	result.writes_in = true
+	result.display_font = load("res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf")
+	result.body_font = load("res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf")
+	return result
+
+
+static func tavern_shop() -> OpenUITheme:
+	var result := OpenUITheme.new()
+	result.preset_name = "tavern_shop"
+	result.background = Color("23272a")
+	result.ink = Color("ece8df")
+	result.muted = Color("a9a49a")
+	result.faint = Color("6e6f6b")
+	result.surface = Color("3a2e22")
+	result.info = Color("e8c66a")
+	result.success = Color("91aa79")
+	result.warning = Color("e8c66a")
+	result.danger = Color("d9776b")
+	result.chart1 = Color("b08a3e")
+	result.radius = 3.0
+	result.gap = 6
+	result.text_scale = 1.38
+	result.writes_in = true
+	result.display_font = load("res://assets/fonts/cabin_sketch/CabinSketch-Bold.ttf")
+	result.body_font = load("res://assets/fonts/caveat/Caveat-Regular.ttf")
+	return result
+
+
 func build() -> Theme:
 	var result := Theme.new()
+	if body_font != null: result.default_font = body_font
 	for type_name in ["Label", "Button", "CheckBox", "LineEdit", "TextEdit", "OptionButton", "LinkButton"]:
 		result.set_color("font_color", type_name, ink)
 	result.set_color("font_color", "LinkButton", info)
 	result.set_color("font_placeholder_color", "LineEdit", faint)
 	result.set_color("font_placeholder_color", "TextEdit", faint)
 	result.set_color("font_disabled_color", "Button", faint)
-	result.set_font_size("font_size", "Label", 16)
-	result.set_font_size("font_size", "Button", 16)
+	result.set_font_size("font_size", "Label", roundi(16 * text_scale))
+	result.set_font_size("font_size", "Button", roundi(16 * text_scale))
 	result.set_constant("separation", "VBoxContainer", gap * 2)
 	result.set_constant("separation", "HBoxContainer", gap * 2)
-	result.set_stylebox("normal", "Button", _box(chart1, radius, 10))
-	result.set_stylebox("hover", "Button", _outlined_box(chart1.lightened(0.28), ink, radius, 9, 2))
-	result.set_stylebox("pressed", "Button", _box(chart1.darkened(0.12), radius, 10))
-	result.set_stylebox("disabled", "Button", _box(surface.lightened(0.08), radius, 10))
-	result.set_color("font_color", "Button", ink if surface.get_luminance() > 0.5 else Color("16191d"))
+	if preset_name == "tavern_board":
+		result.set_stylebox("normal", "Button", _outlined_box(Color(0, 0, 0, 0), danger, 1, 8, 2))
+		result.set_stylebox("hover", "Button", _outlined_box(Color(danger, 0.1), danger.darkened(0.1), 1, 8, 3))
+		result.set_stylebox("pressed", "Button", _outlined_box(Color(danger, 0.18), danger.darkened(0.2), 1, 8, 3))
+		result.set_stylebox("disabled", "Button", _outlined_box(Color(0, 0, 0, 0), muted, 1, 8, 2))
+		result.set_color("font_color", "Button", danger)
+	elif preset_name == "tavern_shop":
+		result.set_stylebox("normal", "Button", _outlined_box(Color("493a28"), Color("b08a3e"), 3, 8, 2))
+		result.set_stylebox("hover", "Button", _outlined_box(Color("5a482f"), Color("e3c27a"), 3, 8, 2))
+		result.set_stylebox("pressed", "Button", _outlined_box(Color("30261d"), Color("e3c27a"), 3, 8, 2))
+		result.set_stylebox("disabled", "Button", _outlined_box(Color("302a25"), faint, 3, 8, 1))
+		result.set_color("font_color", "Button", warning)
+	else:
+		result.set_stylebox("normal", "Button", _box(chart1, radius, 10))
+		result.set_stylebox("hover", "Button", _outlined_box(chart1.lightened(0.28), ink, radius, 9, 2))
+		result.set_stylebox("pressed", "Button", _box(chart1.darkened(0.12), radius, 10))
+		result.set_stylebox("disabled", "Button", _box(surface.lightened(0.08), radius, 10))
+		result.set_color("font_color", "Button", ink if surface.get_luminance() > 0.5 else Color("16191d"))
 	for type_name in ["LineEdit", "TextEdit", "OptionButton"]:
 		result.set_stylebox("normal", type_name, _outlined_box(surface.lightened(0.04), faint, radius, 9))
 		result.set_stylebox("focus", type_name, _outlined_box(surface.lightened(0.04), chart1, radius, 9))
@@ -100,7 +167,19 @@ func color(name: Variant, fallback: Color = Color.TRANSPARENT) -> Color:
 
 
 func panel(soft := false) -> StyleBoxFlat:
+	if preset_name == "tavern_board":
+		var note := _box(surface.darkened(0.035) if soft else surface, radius, gap * 2)
+		note.shadow_color = Color("00000066")
+		note.shadow_size = 6
+		note.shadow_offset = Vector2(2, 4)
+		return note
+	if preset_name == "tavern_shop":
+		return _outlined_box(surface.lightened(0.025) if soft else surface, Color("b08a3e"), radius, gap * 2, 2)
 	return _outlined_box(surface.lightened(0.055) if soft else surface, faint.darkened(0.15), radius, gap * 3)
+
+
+func font_size(value: int) -> int:
+	return roundi(value * text_scale)
 
 
 func _box(color_value: Color, radius_value: float, padding: int) -> StyleBoxFlat:
