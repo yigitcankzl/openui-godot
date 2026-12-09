@@ -1,6 +1,27 @@
 class_name OpenUISession
 extends Node
 
+const RELIABILITY_TAIL := """## Final OpenUI reliability check
+The exact component signatures in the current library are authoritative. Ignore any
+older example that names a component or function absent from those signatures. Return
+only openui-lang, with positional arguments and no fences or prose. Query and Mutation
+must be top-level statements with ordinary identifiers (never $query = Query(...)).
+For a fresh answer, start with root = Col([...]); define every reference, keep every
+definition reachable, and use defaults with the same types as the fields rendered.
+Use only host tools explicitly listed by the host. A button that changes data must run
+a declared Mutation, then refresh affected Queries in the same Action. In edit mode,
+return only changed/new statements and preserve the existing root. For Select use
+Select($value, ["one", "two"], "Label"); for forms use Form([field, submit]).
+Never use FormControl, SelectItem, KPICard, KpiCard, TextContent, named arguments,
+or a Query call nested inside a component. For a Game Kit request, follow the host
+persona's exact top-level Query, Mutation, and component template. Omit optional
+arguments instead of writing null placeholders. Safe examples are `Card([Text("x")],
+"soft", 8)`, `Chart("bar", [{month: "Jan", value: 10}], "month", ["value"],
+"number", false, 240)`, `List(["one", "two"], "bullet")`, `Form([field, submit])`,
+and `Button("Apply", Action([@Run(save)]), "solid", "primary")`. For editor panels,
+use `Button("Apply", Action([@Run(apply)]))`; do not put an extra parenthesis in
+@Run and do not use a string as a layout alignment or a number as a Card variant."""
+
 signal status_changed(status: String)
 signal response_done(program: String)
 signal failed(message: String)
@@ -49,6 +70,7 @@ func ask(message: String, context: Variant = null) -> bool:
 	if context != null: _pending_history += "\ncontext and form values = " + JSON.stringify(context)
 	var system_prompt := FileAccess.get_file_as_string(prompt_path)
 	if not persona.is_empty(): system_prompt += "\n\n" + persona
+	system_prompt += "\n\n" + RELIABILITY_TAIL
 	var messages: Array[Dictionary] = [{"role": "system", "content": system_prompt}]
 	var start := maxi(0, history.size() - 6)
 	for index in range(start, history.size()): messages.append(history[index])
