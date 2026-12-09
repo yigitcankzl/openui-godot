@@ -1,0 +1,46 @@
+{
+  "root": "Area",
+  "components": {
+    "Area": {"signature": "Area(children: Node[], anchor?: string, spacing?: number)", "description": "A world-space group. Use as the root."},
+    "Counter": {"signature": "Counter(children: Node[], anchor?: string, spacing?: number)", "description": "Places merchandise along a registered counter anchor."},
+    "Shelf": {"signature": "Shelf(children: Node[], anchor?: string, spacing?: number)", "description": "Places merchandise in rows on a registered shelf anchor."},
+    "Board": {"signature": "Board(children: Node[], anchor?: string, spacing?: number)", "description": "Pins parts to a registered notice-board anchor."},
+    "Table": {"signature": "Table(children: Node[], anchor?: string, spacing?: number)", "description": "Places parts across a registered table anchor."},
+    "Item": {"signature": "Item(name: string, model: string, price: number, desc?: string, action?: ActionExpression, owned?: boolean)", "description": "A tangible KayKit shop item with a paper price tag and optional buy action."},
+    "PriceTag": {"signature": "PriceTag(text: string, price?: number)", "description": "A small physical paper tag."},
+    "Say": {"signature": "Say(speaker: string, text: string)", "description": "A short speech bubble above the registered speaker anchor."},
+    "CoinPile": {"signature": "CoinPile(amount: number)", "description": "A small pile of coins showing live gold."}
+  },
+  "componentGroups": [{"name": "World", "components": ["Area", "Counter", "Shelf", "Board", "Table", "Item", "PriceTag", "Say", "CoinPile"]}],
+  "functions": {},
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Area": {"$ref": "#/$defs/Area"},
+      "Counter": {"$ref": "#/$defs/Counter"},
+      "Shelf": {"$ref": "#/$defs/Shelf"},
+      "Board": {"$ref": "#/$defs/Board"},
+      "Table": {"$ref": "#/$defs/Table"},
+      "Item": {"$ref": "#/$defs/Item"},
+      "PriceTag": {"$ref": "#/$defs/PriceTag"},
+      "Say": {"$ref": "#/$defs/Say"},
+      "CoinPile": {"$ref": "#/$defs/CoinPile"}
+    },
+    "required": ["Area"],
+    "additionalProperties": false,
+    "$defs": {
+      "Node": {},
+      "Area": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
+      "Counter": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
+      "Shelf": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
+      "Board": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
+      "Table": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
+      "Item": {"type": "object", "properties": {"name": {"type": "string"}, "model": {"type": "string"}, "price": {"type": "number"}, "desc": {"type": "string"}, "action": {}, "owned": {"type": "boolean"}}, "required": ["name", "model", "price"], "additionalProperties": false},
+      "PriceTag": {"type": "object", "properties": {"text": {"type": "string"}, "price": {"type": "number"}}, "required": ["text"], "additionalProperties": false},
+      "Say": {"type": "object", "properties": {"speaker": {"type": "string"}, "text": {"type": "string"}}, "required": ["speaker", "text"], "additionalProperties": false},
+      "CoinPile": {"type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"], "additionalProperties": false}
+    },
+    "functions": {}
+  }
+}

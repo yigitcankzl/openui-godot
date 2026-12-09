@@ -1,0 +1,3 @@
+root = Area([counter, speech])
+counter = Counter([shield, potion, coins], "counter", 0.78)
+speech = Say("Brom", "These two fit your purse. The shield will serve you longer.")

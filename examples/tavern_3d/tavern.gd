@@ -18,6 +18,7 @@ const LOCATIONS := {
 }
 
 @export var force_replay := false
+@export var use_world_shop := true
 
 var state: TavernGameState
 var player := TavernPlayer.new()
@@ -25,6 +26,7 @@ var mara: TavernNPC
 var brom: TavernNPC
 var board: TavernSurface
 var shop: TavernSurface
+var world_shop: TavernWorldShop
 var feedback: Node3D
 var world: OpenUIWorld
 var markers: Array[Node3D] = []
@@ -420,6 +422,7 @@ func _build_npcs_and_surfaces() -> void:
 	add_child(shop)
 	shop.setup(Vector2(1.72, 1.2), Vector2i(1100, 770), TavernTools.BROM_PERSONA, state, force_replay, "tavern_shop")
 	shop.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(3.0, 1.62, -2.42))
+	shop.quad.visible = not use_world_shop
 	shop.show_program(WELCOME % ["Brom's Forge", "Ask Brom what he has for sale. Press E next to him."])
 	shop.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/brom_shop.oui"},
@@ -427,15 +430,42 @@ func _build_npcs_and_surfaces() -> void:
 		{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin", "much"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui", "patch": "res://examples/tavern_3d/recordings/brom_followup_afford.oui"},
 		{"match": ["chest", "loot"], "file": "res://examples/tavern_3d/recordings/brom_chest.oui"},
 	]
-	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.84, 1.32, 0.06), _flat(Color("5a3540"), 0.9), false)
-	frame.rotation.x = deg_to_rad(-14.0)
-	_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _flat(Color("a26c43"), 0.9), false)
+	if not use_world_shop:
+		var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.84, 1.32, 0.06), _flat(Color("5a3540"), 0.9), false)
+		frame.rotation.x = deg_to_rad(-14.0)
+		_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _flat(Color("a26c43"), 0.9), false)
 	brom = TavernNPC.make("Brom", "Blacksmith", "brom")
-	brom.position = Vector3(4.92, 0.0, -3.18)
+	brom.position = Vector3(4.75, 0.0, -3.18)
 	brom.surface = shop
 	add_child(brom)
+	if use_world_shop:
+		for label in brom.find_children("*", "Label3D", true, false): label.visible = false
 	_collider(brom.position + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8))
-	_surfaces = [board, shop]
+	if use_world_shop:
+		world_shop = TavernWorldShop.new()
+		world_shop.name = "WorldShop"
+		add_child(world_shop)
+		world_shop.setup(TavernTools.BROM_PERSONA, state, force_replay)
+		world_shop.recordings = [
+			{"match": [], "file": "res://examples/tavern_3d/recordings/brom_world_weapons.oui"},
+			{"match": ["weapon", "sword", "best", "attack", "blade", "shield", "fight"], "file": "res://examples/tavern_3d/recordings/brom_world_weapons.oui"},
+			{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin"], "file": "res://examples/tavern_3d/recordings/brom_world_weapons.oui", "patch": "res://examples/tavern_3d/recordings/brom_world_afford_patch.oui"},
+		]
+		var counter_anchor := Marker3D.new()
+		counter_anchor.name = "OpenUICounterAnchor"
+		counter_anchor.position = Vector3(3.0, 1.12, -2.02)
+		add_child(counter_anchor)
+		var shelf_anchor := Marker3D.new()
+		shelf_anchor.name = "OpenUIShelfAnchor"
+		shelf_anchor.position = Vector3(4.65, 1.35, -4.38)
+		add_child(shelf_anchor)
+		world_shop.view.register_anchor("counter", counter_anchor)
+		world_shop.view.register_anchor("shelf", shelf_anchor)
+		world_shop.view.register_anchor("brom", brom)
+		_build_world_shop_dressing()
+	_surfaces.clear()
+	_surfaces.append(board)
+	if not use_world_shop: _surfaces.append(shop)
 	_xray = OpenUIXRay.new()
 	_xray.attach(board.view, self)
 	for surface in _surfaces:
@@ -452,8 +482,46 @@ func _build_player() -> void:
 	player.collision_layer = 2
 	add_child(player)
 	player.look_at_point(Vector3(0, 1.4, -3.0))
+	if world_shop != null:
+		var hand := Marker3D.new()
+		hand.name = "ShopHandAnchor"
+		hand.position = Vector3(0.23, -0.24, -0.78)
+		player.camera.add_child(hand)
+		world_shop.view.register_anchor("hand", hand)
 	player.pointer_button.connect(_pointer_button)
 	player.interact_pressed.connect(_interact)
+
+
+func _build_world_shop_dressing() -> void:
+	# The counter reads as a place where a smith laid out wares: a small rack
+	# catches the weapons, while a candle and a warm backlight separate metal
+	# silhouettes from Brom and the room.
+	var rack := _flat(Color("4b2924"), 0.76)
+	_box(Vector3(2.82, 1.16, -2.39), Vector3(1.92, 0.08, 0.10), rack, false)
+	for x: float in [2.0, 2.82, 3.64]:
+		_box(Vector3(x, 1.36, -2.39), Vector3(0.07, 0.42, 0.07), rack, false)
+		_box(Vector3(x, 1.58, -2.39), Vector3(0.16, 0.06, 0.09), _flat(Color("b77a42"), 0.72), false)
+	_model("candle_lit", Vector3(1.43, 1.17, -1.92), 0.0, 0.27)
+	var lantern_light := OmniLight3D.new()
+	lantern_light.name = "ShopCounterLantern"
+	lantern_light.light_color = Color("ffd18a")
+	lantern_light.light_energy = 2.3
+	lantern_light.omni_range = 3.8
+	lantern_light.omni_attenuation = 1.1
+	lantern_light.shadow_enabled = true
+	lantern_light.shadow_bias = 0.045
+	lantern_light.shadow_normal_bias = 0.65
+	lantern_light.position = Vector3(1.43, 1.55, -1.92)
+	add_child(lantern_light)
+	var rim := OmniLight3D.new()
+	rim.name = "ShopItemRim"
+	rim.light_color = Color("a8c5ff")
+	rim.light_energy = 1.15
+	rim.omni_range = 3.0
+	rim.omni_attenuation = 1.6
+	rim.shadow_enabled = false
+	rim.position = Vector3(3.0, 1.82, -2.92)
+	add_child(rim)
 
 
 # ---------------------------------------------------------------- pointer and interaction
@@ -508,14 +576,18 @@ func _interact() -> void:
 
 func begin_talk(npc: TavernNPC) -> void:
 	_talk_npc = npc
-	_xray.set_panel_side(npc == mara)
-	_xray.set_view(npc.surface.view)
-	_xray.set_active(true)
+	var world_brom := npc == brom and world_shop != null
+	if world_brom: _xray.set_active(false)
+	else:
+		_xray.set_panel_side(npc == mara)
+		_xray.set_view(npc.surface.view)
+		_xray.set_active(true)
 	player.frozen = true
 	player.release_mouse()
 	_talk_title.text = "Talking to %s - Esc to cancel" % npc.npc_name
 	_talk_input.text = ""
-	_talk_input.placeholder_text = ("Ask %s to change it..." if not npc.surface.session.current_program.is_empty() else "Ask %s anything...") % npc.npc_name
+	var active_session := world_shop.session if world_brom else npc.surface.session
+	_talk_input.placeholder_text = ("Ask %s to change it..." if not active_session.current_program.is_empty() else "Ask %s anything...") % npc.npc_name
 	var questions := MARA_QUESTIONS if npc == mara else BROM_QUESTIONS
 	for i in _talk_buttons.get_child_count():
 		(_talk_buttons.get_child(i) as Button).text = questions[i]
@@ -536,12 +608,19 @@ func say(message: String) -> bool:
 	if _talk_npc == null: return false
 	var npc := _talk_npc
 	end_talk()
+	if npc == brom and world_shop != null:
+		shop.ask(message) # Keep the hidden comparison surface live for the legacy path and smoke test.
+		return world_shop.ask(message)
 	_xray.set_view(npc.surface.view)
 	_xray.set_active(true)
 	return npc.surface.ask(message)
 
 
 func talk_to(npc: TavernNPC, message: String) -> bool:
+	if npc == brom and world_shop != null:
+		_xray.set_active(false)
+		shop.ask(message)
+		return world_shop.ask(message)
 	_xray.set_panel_side(npc == mara)
 	_xray.set_view(npc.surface.view)
 	_xray.set_active(true)
