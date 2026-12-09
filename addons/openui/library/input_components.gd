@@ -3,7 +3,7 @@ extends RefCounted
 
 
 static func supports(type_name: String) -> bool:
-	return ["Button", "IconButton", "Input", "TextArea", "Select", "Checkbox", "Slider"].has(type_name)
+	return ["Button", "IconButton", "Input", "TextArea", "Select", "Checkbox", "Slider", "ColorField"].has(type_name)
 
 
 static func create(type_name: String) -> Control:
@@ -14,6 +14,11 @@ static func create(type_name: String) -> Control:
 		"TextArea": return _field(TextEdit.new())
 		"Select": return _field(OptionButton.new())
 		"Slider": return _field(HSlider.new())
+		"ColorField":
+			var picker := ColorPickerButton.new()
+			picker.custom_minimum_size.y = 32
+			picker.edit_alpha = false
+			return _field(picker)
 	return Control.new()
 
 
@@ -51,13 +56,20 @@ static func update(control: Control, type_name: String, props: Dictionary, _pale
 				select.add_item(label)
 				select.set_item_metadata(select.item_count - 1, value)
 				if value == wanted: select.select(select.item_count - 1)
+		"ColorField":
+			_update_label(control, props)
+			(field(control) as ColorPickerButton).color = Color.from_string(str(props.get("color", "#ffffff")), Color.WHITE)
 		"Slider":
 			_update_label(control, props)
 			var slider := field(control) as HSlider
-			slider.min_value = float(props.get("min", 0))
-			slider.max_value = float(props.get("max", 100))
-			slider.step = float(props.get("step", 1))
-			slider.value = float(props.get("value", 0))
+			slider.min_value = _number(props.get("min"), 0.0)
+			slider.max_value = _number(props.get("max"), 100.0)
+			slider.step = _number(props.get("step"), 1.0)
+			slider.value = _number(props.get("value"), slider.min_value)
+
+
+static func _number(value: Variant, fallback: float) -> float:
+	return float(value) if value is float or value is int or (value is String and str(value).is_valid_float()) else fallback
 
 
 static func field(control: Control) -> Control:

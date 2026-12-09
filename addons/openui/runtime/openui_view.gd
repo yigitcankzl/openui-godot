@@ -283,6 +283,8 @@ func _connect_control(control: Control, type_name: String) -> void:
 		(OpenUIInputComponents.field(control) as OptionButton).item_selected.connect(_on_item_selected.bind(control))
 	elif type_name == "Checkbox":
 		(control as CheckBox).toggled.connect(_on_value_changed.bind(control))
+	elif type_name == "ColorField":
+		(OpenUIInputComponents.field(control) as ColorPickerButton).color_changed.connect(_on_color_changed.bind(control))
 	elif type_name == "Slider":
 		(OpenUIInputComponents.field(control) as HSlider).value_changed.connect(_on_value_changed.bind(control))
 	elif ["SegmentedControl", "RadioGroup", "DatePicker", "Timer"].has(type_name):
@@ -395,6 +397,10 @@ func _on_item_selected(index: int, control: Control) -> void:
 	if _reconciling: return
 	var select := OpenUIInputComponents.field(control) as OptionButton
 	_write_input(control, select.get_item_metadata(index), "select")
+
+
+func _on_color_changed(value: Color, control: Control) -> void:
+	if not _reconciling: _write_input(control, "#" + value.to_html(false), "colorfield")
 
 
 func _on_value_changed(value: Variant, control: Control) -> void:

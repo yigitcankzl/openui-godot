@@ -37,7 +37,9 @@ func push(chunk: String) -> Dictionary:
 		var closed := OpenUILexer.auto_close(pending)
 		var parsed := OpenUIParser.parse(pending)
 		var pending_id := str(parsed.statements[0].id) if not parsed.statements.is_empty() else ""
-		if not (closed.incomplete and _completed.has(pending_id)):
+		# A half-typed `$state = ...` would freeze a partial default ("#7380") into the state, so wait for its newline.
+		var partial_state: bool = closed.incomplete and pending.begins_with("$")
+		if not partial_state and not (closed.incomplete and _completed.has(pending_id)):
 			source_lines.append(pending)
 	_result = _program.parse("\n".join(source_lines))
 	_remove_end_only_errors()
