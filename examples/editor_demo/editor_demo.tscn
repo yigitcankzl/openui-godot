@@ -1,0 +1,27 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/editor_demo/enemy.gd" id="1"]
+
+[node name="EditorDemo" type="Node2D"]
+
+[node name="Goblin" type="Node2D" parent="."]
+position = Vector2(160, 200)
+script = ExtResource("1")
+speed = 4.0
+hp = 30
+tint = Color(0.35, 0.7, 0.3, 1)
+
+[node name="Orc" type="Node2D" parent="."]
+position = Vector2(360, 200)
+script = ExtResource("1")
+speed = 2.5
+hp = 90
+tint = Color(0.45, 0.5, 0.3, 1)
+aggressive = true
+
+[node name="Wraith" type="Node2D" parent="."]
+position = Vector2(560, 200)
+script = ExtResource("1")
+speed = 9.0
+hp = 18
+tint = Color(0.6, 0.45, 0.9, 1)

@@ -1,7 +1,15 @@
 ; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
+
 config/name="OpenUI for Godot"
 run/main_scene="res://examples/tavern_3d/tavern.tscn"
 config/features=PackedStringArray("4.7")
@@ -10,8 +18,11 @@ config/features=PackedStringArray("4.7")
 
 GameState="*res://examples/tavern_3d/game_state.gd"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/openui/plugin.cfg")
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-renderer/rendering_method.web="gl_compatibility"
