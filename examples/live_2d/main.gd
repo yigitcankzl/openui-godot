@@ -20,10 +20,14 @@ hintBody = Text("A blacksmith shop · A weekly workout plan · A sales summary",
 @export var start_prompt := "A blacksmith shop with 3 items and gold"
 
 var _replay: OpenUIReplayTransport
+var _xray: OpenUIXRay
 
 
 func _ready() -> void:
 	_style_shell()
+	_xray = OpenUIXRay.new()
+	_xray.attach(view, self)
+	if OS.get_cmdline_user_args().has("xray"): _xray.set_active(true)
 	input.text_submitted.connect(_submit)
 	$Layout/PromptPanel/PromptMargin/PromptRow/Send.pressed.connect(_submit_input)
 	session.status_changed.connect(_status_changed)

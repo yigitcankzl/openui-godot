@@ -69,6 +69,7 @@ func _same(a: Variant, b: Variant) -> bool:
 
 func _external_json(relative: String) -> Dictionary:
 	var path := ProjectSettings.globalize_path("res://" + relative)
+	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://../" + relative)
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return parsed if parsed is Dictionary else {}
 

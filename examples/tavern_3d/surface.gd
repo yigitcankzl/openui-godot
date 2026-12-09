@@ -48,6 +48,7 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	view = OpenUIView.new()
 	view.library = OpenUIComponentRegistry.from_file(GAME_SPEC)
 	view.theme_preset = "parchment"
+	view.animate_changes = true
 	view.name = "View"
 	margin.add_child(view)
 	client.name = "Client"
@@ -101,11 +102,12 @@ func _pick_for_action(event: Dictionary) -> void:
 
 func _pick(message: String) -> void:
 	if recordings.is_empty(): return
-	replay.program = FileAccess.get_file_as_string(pick_recording(recordings, message))
+	replay.program = FileAccess.get_file_as_string(pick_recording(recordings, message, not session.current_program.is_empty()))
 
 
 ## Closest recording by keyword score; ties and no match fall back to the first (default) entry.
-static func pick_recording(entries: Array[Dictionary], message: String) -> String:
+## A follow-up (a surface already on screen) prefers the entry's in-place patch recording.
+static func pick_recording(entries: Array[Dictionary], message: String, follow_up := false) -> String:
 	var lower := message.to_lower()
 	var best := str(entries[0].file)
 	var best_score := 0
@@ -114,7 +116,7 @@ static func pick_recording(entries: Array[Dictionary], message: String) -> Strin
 		for keyword in entry.match:
 			if lower.contains(str(keyword)): score += 1
 		if score > best_score:
-			best = str(entry.file)
+			best = str(entry.get("patch", entry.file)) if follow_up else str(entry.file)
 			best_score = score
 	return best
 

@@ -64,6 +64,11 @@ func program() -> OpenUIProgram:
 	return _program
 
 
+## IDs whose statements have ended at a newline during streaming.
+func completed_ids() -> Array[String]:
+	return _order.duplicate()
+
+
 func _refresh() -> void:
 	var next := OpenUILexer.preprocess(_buffer)
 	if not next.begins_with(_cleaned.substr(0, _completed_end)):

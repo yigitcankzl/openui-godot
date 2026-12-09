@@ -3,6 +3,7 @@ extends Node3D
 ## The tavern: a small 3D room whose quest board and shop sign are live OpenUI surfaces.
 
 const POLY := "res://assets/polyhaven/"
+const WorldFeedback := preload("res://examples/tavern_3d/world_feedback.gd")
 const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?"]
 const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?"]
 const WELCOME := """root = Col([title, hint], 3)
@@ -21,6 +22,7 @@ var mara: TavernNPC
 var brom: TavernNPC
 var board: TavernSurface
 var shop: TavernSurface
+var feedback: Node3D
 var markers: Array[Node3D] = []
 
 var _materials: Dictionary = {}
@@ -35,6 +37,9 @@ var _hint := Label.new()
 var _crosshair := Control.new()
 var _surfaces: Array[TavernSurface] = []
 var _time := 0.0
+var _xray: OpenUIXRay
+var _flicker_lights: Array[Dictionary] = []
+var _light_noise := FastNoiseLite.new()
 
 
 func _ready() -> void:
@@ -49,6 +54,9 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	state.quest_accepted.connect(_spawn_marker)
+	feedback = WorldFeedback.new()
+	add_child(feedback)
+	feedback.setup(self, state, player, board)
 	if TavernIntro.wanted(): add_child(TavernIntro.new(player, not force_replay and OpenUILLMClient.is_configured()))
 	else: player.capture_mouse()
 
@@ -60,6 +68,7 @@ func _process(delta: float) -> void:
 		if near: npc.face(player.global_position, delta * 3.0)
 	_update_pointer()
 	_update_hint()
+	_update_lights(delta)
 	for marker in markers:
 		if not is_instance_valid(marker): continue
 		marker.get_node("Beam").rotation.y += delta
@@ -75,14 +84,29 @@ func _build_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("a8744a")
 	environment.ambient_light_energy = 0.55
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = 1.1
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.5
-	environment.glow_bloom = 0.08
+	environment.glow_intensity = 0.7
+	environment.glow_bloom = 0.12
+	environment.glow_hdr_threshold = 1.25
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("5a3a22")
-	environment.fog_density = 0.012
+	environment.fog_density = 0.009
+	environment.fog_height = 1.2
+	environment.fog_height_density = 0.08
+	var renderer := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	if renderer == "gl_compatibility":
+		# Compatibility has no Forward+ occlusion or volumetric fog. Keep the
+		# same warm grade and use the subtle screen vignette below instead.
+		environment.glow_intensity = 0.58
+	else:
+		environment.ssao_enabled = true
+		environment.ssao_radius = 1.1
+		environment.ssao_intensity = 1.35
+		environment.ssil_enabled = true
+		environment.ssil_radius = 2.0
+	_add_vignette()
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -192,6 +216,9 @@ func _build_furniture() -> void:
 
 
 func _build_lights() -> void:
+	_light_noise.seed = 817
+	_light_noise.frequency = 0.55
+	var light_index := 0
 	for p: Vector3 in [Vector3(-2.0, 0, 0.8), Vector3(2.4, 0, 1.2), Vector3(0.0, 0, -2.4), Vector3(-3.6, 0, -2.0)]:
 		var hanging := _model("lantern_chandelier_01", Vector3(p.x, 3.42, p.z), 0.0, 1.0)
 		hanging.name = "Chandelier"
@@ -201,10 +228,83 @@ func _build_lights() -> void:
 		light.omni_range = 7.0
 		light.omni_attenuation = 1.4
 		light.position = Vector3(p.x, 2.7, p.z)
+		light.shadow_enabled = light_index < 2
 		add_child(light)
+		_flicker_lights.append({"light": light, "origin": light.position, "phase": light_index * 1.71, "energy": light.light_energy})
+		light_index += 1
+	_add_fireplace_glow()
+	_add_dust_motes()
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = 0.0
 	add_child(sun)
+
+
+func _update_lights(delta: float) -> void:
+	for entry in _flicker_lights:
+		var light := entry.light as OmniLight3D
+		if not is_instance_valid(light): continue
+		var phase := float(entry.phase) + _time
+		var noise := _light_noise.get_noise_1d(phase)
+		light.light_energy = float(entry.energy) * (0.88 + noise * 0.13 + sin(phase * 3.7) * 0.025)
+		light.position = entry.origin + Vector3(noise * 0.018, sin(phase * 2.1) * 0.012, _light_noise.get_noise_1d(phase + 40.0) * 0.018)
+
+
+func _add_fireplace_glow() -> void:
+	var glow := OmniLight3D.new()
+	glow.name = "FireplaceGlow"
+	glow.light_color = Color("ff6a32")
+	glow.light_energy = 1.35
+	glow.omni_range = 4.5
+	glow.position = Vector3(-4.65, 1.0, -4.65)
+	add_child(glow)
+	_flicker_lights.append({"light": glow, "origin": glow.position, "phase": 5.2, "energy": glow.light_energy})
+
+
+func _add_dust_motes() -> void:
+	var particles := GPUParticles3D.new()
+	particles.name = "DustMotes"
+	particles.amount = 28
+	particles.lifetime = 5.5
+	particles.visibility_aabb = AABB(Vector3(-5, 0, -4), Vector3(10, 3.5, 8))
+	var process_material := ParticleProcessMaterial.new()
+	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process_material.emission_box_extents = Vector3(4.5, 1.4, 3.5)
+	process_material.gravity = Vector3(0, 0.015, 0)
+	process_material.initial_velocity_min = 0.01
+	process_material.initial_velocity_max = 0.04
+	process_material.scale_min = 0.45
+	process_material.scale_max = 1.0
+	particles.process_material = process_material
+	var mote := QuadMesh.new()
+	mote.size = Vector2(0.018, 0.018)
+	var mote_material := StandardMaterial3D.new()
+	mote_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mote_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote_material.albedo_color = Color(1.0, 0.76, 0.46, 0.16)
+	mote_material.emission_enabled = true
+	mote_material.emission = Color("ffb35c")
+	mote_material.emission_energy_multiplier = 1.2
+	mote_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mote.material = mote_material
+	particles.draw_pass_1 = mote
+	particles.position = Vector3(0, 1.0, -0.5)
+	add_child(particles)
+
+
+func _add_vignette() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "TavernVignette"
+	layer.layer = 1
+	add_child(layer)
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item; render_mode unshaded; void fragment(){ vec2 p=UV-vec2(0.5); float edge=smoothstep(0.34,0.78,length(p)); COLOR=vec4(0.08,0.025,0.01,edge*0.30); }"
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	shade.material = material
+	layer.add_child(shade)
 
 
 # ---------------------------------------------------------------- npcs and surfaces
@@ -230,7 +330,7 @@ func _build_npcs_and_surfaces() -> void:
 	board.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/mara_quests.oui"},
 		{"match": ["danger", "pays", "hard", "best", "risk", "monster", "fight", "reward", "gold", "well"], "file": "res://examples/tavern_3d/recordings/mara_dangerous.oui"},
-		{"match": ["easy", "quick", "simple", "safe", "fast", "small", "short"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui"},
+		{"match": ["easy", "quick", "simple", "safe", "fast", "small", "short"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui", "patch": "res://examples/tavern_3d/recordings/mara_followup_easier.oui"},
 	]
 	mara = TavernNPC.make("Mara", "Innkeeper", "mara")
 	mara.position = Vector3(-1.5, 0.0, -3.3)
@@ -248,7 +348,7 @@ func _build_npcs_and_surfaces() -> void:
 	shop.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/brom_shop.oui"},
 		{"match": ["weapon", "sword", "best", "attack", "axe", "blade", "dagger", "bow", "armor", "shield", "fight"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
-		{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin", "much"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui"},
+		{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin", "much"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui", "patch": "res://examples/tavern_3d/recordings/brom_followup_afford.oui"},
 	]
 	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _material("medieval_wood", 0.8, Color("7a5a3a")), false)
 	frame.rotation.x = deg_to_rad(-14.0)
@@ -258,6 +358,8 @@ func _build_npcs_and_surfaces() -> void:
 	brom.surface = shop
 	add_child(brom)
 	_surfaces = [board, shop]
+	_xray = OpenUIXRay.new()
+	_xray.attach(board.view, self)
 	for surface in _surfaces:
 		var light := OmniLight3D.new()
 		light.light_color = Color("ffcf8a")
@@ -328,11 +430,13 @@ func _interact() -> void:
 
 func begin_talk(npc: TavernNPC) -> void:
 	_talk_npc = npc
+	_xray.set_view(npc.surface.view)
+	_xray.set_active(true)
 	player.frozen = true
 	player.release_mouse()
 	_talk_title.text = "Talking to %s - Esc to cancel" % npc.npc_name
 	_talk_input.text = ""
-	_talk_input.placeholder_text = "Ask %s anything..." % npc.npc_name
+	_talk_input.placeholder_text = ("Ask %s to change it..." if not npc.surface.session.current_program.is_empty() else "Ask %s anything...") % npc.npc_name
 	var questions := MARA_QUESTIONS if npc == mara else BROM_QUESTIONS
 	for i in _talk_buttons.get_child_count():
 		(_talk_buttons.get_child(i) as Button).text = questions[i]
@@ -343,6 +447,7 @@ func begin_talk(npc: TavernNPC) -> void:
 
 func end_talk() -> void:
 	_talk_panel.visible = false
+	if _xray != null: _xray.set_active(false)
 	_talk_npc = null
 	player.frozen = false
 	player.capture_mouse()
@@ -352,10 +457,14 @@ func say(message: String) -> bool:
 	if _talk_npc == null: return false
 	var npc := _talk_npc
 	end_talk()
+	_xray.set_view(npc.surface.view)
+	_xray.set_active(true)
 	return npc.surface.ask(message)
 
 
 func talk_to(npc: TavernNPC, message: String) -> bool:
+	_xray.set_view(npc.surface.view)
+	_xray.set_active(true)
 	return npc.surface.ask(message)
 
 
@@ -394,6 +503,7 @@ func _spawn_marker(quest: Dictionary) -> void:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker.add_child(beam)
 	var light := OmniLight3D.new()
+	light.name = "Light"
 	light.light_color = Color("ffbf40")
 	light.light_energy = 2.5
 	light.omni_range = 4.0

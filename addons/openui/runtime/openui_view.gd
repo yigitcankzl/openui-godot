@@ -5,10 +5,18 @@ signal action(event: Dictionary)
 signal tool_call(name: String, args: Dictionary, callback: Callable)
 signal stream_finished
 signal unknown_component(name: String, props: Dictionary)
+## Emitted for every raw model/replay delta before it is parsed.
+signal chunk_pushed(text: String)
+## Emitted once when a streamed statement reaches a complete newline.
+signal statement_completed(id: String)
+## Emitted when a whole program is installed without chunk streaming.
+signal source_changed(text: String)
 
 @export var library: OpenUIComponentRegistry
 @export var reveal_pacing := true
 @export var reduced_motion := false
+## Animates nodes added, changed, or removed by apply_patch().
+@export var animate_changes := false
 ## Wraps the content in a vertical ScrollContainer so tall output scrolls instead of being clipped.
 @export var scroll_overflow := false
 @export_enum("default_dark", "parchment") var theme_preset: String:
@@ -36,6 +44,8 @@ var _query_tokens: Dictionary = {}
 var _query_timers: Dictionary = {}
 var _unknown_reported: Dictionary = {}
 var _reconciling := false
+var _animating_patch := false
+var _emitted_completed: Dictionary = {}
 
 
 func _ready() -> void:
@@ -71,10 +81,14 @@ func push(chunk: String) -> Dictionary:
 		_stream.program().state = previous_state
 		_source = ""
 		_streaming = true
+		_emitted_completed.clear()
+		source_changed.emit(_source)
 	_source += chunk
+	chunk_pushed.emit(chunk)
 	last_result = _stream.push(chunk)
 	_program = _stream.program()
 	_reconcile(last_result.get("root"))
+	_emit_completed(_stream.completed_ids())
 	return last_result
 
 
@@ -89,6 +103,7 @@ func end_stream() -> Dictionary:
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
+	_emit_completed(last_result.get("statements", []))
 	stream_finished.emit()
 	return last_result
 
@@ -105,6 +120,8 @@ func set_program(text: String) -> Dictionary:
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
+	source_changed.emit(_source)
+	_emit_completed(last_result.get("statements", []))
 	return last_result
 
 
@@ -116,8 +133,12 @@ func apply_patch(text: String) -> Dictionary:
 	last_result = _program.parse(_source)
 	last_result.statements = merged.statements
 	_streaming = false
+	_animating_patch = animate_changes and not reduced_motion
 	_reconcile(last_result.get("root"), true)
+	_animating_patch = false
 	_sync_queries()
+	source_changed.emit(_source)
+	_emit_completed(last_result.get("statements", []))
 	return last_result
 
 
@@ -140,6 +161,15 @@ func reset() -> void:
 	_stream = null
 	_program = null
 	_streaming = false
+	_emitted_completed.clear()
+
+
+func _emit_completed(ids: Array) -> void:
+	for raw_id in ids:
+		var id := str(raw_id)
+		if id.is_empty() or _emitted_completed.has(id): continue
+		_emitted_completed[id] = true
+		statement_completed.emit(id)
 
 
 ## Re-runs every Query so the UI follows host state changes without a model call.
@@ -204,7 +234,9 @@ func _reconcile(root_value: Variant, final := false) -> void:
 			var old := _nodes[key] as Control
 			_nodes.erase(key)
 			_types.erase(key)
-			if is_instance_valid(old): old.queue_free()
+			if is_instance_valid(old):
+				if _animating_patch: _animate_removed(old)
+				else: old.queue_free()
 	_reconciling = false
 
 
@@ -215,8 +247,11 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 	var key := statement_id if not statement_id.is_empty() and not seen.has(statement_id) else path
 	seen[key] = true
 	var control := _nodes.get(key) as Control
+	var existed: bool = control != null and is_instance_valid(control) and _types.get(key) == type_name
 	if control == null or not is_instance_valid(control) or _types.get(key) != type_name:
-		if control != null and is_instance_valid(control): control.queue_free()
+		if control != null and is_instance_valid(control):
+			if _animating_patch: _animate_removed(control)
+			else: control.queue_free()
 		control = library.create_component(type_name)
 		control.set_meta("openui_managed", true)
 		_nodes[key] = control
@@ -226,7 +261,8 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 		if not library.has_renderer(type_name) and not _unknown_reported.has(type_name):
 			_unknown_reported[type_name] = true
 			unknown_component.emit(type_name, data.get("props", {}))
-		_reveal(control)
+		if _animating_patch: _animate_added.call_deferred(control)
+		else: _reveal(control)
 	elif control.get_parent() != parent:
 		control.reparent(parent)
 	_place(control, parent, order)
@@ -236,9 +272,11 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 	control.set_meta("openui_statement_id", statement_id)
 	control.set_meta("openui_form_name", form_name)
 	var props: Dictionary = data.get("props", {})
+	var changed: bool = existed and control.get_meta("openui_props", {}) != props
 	control.set_meta("openui_props", props)
 	var display_props := _resolve_bindings(props)
 	library.update_component(control, type_name, display_props)
+	if _animating_patch and changed: _animate_changed.call_deferred(control)
 	_set_streaming_disabled(control, type_name, display_props)
 	var next_form := str(props.name) if type_name == "Form" and props.has("name") else form_name
 	var content := library.content_host(control, type_name)
@@ -319,6 +357,32 @@ func _reveal(control: Control) -> void:
 	control.modulate.a = 0.0
 	var tween := control.create_tween()
 	tween.tween_property(control, "modulate:a", 1.0, 0.12)
+
+
+func _animate_added(control: Control) -> void:
+	if not is_instance_valid(control) or not control.is_inside_tree(): return
+	var target := control.position
+	control.position.y += 10.0
+	control.modulate.a = 0.0
+	var tween := control.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(control, "position", target, 0.2)
+	tween.tween_property(control, "modulate:a", 1.0, 0.16)
+
+
+func _animate_changed(control: Control) -> void:
+	if not is_instance_valid(control) or not control.is_inside_tree(): return
+	control.modulate = Color("ffe29a")
+	control.create_tween().tween_property(control, "modulate", Color.WHITE, 0.28)
+
+
+func _animate_removed(control: Control) -> void:
+	control.visible = true
+	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	control.pivot_offset = control.size * 0.5
+	var tween := control.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(control, "scale", Vector2(0.88, 0.88), 0.16)
+	tween.tween_property(control, "modulate:a", 0.0, 0.16)
+	tween.chain().tween_callback(control.queue_free)
 
 
 func _on_button(control: Control) -> void:
