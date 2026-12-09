@@ -41,7 +41,8 @@ relic = Item("Blue Relic", "relic", 0, "A cold stone", "", false, "table")
 	_check(view.state_snapshot() == before_state, "theme switch changed program state")
 	_check(str(view.current_theme().id) == "paper-test", "active theme id was not updated")
 	await _check_paper(view, warden_identity, relic_identity, before_state)
-	print("theme switch smoke: %s (parts preserved, state preserved, named fallback, paper skins round-trip)" % ("OK" if _failure.is_empty() else "FAIL " + _failure))
+	await _check_scifi(view, warden_identity, relic_identity, before_state)
+	print("theme switch smoke: %s (parts preserved, state preserved, named fallback, paper and sci-fi skins round-trip)" % ("OK" if _failure.is_empty() else "FAIL " + _failure))
 	quit(0 if _failure.is_empty() else 1)
 
 
@@ -73,6 +74,44 @@ func _check_paper(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 		if (mesh as MeshInstance3D).layers == 0: still_hidden += 1
 	_check(still_hidden == 0, "%d meshes stayed hidden after leaving paper" % still_hidden)
 	_check(view.state_snapshot() == before_state, "round trip changed program state")
+
+
+## The bundled sci-fi theme: parts get a holo-table skin, an unknown key is projected as a
+## "no match" standee carrying the requested name, and a switch straight to paper and back to
+## the dungeon leaves no sci-fi pieces or hidden meshes behind.
+func _check_scifi(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_state: Dictionary) -> void:
+	_check(view.set_theme("scifi", false), "scifi theme did not load by id")
+	await process_frame
+	await process_frame
+	_check(view.statement_node("warden") == warden and view.statement_node("relic") == relic, "scifi switch rebuilt parts")
+	_check(view.state_snapshot() == before_state, "scifi switch changed program state")
+	var skin := warden.get_node_or_null("ScifiSkin")
+	_check(skin != null and relic.get_node_or_null("ScifiSkin") != null, "scifi skins missing")
+	var lettering := ""
+	if skin != null:
+		for label in skin.find_children("*", "Label3D", true, false): lettering += " " + (label as Label3D).text
+	_check(lettering.contains("MOSS DRAGON") and lettering.contains("NO MATCH"), "unknown enemy key was not projected by name: %s" % lettering)
+	var theme := view.current_theme()
+	_check(theme.has_visual("Enemy", "skeleton_mage") and theme.has_visual("Item", "relic") and not theme.has_visual("Enemy", "moss_dragon"), "scifi vocabulary mismatch")
+	_check(theme.font(true) != null and theme.font(false) != null and theme.font(true) != theme.font(false), "scifi fonts missing")
+	var hidden := 0
+	for mesh in warden.find_children("*", "MeshInstance3D", true, false):
+		if not skin.is_ancestor_of(mesh) and (mesh as MeshInstance3D).layers == 0: hidden += 1
+	_check(hidden > 0, "scifi did not hide the part's own meshes")
+	var mid_state := view.state_snapshot()
+	view.set_theme("paper", false)
+	await create_timer(0.5).timeout
+	_check(warden.get_node_or_null("ScifiSkin") == null and warden.get_node_or_null("PaperSkin") != null, "scifi to paper switch left the wrong skin")
+	view.set_theme("dungeon", false)
+	await create_timer(0.5).timeout
+	_check(warden.get_node_or_null("ScifiSkin") == null and warden.get_node_or_null("PaperSkin") == null, "a skin stayed after switching back to the dungeon")
+	var still_hidden := 0
+	for mesh in warden.find_children("*", "MeshInstance3D", true, false):
+		if (mesh as MeshInstance3D).layers == 0: still_hidden += 1
+	for mesh in relic.find_children("*", "MeshInstance3D", true, false):
+		if (mesh as MeshInstance3D).layers == 0: still_hidden += 1
+	_check(still_hidden == 0, "%d meshes stayed hidden after leaving scifi" % still_hidden)
+	_check(view.state_snapshot() == mid_state and mid_state == before_state, "scifi round trip changed program state")
 
 
 func _check(condition: bool, message: String) -> void:
