@@ -15,6 +15,8 @@ var _order: Array[String] = []
 var _ended := false
 var _result: Dictionary = {}
 var _include_provenance := false
+var _initial_state: Dictionary = {}
+var _has_initial_state := false
 
 
 func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provenance := false) -> void:
@@ -27,6 +29,9 @@ func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provena
 func push(chunk: String) -> Dictionary:
 	if _ended:
 		_reset()
+	if not _has_initial_state:
+		_initial_state = _program.state.duplicate(true)
+		_has_initial_state = true
 	_buffer += chunk
 	_refresh()
 	_scan_completed()
@@ -49,7 +54,10 @@ func push(chunk: String) -> Dictionary:
 
 func end() -> Dictionary:
 	_ended = true
-	# Final reconciliation deliberately uses the full buffer: streaming equals parsing.
+	# Discard partial defaults before the full parse: streaming equals batch parsing.
+	if not _has_initial_state: _initial_state = _program.state.duplicate(true)
+	_program = OpenUIProgram.new(_spec, _functions, _include_provenance)
+	_program.state = _initial_state
 	_result = _program.parse(_buffer)
 	return _result
 
@@ -131,4 +139,6 @@ func _reset() -> void:
 	_order.clear()
 	_result.clear()
 	_ended = false
+	_initial_state.clear()
+	_has_initial_state = false
 	_program = OpenUIProgram.new(_spec, _functions, _include_provenance)
