@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 signal activated(event: Dictionary)
@@ -42,8 +43,36 @@ var _props: Dictionary = {
 	"model": "",
 	"hp": 14,
 	"max_hp": 14,
+	"scale": 1.0,
 	"action": "",
 }
+
+@export var title: String = "Bandit":
+	set(value):
+		title = value
+		_editor_reconfigure()
+@export_file("*.glb", "*.gltf") var model: String = "":
+	set(value):
+		model = value
+		_editor_reconfigure()
+@export var hp: int = 14:
+	set(value):
+		hp = max(0, value)
+		_editor_reconfigure()
+@export var max_hp: int = 14:
+	set(value):
+		max_hp = max(1, value)
+		if hp > max_hp:
+			hp = max_hp
+		_editor_reconfigure()
+@export var scale_amount: float = 1.0:
+	set(value):
+		scale_amount = maxf(0.2, value)
+		_editor_reconfigure()
+@export var action: Dictionary = {}:
+	set(value):
+		action = value
+		_editor_reconfigure()
 
 var _built := false
 var _focused := false
@@ -70,6 +99,8 @@ var _hp_text := Label3D.new()
 var _bar_mats: Array[StandardMaterial3D] = []
 
 var _mesh_materials: Array[StandardMaterial3D] = []
+var _syncing_exports := false
+var _base_scale := 1.0
 
 
 func _ready() -> void:
@@ -90,10 +121,16 @@ func configure(props: Dictionary) -> void:
 	_props = _props.duplicate(true)
 	for key in props.keys():
 		_props[key] = props[key]
+	_sync_exports_from_props()
 	_max_hp = maxi(1, int(_props.get("max_hp", previous_hp)))
 	_hp = clampi(int(_props.get("hp", previous_hp)), 0, _max_hp)
+	_base_scale = maxf(0.2, float(_props.get("scale", 1.0)))
 	_sync_model()
 	_sync_health()
+	_actor_root.scale = Vector3.ONE * (_base_scale * (1.035 if _focused else 1.0))
+	if Engine.is_editor_hint():
+		_dead = _hp <= 0
+		return
 	if _hp <= 0 and not _dead:
 		_die()
 	elif _hp < previous_hp and not _dead:
@@ -102,13 +139,23 @@ func configure(props: Dictionary) -> void:
 
 func appear() -> void:
 	_ensure_built()
+	if Engine.is_editor_hint():
+		visible = true
+		_dead = false
+		_wounded = false
+		_actor_root.position = Vector3.ZERO
+		_actor_root.rotation = Vector3.ZERO
+		_actor_root.scale = Vector3.ONE * _base_scale
+		_bar.scale = Vector3.ONE
+		_sync_health()
+		return
 	visible = true
 	_dead = false
 	_wounded = false
 	_set_alpha(1.0)
 	_actor_root.position = Vector3.ZERO
 	_actor_root.rotation = Vector3.ZERO
-	_actor_root.scale = Vector3.ONE
+	_actor_root.scale = Vector3.ONE * _base_scale
 	_bar.scale = Vector3.ZERO
 	_smoke.restart()
 	_smoke.emitting = true
@@ -140,6 +187,9 @@ func appear() -> void:
 
 
 func disappear() -> void:
+	if Engine.is_editor_hint():
+		queue_free()
+		return
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.set_parallel(true)
 	tween.tween_property(self, "position:y", position.y - 0.2, 0.2)
@@ -154,8 +204,12 @@ func set_focused(on: bool) -> void:
 		mat.emission = Color("ffb35c")
 		mat.emission_energy_multiplier = 0.1 if on else 0.0
 	var target := Vector3.ONE * (1.1 if on else 1.0)
+	if Engine.is_editor_hint():
+		_bar.scale = target
+		_actor_root.scale = Vector3.ONE * (_base_scale * (1.035 if on else 1.0))
+		return
 	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(_bar, "scale", target, 0.12)
-	var scale_target := Vector3.ONE * (1.035 if on else 1.0)
+	var scale_target := Vector3.ONE * (_base_scale * (1.035 if on else 1.0))
 	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(_actor_root, "scale", scale_target, 0.12)
 
 
@@ -341,7 +395,11 @@ func _sync_model() -> void:
 		return
 	_last_model = model_path
 	for child in _model_root.get_children():
-		child.queue_free()
+		_model_root.remove_child(child)
+		if Engine.is_editor_hint():
+			child.free()
+		else:
+			child.queue_free()
 	_mesh_materials.clear()
 	_anim = null
 	_idle_name = ""
@@ -520,3 +578,31 @@ func _activate() -> void:
 		"hp": _hp,
 		"max_hp": _max_hp,
 	})
+
+
+func _editor_reconfigure() -> void:
+	if not Engine.is_editor_hint() or _syncing_exports:
+		return
+	configure(_props_from_exports())
+
+
+func _sync_exports_from_props() -> void:
+	_syncing_exports = true
+	title = str(_props.get("name", title))
+	model = str(_props.get("model", model))
+	max_hp = maxi(1, int(_props.get("max_hp", max_hp)))
+	hp = clampi(int(_props.get("hp", hp)), 0, max_hp)
+	scale_amount = maxf(0.2, float(_props.get("scale", scale_amount)))
+	action = _props.get("action", action) if _props.get("action", action) is Dictionary else {}
+	_syncing_exports = false
+
+
+func _props_from_exports() -> Dictionary:
+	return {
+		"name": title,
+		"model": model,
+		"hp": hp,
+		"max_hp": max_hp,
+		"scale": scale_amount,
+		"action": action,
+	}

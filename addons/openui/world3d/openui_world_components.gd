@@ -1,3 +1,4 @@
+@tool
 class_name OpenUIWorldComponents
 extends RefCounted
 
@@ -55,11 +56,17 @@ class WorldPart extends Node3D:
 
 	func appear() -> void:
 		if not is_inside_tree(): return
+		if Engine.is_editor_hint():
+			scale = Vector3.ONE
+			return
 		var target := scale
 		scale = target * 0.01
 		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(self, "scale", target, 0.22)
 
 	func disappear() -> void:
+		if Engine.is_editor_hint():
+			queue_free()
+			return
 		if not is_inside_tree():
 			queue_free()
 			return
@@ -81,12 +88,19 @@ class WorldPart extends Node3D:
 
 
 class ContainerPart extends WorldPart:
-	var spacing := 0.72
+	@export var spacing := 0.72:
+		set(value):
+			spacing = value
+			if Engine.is_editor_hint() and not _syncing_exports:
+				configure({"spacing": spacing})
 	var _kind := "Area"
+	var _syncing_exports := false
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
+		_syncing_exports = true
 		spacing = float(next.get("spacing", 0.72))
+		_syncing_exports = false
 
 	func appear() -> void:
 		pass
@@ -145,7 +159,38 @@ class ItemPart extends WorldPart:
 	var _visual := Node3D.new()
 	var _tag: PriceTagPart
 	var _asset_key := ""
+	var _tint_key := "#ffffff"
 	var _lifted := false
+	var _syncing_exports := false
+
+	@export var title: String = "Item":
+		set(value):
+			title = value
+			_editor_reconfigure()
+	@export_enum("sword", "shield", "potion", "helmet", "relic", "crate") var model: String = "sword":
+		set(value):
+			model = value
+			_editor_reconfigure()
+	@export var price: int = 0:
+		set(value):
+			price = max(0, value)
+			_editor_reconfigure()
+	@export var desc: String = "":
+		set(value):
+			desc = value
+			_editor_reconfigure()
+	@export var owned: bool = false:
+		set(value):
+			owned = value
+			_editor_reconfigure()
+	@export var tint: String = "#ffffff":
+		set(value):
+			tint = value
+			_editor_reconfigure()
+	@export var action: Dictionary = {}:
+		set(value):
+			action = value
+			_editor_reconfigure()
 
 	func _ready() -> void:
 		_visual.name = "Model"
@@ -170,10 +215,19 @@ class ItemPart extends WorldPart:
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
+		_sync_exports_from_props()
 		var key := str(next.get("model", next.get("name", ""))).to_lower()
+		var next_tint := str(next.get("tint", "#ffffff"))
+		var rebuilt := false
 		if key != _asset_key and is_node_ready():
 			_asset_key = key
+			_tint_key = ""
 			_build_model(key)
+			rebuilt = true
+		if is_node_ready() and _tint_key != next_tint:
+			if not rebuilt and key == _asset_key: _build_model(key)
+			_tint_key = next_tint
+			_apply_tint(next_tint)
 		if _tag != null:
 			_tag.configure({
 				"text": str(next.get("name", "Item")),
@@ -202,6 +256,11 @@ class ItemPart extends WorldPart:
 	func lift_to_hand(hand: Node3D) -> void:
 		if _lifted or hand == null: return
 		_lifted = true
+		if Engine.is_editor_hint():
+			_visual.global_position = hand.global_position
+			_visual.scale = Vector3.ONE * 0.55
+			_visual.visible = false
+			return
 		# Only the wares leave the counter. The tag stays behind with its SOLD stamp.
 		var start := _visual.global_position
 		var finish := hand.global_position
@@ -217,6 +276,9 @@ class ItemPart extends WorldPart:
 
 	func appear() -> void:
 		if not is_inside_tree(): return
+		if Engine.is_editor_hint():
+			_visual.position.y = 0.0
+			return
 		_visual.position.y = 1.0
 		_visual.rotation.y += 0.35
 		var tween := create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
@@ -238,6 +300,33 @@ class ItemPart extends WorldPart:
 		# The HUD coins and the SOLD stamp carry the moment; the tag just gets a nudge.
 		if _tag != null and _tag.has_method("nudge"): _tag.call("nudge")
 
+	func _editor_reconfigure() -> void:
+		if not Engine.is_editor_hint() or _syncing_exports:
+			return
+		configure(_props_from_exports())
+
+	func _sync_exports_from_props() -> void:
+		_syncing_exports = true
+		title = str(props.get("name", title))
+		model = str(props.get("model", model))
+		price = max(0, int(props.get("price", price)))
+		desc = str(props.get("desc", desc))
+		owned = bool(props.get("owned", owned))
+		tint = str(props.get("tint", tint))
+		action = props.get("action", action) if props.get("action", action) is Dictionary else {}
+		_syncing_exports = false
+
+	func _props_from_exports() -> Dictionary:
+		return {
+			"name": title,
+			"model": model,
+			"price": price,
+			"desc": desc,
+			"owned": owned,
+			"tint": tint,
+			"action": action,
+		}
+
 	func _build_model(key: String) -> void:
 		for child in _visual.get_children(): child.queue_free()
 		var config := _model_config(key)
@@ -252,6 +341,18 @@ class ItemPart extends WorldPart:
 				(mesh as MeshInstance3D).visible = mesh.name == "Barbarian_Hat"
 		_visual.add_child(model)
 		if bool(config.get("glow", false)): _make_relic_glow(model)
+
+	func _apply_tint(value: String) -> void:
+		var tint_color := Color.from_string(value, Color(1, 1, 1, 1))
+		for mesh in _visual.find_children("*", "MeshInstance3D", true, false):
+			var instance := mesh as MeshInstance3D
+			if instance.mesh == null: continue
+			for i in instance.mesh.get_surface_count():
+				var active := instance.get_active_material(i) as StandardMaterial3D
+				if active == null: continue
+				var material := active.duplicate() as StandardMaterial3D
+				material.albedo_color = material.albedo_color * tint_color
+				instance.set_surface_override_material(i, material)
 
 	## A moonlit relic: cool emissive glass, a soft light and a slow float so it pops against warm coins.
 	func _make_relic_glow(model: Node3D) -> void:
@@ -333,6 +434,20 @@ class PriceTagPart extends WorldPart:
 	var _ready_done := false
 	var _stamped := false
 	var _fittings: Array[Node3D] = []
+	var _syncing_exports := false
+
+	@export var text: String = "Item":
+		set(value):
+			text = value
+			_editor_reconfigure()
+	@export var price: int = 0:
+		set(value):
+			price = max(0, value)
+			_editor_reconfigure()
+	@export var owned: bool = false:
+		set(value):
+			owned = value
+			_editor_reconfigure()
 
 	func _ready() -> void:
 		_build()
@@ -487,6 +602,7 @@ class PriceTagPart extends WorldPart:
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
+		_sync_exports_from_props()
 		if not _ready_done: return
 		var text := str(next.get("text", ""))
 		var price := int(next.get("price", 0))
@@ -520,6 +636,9 @@ class PriceTagPart extends WorldPart:
 		_pivot.rotation.x = deg_to_rad(-62.0 if on else -7.0)
 
 	func nudge() -> void:
+		if Engine.is_editor_hint():
+			_pivot.rotation.x = deg_to_rad(-7.0)
+			return
 		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		tween.tween_property(_pivot, "rotation:x", deg_to_rad(-2.0), 0.07)
 		tween.tween_property(_pivot, "rotation:x", deg_to_rad(-7.0), 0.2)
@@ -531,6 +650,9 @@ class PriceTagPart extends WorldPart:
 		if _stamped: return
 		_stamped = true
 		_stamp.visible = true
+		if Engine.is_editor_hint():
+			_stamp.scale = Vector3.ONE
+			return
 		if not animate:
 			_stamp.scale = Vector3.ONE
 			return
@@ -564,6 +686,21 @@ class PriceTagPart extends WorldPart:
 			fly.tween_property(fleck, "position", target, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			fly.tween_property(fleck, "scale", Vector3.ONE * 0.1, 0.22)
 			fly.chain().tween_callback(fleck.queue_free)
+
+	func _editor_reconfigure() -> void:
+		if not Engine.is_editor_hint() or _syncing_exports:
+			return
+		configure(_props_from_exports())
+
+	func _sync_exports_from_props() -> void:
+		_syncing_exports = true
+		text = str(props.get("text", text))
+		price = max(0, int(props.get("price", price)))
+		owned = bool(props.get("owned", owned))
+		_syncing_exports = false
+
+	func _props_from_exports() -> Dictionary:
+		return {"text": text, "price": price, "owned": owned}
 
 
 class SayPart extends WorldPart:
@@ -618,6 +755,16 @@ void fragment() {
 	var offset_right := 0.95
 	var offset_up := 0.42
 	var head_height := 1.75
+	var _syncing_exports := false
+
+	@export var speaker: String = "":
+		set(value):
+			speaker = value
+			_editor_reconfigure()
+	@export_multiline var text: String = "":
+		set(value):
+			text = value
+			_editor_reconfigure()
 
 	func _ready() -> void:
 		_rig.name = "SpeechRig"
@@ -654,6 +801,7 @@ void fragment() {
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
+		_sync_exports_from_props()
 		if not _ready_done: return
 		var speaker := str(next.get("speaker", "")).to_upper()
 		var text := str(next.get("text", ""))
@@ -691,10 +839,30 @@ void fragment() {
 			spot = head - right * offset_right + Vector3(0, offset_up, 0)
 		_rig.global_position = spot
 
+	func _editor_reconfigure() -> void:
+		if not Engine.is_editor_hint() or _syncing_exports:
+			return
+		configure(_props_from_exports())
+
+	func _sync_exports_from_props() -> void:
+		_syncing_exports = true
+		speaker = str(props.get("speaker", speaker))
+		text = str(props.get("text", text))
+		_syncing_exports = false
+
+	func _props_from_exports() -> Dictionary:
+		return {"speaker": speaker, "text": text}
+
 
 class CoinPilePart extends WorldPart:
 	var _label := Label3D.new()
 	var _built := false
+	var _syncing_exports := false
+
+	@export var amount: int = 0:
+		set(value):
+			amount = max(0, value)
+			_editor_reconfigure()
 
 	func _ready() -> void:
 		_build()
@@ -702,6 +870,7 @@ class CoinPilePart extends WorldPart:
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
+		_sync_exports_from_props()
 		if _label != null: _label.text = "%dg" % int(next.get("amount", 0))
 
 	func _build() -> void:
@@ -767,8 +936,23 @@ class CoinPilePart extends WorldPart:
 		star.position = Vector3((index - 1.5) * 0.1, 0.07 + (index % 2) * 0.05, 0.03 * (index - 1))
 		star.scale = Vector3.ONE * 0.05
 		add_child(star)
+		if Engine.is_editor_hint():
+			return
 		var twinkle := star.create_tween().set_loops()
 		twinkle.tween_interval(0.35 * index)
 		twinkle.tween_property(star, "scale", Vector3.ONE * (0.85 + 0.15 * (index % 2)), 0.45).set_trans(Tween.TRANS_SINE)
 		twinkle.tween_property(star, "scale", Vector3.ONE * 0.05, 0.6).set_trans(Tween.TRANS_SINE)
 		twinkle.tween_interval(0.8)
+
+	func _editor_reconfigure() -> void:
+		if not Engine.is_editor_hint() or _syncing_exports:
+			return
+		configure(_props_from_exports())
+
+	func _sync_exports_from_props() -> void:
+		_syncing_exports = true
+		amount = max(0, int(props.get("amount", amount)))
+		_syncing_exports = false
+
+	func _props_from_exports() -> Dictionary:
+		return {"amount": amount}

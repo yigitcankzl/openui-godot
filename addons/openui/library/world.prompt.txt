@@ -8,10 +8,10 @@ Components, with one example each:
 - `Table([dice], "table", 0.7)`
 - `Note("Wanted: Moonwell Moss", "Bring back six bundles before dawn.", "45 gold", "Hard", acceptAction, "board")`
 - `Dice("d20", 1, rollAction, 4102, "table")`
-- `Enemy("Bone Stalker", "res://assets/kaykit_skeletons/Skeleton_Warrior.glb", 18, 18, targetAction, "enemy_floor")`
+- `Enemy("Bone Stalker", "res://assets/kaykit_skeletons/Skeleton_Warrior.glb", 18, 18, targetAction, "enemy_floor", 0, 0, 0, 1.0)`
 - `MapTable([{id: "tavern", name: "The Gilded Mug", x: 0, y: 0, kind: "city"}], [["tavern", "old_keep"]], "tavern", travelAction, "table")`
 - `ChoiceCard("Old Keep", "Fast road. Something waits inside.", "moon", travelAction, "card_row", -0.5, 0, 0)`
-- `Item("Iron Sword", "sword", 60, "+8 ATK", buyAction, stock[0].owned, "counter")`
+- `Item("Iron Sword", "sword", 60, "+8 ATK", buyAction, stock[0].owned, "counter", 0, 0, 0, "#ffffff")`
 - `PriceTag("Special", 25)`
 - `Say("Storyteller", "The road bends toward the old keep.", "storyteller")`
 - `CoinPile(player.gold, "loot_spot")`
