@@ -1,0 +1,11 @@
+root = Col([heading, kpis, charts], 3)
+heading = Title("Quarterly performance", "xl")
+kpis = Grid([revenue, orders, conversion], 3, 220, 2)
+revenue = Card([Title("$37,000", "lg", "ink"), Caption("Revenue", "muted")], "soft", 2, 8)
+orders = Card([Title("189", "lg", "ink"), Caption("Orders", "muted")], "soft", 2, 8)
+conversion = Card([Title("4.2%", "lg", "ink"), Caption("Conversion", "muted")], "soft", 2, 8)
+charts = Grid([bar, line], 2, 500, 3)
+bar = Chart("bar", sales, "month", ["sales", "orders"], "number", false, 250)
+line = Chart("line", traffic, "month", ["visits"], "number", false, 250)
+sales = [{"month": "Jan", "sales": 12000, "orders": 56}, {"month": "Feb", "sales": 9500, "orders": 48}, {"month": "Mar", "sales": 15500, "orders": 85}]
+traffic = [{"month": "Jan", "visits": 820}, {"month": "Feb", "visits": 1140}, {"month": "Mar", "visits": 1380}, {"month": "Apr", "visits": 1610}]

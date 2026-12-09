@@ -1,0 +1,6 @@
+root = Col([heading, lead, body, quote, details], 3)
+heading = Title("Writing that scans", "xl")
+lead = Text("OpenUI can carry rich prose as a native screen, with hierarchy, emphasis, links, and lists.", "lg", "muted")
+body = Markdown("## A short field guide\n\n**Clarity** beats decoration. Use *emphasis* sparingly, keep steps concrete, and name the next action.\n\n- Start with the outcome\n- Show the important details\n- Leave room to act\n\n| Style | Use |\n| --- | --- |\n| Heading | Structure |\n| Body | Explain |")
+quote = Quote("The best interface is the one that makes the next step obvious.", "OpenUI design notes")
+details = Col([Badge("Bold", "info"), Badge("Italic", "purple"), Badge("Links", "success"), Text("small supporting text", "sm", "muted", "normal", true)], 1)
