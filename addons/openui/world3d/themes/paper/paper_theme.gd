@@ -1,9 +1,11 @@
 @tool
 extends OpenUIWorldTheme
 
-## Paper pop-up book theme. Same data contract as every theme (palette, fonts, light rig,
-## part_visuals keyed by the model vocabulary), plus three optional hooks a host may call:
+## Paper pop-up book theme. Same data contract as every theme (palette, fonts, part_styles,
+## light rig, part_visuals keyed by the model vocabulary), plus three optional hooks a host
+## may call:
 ##   apply_to_node(part)   - the renderer already calls this; here it adds a PaperSkin child
+##   release_node(part)    - the renderer calls this when the part leaves paper; the skin folds away
 ##   dress_stage(host)     - swap the host's room for a desk, an open book and one lamp
 ##   undress_stage(host)   - put the host's own room back
 ##   camera_pose(target)   - the locked 3/4 view over the book
@@ -32,6 +34,15 @@ func apply_to_node(node: Node) -> void:
 	_style_text(node)
 
 
+## The part leaves paper: its skin folds down (or goes at once when nothing animates) and
+## gives the part its own meshes back. A second call finishes a fold that is still running.
+func release_node(node: Node) -> void:
+	if node == null or not node.has_meta("paper_skin"): return
+	var skin: Variant = node.get_meta("paper_skin")
+	if is_instance_valid(skin): (skin as Node).call("release", node.has_meta("openui_flip_tween"))
+	else: node.remove_meta("paper_skin")
+
+
 ## The PaperSkin of a part, created on first use. Public so tests and hosts can inspect it.
 func skin_for(part: Node3D) -> Node3D:
 	var existing: Variant = part.get_meta("paper_skin") if part.has_meta("paper_skin") else null
@@ -45,19 +56,82 @@ func skin_for(part: Node3D) -> Node3D:
 
 
 ## Custom host parts keep their geometry; their lettering moves to the paper fonts and ink.
+## Honours the same label metadata as the base theme (skip, keep colour, font role).
 func _style_text(node: Node) -> void:
-	for child in node.get_children():
-		if child.is_in_group("paper_skin"): continue
-		_style_text(child)
+	if node.get_meta("openui_theme_skip", false) or node.is_in_group("paper_skin"): return
+	for child in node.get_children(): _style_text(child)
 	if node is Label3D:
 		var label := node as Label3D
-		label.font = font(label.font_size >= 54)
-		label.modulate = color("ink")
+		label.font = _font_for(label, label.font_size)
+		if not label.get_meta("openui_theme_keep_color", false): label.modulate = color("ink")
 		label.outline_modulate = color("surface")
 	elif node is Label:
 		var label_2d := node as Label
-		label_2d.add_theme_font_override("font", font(label_2d.get_theme_font_size("font_size") >= 20))
-		label_2d.add_theme_color_override("font_color", color("ink"))
+		label_2d.add_theme_font_override("font", _font_for(label_2d, label_2d.get_theme_font_size("font_size")))
+		if not label_2d.get_meta("openui_theme_keep_color", false): label_2d.add_theme_color_override("font_color", color("ink"))
+
+
+## Tool panels and HUD forms as printed card: paper sheet, ink rules, square corners,
+## a hard offset shadow like a piece pasted on the page, vermilion only where it matters.
+func make_ui_theme(base_size := 16) -> Theme:
+	var t := super.make_ui_theme(base_size)
+	var ink := color("ink")
+	var paper := color("surface")
+	var accent := color("accent")
+	var sheet := StyleBoxFlat.new()
+	sheet.bg_color = paper
+	sheet.border_color = ink
+	sheet.set_border_width_all(2)
+	sheet.set_content_margin_all(16)
+	sheet.shadow_color = Color(0.1, 0.07, 0.04, 0.45)
+	sheet.shadow_size = 1
+	sheet.shadow_offset = Vector2(5, 6)
+	t.set_stylebox("panel", "PanelContainer", sheet)
+	t.set_stylebox("panel", "Panel", sheet)
+	for type in ["Label", "Button", "LineEdit", "TextEdit", "CheckBox", "OptionButton"]:
+		t.set_color("font_color", type, ink)
+	t.set_color("font_hover_color", "Button", accent)
+	t.set_color("font_pressed_color", "Button", accent)
+	t.set_color("font_focus_color", "Button", ink)
+	t.set_color("font_placeholder_color", "LineEdit", Color(color("muted"), 0.8))
+	t.set_color("font_placeholder_color", "TextEdit", Color(color("muted"), 0.8))
+	var button := StyleBoxFlat.new()
+	button.bg_color = paper
+	button.border_color = ink
+	button.set_border_width_all(1)
+	button.border_width_bottom = 2
+	button.content_margin_left = 12
+	button.content_margin_right = 12
+	button.content_margin_top = 5
+	button.content_margin_bottom = 6
+	var hover := button.duplicate() as StyleBoxFlat
+	hover.border_color = accent
+	var pressed := button.duplicate() as StyleBoxFlat
+	pressed.border_color = accent
+	pressed.bg_color = paper.darkened(0.06)
+	for state in ["normal", "disabled"]: t.set_stylebox(state, "Button", button)
+	t.set_stylebox("hover", "Button", hover)
+	t.set_stylebox("pressed", "Button", pressed)
+	t.set_stylebox("hover_pressed", "Button", pressed)
+	# Fields are ruled lines on the page: no box, an ink underline that turns vermilion in focus.
+	var field := StyleBoxFlat.new()
+	field.bg_color = Color(color("paper_shadow"), 0.35)
+	field.border_color = ink
+	field.border_width_bottom = 1
+	field.content_margin_left = 8
+	field.content_margin_right = 8
+	field.content_margin_top = 5
+	field.content_margin_bottom = 5
+	var focus := field.duplicate() as StyleBoxFlat
+	focus.border_color = accent
+	focus.border_width_bottom = 2
+	for type in ["LineEdit", "TextEdit"]:
+		t.set_stylebox("normal", type, field)
+		t.set_stylebox("focus", type, focus)
+		t.set_stylebox("read_only", type, field)
+		t.set_color("caret_color", type, accent)
+		t.set_color("selection_color", type, Color(accent, 0.25))
+	return t
 
 
 func dress_stage(host: Node) -> void:
@@ -78,7 +152,7 @@ func undress_stage(host: Node) -> void:
 
 ## Every glance keeps the same 3/4 angle over the book; only a small push toward the subject.
 func camera_pose(target: String) -> Dictionary:
-	var push := {"table": 0.94, "enemy_floor": 0.96, "loot_spot": 0.92, "dice_tray": 0.95, "card_row": 0.95, "board": 0.94}
+	var push := {"table": 1.0, "enemy_floor": 0.96, "loot_spot": 0.8, "dice_tray": 0.95, "card_row": 0.95, "board": 0.94}
 	var shift := {"enemy_floor": Vector3(0.0, 0.08, -0.04), "loot_spot": Vector3(0, 0, 0.04), "board": Vector3(0.1, 0.02, -0.02)}
 	return {
 		"target": camera_target + (shift.get(target, Vector3.ZERO) as Vector3),

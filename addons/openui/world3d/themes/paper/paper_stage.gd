@@ -13,10 +13,12 @@ const PAGE_CURL := 0.018
 
 ## Anchor name -> [position, uniform scale] on the open book.
 const ANCHORS := {
-	"table": [Vector3(0.0, BOOK_TOP, 0.47), 1.0],
-	"card_row": [Vector3(0.0, BOOK_TOP, 0.06), 0.78],
+	# the map lies on the near half of the spread; choice cards stand along the head of the
+	# book behind it, so their hints never sit on top of the map's pop-up landmarks
+	"table": [Vector3(0.0, BOOK_TOP, 0.56), 1.0],
+	"card_row": [Vector3(0.0, BOOK_TOP, -0.27), 0.72],
 	"enemy_floor": [Vector3(-0.18, BOOK_TOP, 0.2), 0.82],
-	"dice_tray": [Vector3(0.78, BOOK_TOP, 0.52), 0.62],
+	"dice_tray": [Vector3(0.8, BOOK_TOP, 0.52), 0.9],
 	"loot_spot": [Vector3(-0.05, BOOK_TOP, 0.4), 1.15],
 	"purse": [Vector3(0.95, BOOK_TOP, 0.88), 0.9],
 	"board": [Vector3(0.42, BOOK_TOP, 0.32), 1.0],
@@ -99,7 +101,7 @@ func _build_set() -> void:
 	desk_plane.size = Vector2(14, 10)
 	desk.mesh = desk_plane
 	var desk_mat := StandardMaterial3D.new()
-	desk_mat.albedo_color = Color("4a3a30")
+	desk_mat.albedo_color = _knob("desk", Color("2e2520"))
 	desk_mat.albedo_texture = KIT.GRAIN
 	desk_mat.uv1_scale = Vector3(6, 6, 6)
 	desk_mat.roughness = 0.78
@@ -113,7 +115,7 @@ func _build_set() -> void:
 	# cloth boards, a page block, then the printed spread
 	_box(center + Vector3(0, 0.018, 0), Vector3(BOOK_SIZE.x + 0.1, 0.036, BOOK_SIZE.y + 0.08), _cloth())
 	var block := StandardMaterial3D.new()
-	block.albedo_color = KIT.color(theme, "muted", KIT.SHADOW_PAPER).darkened(0.08)
+	block.albedo_color = KIT.color(theme, "paper_shadow", KIT.SHADOW_PAPER).darkened(0.08)
 	block.roughness = 0.95
 	block.albedo_texture = KIT.GRAIN
 	block.uv1_scale = Vector3(1, 40, 1)
@@ -133,11 +135,11 @@ func _build_set() -> void:
 	# one warm lamp from the upper left
 	var lamp := SpotLight3D.new()
 	lamp.name = "PaperLamp"
-	lamp.light_color = Color("ffd29a")
-	lamp.light_energy = 4.4
+	lamp.light_color = _knob("lamp_color", Color("ffe3c2"))
+	lamp.light_energy = float(_knob("lamp_energy", 5.2))
 	lamp.spot_range = 7.0
-	lamp.spot_angle = 36.0
-	lamp.spot_angle_attenuation = 1.6
+	lamp.spot_angle = float(_knob("lamp_angle", 34.0))
+	lamp.spot_angle_attenuation = float(_knob("lamp_falloff", 2.2))
 	lamp.spot_attenuation = 0.4
 	lamp.shadow_enabled = true
 	lamp.shadow_blur = 1.6
@@ -147,9 +149,16 @@ func _build_set() -> void:
 	lamp.look_at_from_position(lamp.position, Vector3(0.05, DESK_Y, 0.35))
 
 
+## Stage knobs from the theme's part_styles.Stage (desk, lamp_color, lamp_energy, lamp_angle,
+## lamp_falloff, cloth), else the built-in look.
+func _knob(key: String, fallback: Variant) -> Variant:
+	if theme != null and theme.has_method("style"): return theme.call("style", "Stage", key, fallback)
+	return fallback
+
+
 func _cloth() -> StandardMaterial3D:
 	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color("2b2a33")
+	cloth.albedo_color = _knob("cloth", Color("2b2a33"))
 	cloth.roughness = 0.9
 	cloth.albedo_texture = KIT.GRAIN
 	cloth.uv1_scale = Vector3(4, 4, 4)
@@ -198,14 +207,10 @@ func _move_anchors() -> void:
 	if last != null: view.call("register_anchor", last_name, last)
 
 
-## The renderer's switch animation tweens each part back to the scale it had before the
-## anchors moved; place the parts again once that short tween is over.
+## Place the parts on the moved anchors right away (this runs inside theme_changed). An animated
+## switch keeps each part at its old size until its own turn, then lands it at the new one.
 func _reposition_after_switch() -> void:
-	if not is_inside_tree(): return
 	var view := _view()
-	await get_tree().create_timer(0.26).timeout
-	# timers tick before tweens: on a slow frame both end together, so wait one more frame
-	await get_tree().process_frame
 	if is_instance_valid(view) and view.has_method("_reposition_anchors"): view.call("_reposition_anchors")
 
 
@@ -253,10 +258,29 @@ func _layers() -> Array[Node]:
 func _restyle_chrome() -> void:
 	for layer in _layers():
 		_restyle(layer)
+		_stack_strips(layer)
 
+
+## Strips are taller than bare lettering: the top-left stack (title, HP, gold) is re-spaced so
+## no strip overlaps the one above it.
+func _stack_strips(layer: Node) -> void:
+	var stack: Array[Label] = []
+	for child in layer.get_children():
+		if child is Label and (child as Label).visible and (child as Label).position.x < 200.0 and (child as Label).position.y < 240.0:
+			stack.append(child as Label)
+	if stack.size() < 2: return
+	stack.sort_custom(func(a: Label, b: Label) -> bool: return a.position.y < b.position.y)
+	for i in range(1, stack.size()):
+		var above := stack[i - 1]
+		var floor_y := above.position.y + above.get_combined_minimum_size().y + 5.0
+		if stack[i].position.y < floor_y:
+			_set_prop(stack[i], "position", Vector2(stack[i].position.x, floor_y))
 
 func _restyle(node: Node) -> void:
-	if node.name == "OpenUIWorldThemePicker": return
+	# The theme picker and the part inspector style themselves from the theme resource; the
+	# stream x-ray is a dark code view with its own syntax colours and stays as it is.
+	if node.name == "OpenUIWorldThemePicker" or node is OpenUIPartInspector or node is OpenUIXRay: return
+	if node.get_meta("openui_theme_skip", false): return
 	if node is TextureRect and (node as TextureRect).texture is GradientTexture2D:
 		_set_prop(node as Control, "self_modulate", Color(1, 1, 1, 0))
 	elif node is Button:
@@ -306,7 +330,7 @@ func _style_button(button: Button) -> void:
 
 func _style_slider(slider: HSlider) -> void:
 	var track := StyleBoxFlat.new()
-	track.bg_color = KIT.color(theme, "muted", KIT.SHADOW_PAPER)
+	track.bg_color = KIT.color(theme, "paper_shadow", KIT.SHADOW_PAPER)
 	track.border_color = KIT.color(theme, "ink", KIT.INK)
 	track.set_border_width_all(1)
 	track.content_margin_top = 3

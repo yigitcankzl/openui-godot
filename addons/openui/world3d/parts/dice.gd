@@ -77,12 +77,46 @@ var _dice_materials: Array[StandardMaterial3D] = []
 var _target_rolls: Array[int] = []
 var _face_normals: Array[Vector3] = []  # d20 only, index = face number - 1
 var _syncing_exports := false
+var world_theme: OpenUIWorldTheme
+var _rim_mat := StandardMaterial3D.new()
+var _brass_mat := StandardMaterial3D.new()
 
 
 func _ready() -> void:
 	_ensure_built()
 	set_physics_process(true)
 	set_process_unhandled_input(true)
+
+
+func set_world_theme(next: OpenUIWorldTheme) -> void:
+	world_theme = next
+	if _built: _apply_theme_colors()
+
+
+func _style(key: String, fallback: Color) -> Color:
+	var value: Variant = world_theme.style("Dice", key, fallback) if world_theme != null else fallback
+	return value if value is Color else fallback
+
+
+## Tray felt, rim, studs, die body and numbers follow part_styles.Dice of the active theme.
+func _apply_theme_colors() -> void:
+	_felt_material.albedo_color = _style("tray_felt", Color("2f5a3f"))
+	_rim_mat.albedo_color = _style("tray_rim", Color("3a2418"))
+	_brass_mat.albedo_color = world_theme.color("trim", Color("c9a24c")) if world_theme != null else Color("c9a24c")
+	var ink := world_theme.color("ink", Color("e9e6d6")) if world_theme != null else Color("e9e6d6")
+	_chalk.modulate = Color(ink, 0.75)
+	_chalk_small.modulate = Color(ink, 0.55)
+	var idle_chalk: Variant = world_theme.style("Dice", "chalk_idle", true) if world_theme != null else true
+	_chalk.visible = bool(idle_chalk) or _last_total >= 0
+	_chalk_small.visible = _chalk.visible
+	_rim_mat.clearcoat_enabled = world_theme == null
+	for body in _dice_bodies:
+		if not is_instance_valid(body): continue
+		for child in body.get_children():
+			if child is MeshInstance3D and (child as MeshInstance3D).material_override is StandardMaterial3D and _sides_count() == 20:
+				((child as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = _style("body", Color("20395c"))
+			elif child is Label3D:
+				(child as Label3D).modulate = _style("numbers", Color("f0cf7a"))
 
 
 func configure(props: Dictionary) -> void:
@@ -102,11 +136,13 @@ func appear() -> void:
 		position.y = 0.0
 		return
 	visible = true
-	scale = Vector3.ONE * 0.94
+	# Land at the size the anchor placed it at, so a later re-placement (theme switch) agrees.
+	var target := scale
+	scale = target * 0.94
 	position.y -= 0.05
 	var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.set_parallel(true)
-	tween.tween_property(self, "scale", Vector3.ONE, 0.28)
+	tween.tween_property(self, "scale", target, 0.28)
 	tween.tween_property(self, "position:y", position.y + 0.05, 0.28)
 	sfx.emit("dice_spawn")
 
@@ -213,7 +249,7 @@ func _build_tray() -> void:
 	_felt_material.rim_tint = 0.6
 	_felt.material_override = _felt_material
 	_tray.add_child(_felt)
-	var rim_mat := StandardMaterial3D.new()
+	var rim_mat := _rim_mat
 	rim_mat.albedo_color = Color("3a2418")
 	rim_mat.roughness = 0.55
 	rim_mat.clearcoat_enabled = true
@@ -233,7 +269,7 @@ func _build_tray() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_tray.add_child(m)
 	# Brass studs on the rim corners.
-	var brass := StandardMaterial3D.new()
+	var brass := _brass_mat
 	brass.albedo_color = Color("c9a24c")
 	brass.metallic = 0.8
 	brass.roughness = 0.3
@@ -274,6 +310,7 @@ func _build_chalk() -> void:
 		label.double_sided = false
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.modulate = Color("e9e6d6", 0.8)
+		label.set_meta("openui_theme_keep_color", true)
 		label.rotation = Vector3(-PI * 0.5, 0.0, 0.07)
 		_tray.add_child(label)
 	_chalk.font_size = 96
@@ -291,6 +328,9 @@ func _update_chalk() -> void:
 	var count := _dice_bodies.size()
 	_chalk_small.text = "%dd%d" % [maxi(count, 1), sides]
 	_chalk.text = "= %d" % _last_total if _last_total >= 0 else "?"
+	if world_theme != null and not bool(world_theme.style("Dice", "chalk_idle", true)):
+		_chalk.visible = _last_total >= 0
+		_chalk_small.visible = _chalk.visible
 
 
 func _build_interaction() -> void:
@@ -472,6 +512,7 @@ func _rebuild_dice() -> void:
 		var rest_value := _rng.randi_range(1, sides)
 		_set_rest_pose(body, rest_value, _rng.randf() * TAU)
 	_update_chalk()
+	_apply_theme_colors()
 
 
 func _rest_height(sides: int) -> float:
@@ -529,6 +570,8 @@ func _add_d20_numbers(body: RigidBody3D, verts: Array[Vector3]) -> void:
 		label.font_size = 64
 		label.pixel_size = 0.00085 if number < 10 else 0.00068
 		label.modulate = Color("f0cf7a")
+		label.set_meta("openui_theme_keep_color", true)
+		label.set_meta("openui_display_font", true)
 		label.outline_size = 0
 		label.shaded = false
 		label.double_sided = false

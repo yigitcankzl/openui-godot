@@ -14,6 +14,14 @@ extends Resource
 @export_category("Part visuals")
 @export var part_visuals: Dictionary = {}
 @export var part_fallbacks: Dictionary = {}
+## Optional per-part look knobs, read by parts through style(). Example:
+## {"Enemy": {"figure_material": <Material>, "base_color": Color(...)}, "Dice": {"body": Color(...)}}
+## Unknown keys are ignored, so a theme only sets what it wants to change.
+@export var part_styles: Dictionary = {}
+
+## How parts change into this theme during an animated switch: "flip" (turn edge-on and land)
+## or "fold" (fold flat into the table and stand up again, for pop-up themes).
+@export_enum("flip", "fold") var part_transition := "flip"
 
 @export_category("Palette")
 @export var palette: Dictionary = {
@@ -30,9 +38,13 @@ extends Resource
 @export_category("Typography")
 @export var display_font: Font
 @export var ui_font: Font
+## Optional heavier weight of ui_font (same family). Falls back to ui_font.
+@export var ui_font_bold: Font
 
 @export_category("World lighting")
 @export var environment: Environment
+## Optional camera attributes (depth of field, exposure) applied with the environment.
+@export var camera_attributes: CameraAttributes
 @export var key_light_color := Color("ffd9a1")
 @export var fill_light_color := Color("8294b5")
 @export var key_light_energy := 2.8
@@ -54,8 +66,24 @@ func has_visual(part_type: String, asset_key: String) -> bool:
 	return visual(part_type, asset_key) != null
 
 
+## Model vocabulary keys this theme draws for a part type, sorted (used by pickers).
+func visual_keys(part_type: String) -> Array[String]:
+	var out: Array[String] = []
+	var table: Variant = part_visuals.get(part_type, {})
+	if table is Dictionary:
+		for key in table: out.append(str(key))
+	out.sort()
+	return out
+
+
 func fallback_name(part_type: String) -> String:
 	return str(part_fallbacks.get(part_type, "themed_%s_standee" % part_type.to_snake_case()))
+
+
+func style(part_type: String, key: String, fallback: Variant = null) -> Variant:
+	var table: Variant = part_styles.get(part_type, {})
+	if table is Dictionary and (table as Dictionary).has(key): return table[key]
+	return fallback
 
 
 func color(name: String, fallback := Color.WHITE) -> Color:
@@ -63,22 +91,140 @@ func color(name: String, fallback := Color.WHITE) -> Color:
 	return value as Color if value is Color else fallback
 
 
+## Text colour for HUD drawn over the dark 3D view: palette "hud_ink" if set, otherwise
+## whichever of ink and surface stands out more from bg (a paper theme's ink is dark).
+func overlay_ink() -> Color:
+	if palette.get("hud_ink") is Color: return palette["hud_ink"]
+	var bg := color("bg", Color.BLACK)
+	var ink := color("ink")
+	var surface := color("surface", ink)
+	return ink if absf(ink.get_luminance() - bg.get_luminance()) >= absf(surface.get_luminance() - bg.get_luminance()) else surface
+
+
+## Background of HUD chips and panels over the 3D view: palette "hud_panel", else bg at 82 %.
+## Border: palette "hud_border". A paper theme sets both to a light sheet with an ink rule.
+func hud_panel() -> Color:
+	if palette.get("hud_panel") is Color: return palette["hud_panel"]
+	return Color(color("bg"), 0.82)
+
+
+## Called by the view when a part leaves this theme (switch or reskin), before the next theme
+## dresses it. Themes that add their own nodes to parts take them off here; default: nothing.
+func release_node(_node: Node) -> void:
+	pass
+
+
 func font(display := false) -> Font:
 	var value := display_font if display else ui_font
 	return value if value != null else ThemeDB.fallback_font
 
 
+func bold_font() -> Font:
+	return ui_font_bold if ui_font_bold != null else font()
+
+
+## Restyles generated labels. The original colour is remembered in metadata, so applying
+## a theme twice (or switching back and forth) never compounds tints. A node (and its subtree)
+## can opt out with set_meta("openui_theme_skip", true) or keep its own colour with "openui_theme_keep_color".
 func apply_to_node(node: Node) -> void:
 	if node == null:
+		return
+	# A skipped node is left alone together with everything under it (a theme's own dressing).
+	if node.get_meta("openui_theme_skip", false):
 		return
 	for child in node.get_children():
 		apply_to_node(child)
 	if node is Label3D:
 		var label := node as Label3D
-		label.font = font(label.font_size >= 54)
-		label.modulate = label.modulate * color("ink", Color.WHITE)
-		label.outline_modulate = color("bg", Color("10151b"))
+		if not label.has_meta("openui_base_modulate"): label.set_meta("openui_base_modulate", label.modulate)
+		label.font = _font_for(label, label.font_size)
+		if not label.get_meta("openui_theme_keep_color", false):
+			var base: Color = label.get_meta("openui_base_modulate")
+			var ink := color("ink", Color.WHITE)
+			label.modulate = Color(ink.r, ink.g, ink.b, base.a)
+		label.outline_modulate = Color(color("bg", Color("10151b")), label.outline_modulate.a)
 	elif node is Label:
 		var label_2d := node as Label
-		label_2d.add_theme_font_override("font", font(label_2d.get_theme_font_size("font_size") >= 20))
-		label_2d.add_theme_color_override("font_color", color("ink", Color.WHITE))
+		label_2d.add_theme_font_override("font", _font_for(label_2d, label_2d.get_theme_font_size("font_size")))
+		if not label_2d.get_meta("openui_theme_keep_color", false):
+			label_2d.add_theme_color_override("font_color", color("ink", Color.WHITE))
+
+
+## Font for a generated label: metadata "openui_font_role" = display | body | bold wins, then the
+## legacy "openui_display_font" flag, then size (large text gets the display face).
+func _font_for(node: Node, size: int) -> Font:
+	match str(node.get_meta("openui_font_role", "")):
+		"display": return font(true)
+		"body": return font()
+		"bold": return bold_font()
+	return font(bool(node.get_meta("openui_display_font", size >= 54 if node is Label3D else size >= 20)))
+
+
+## A Godot UI Theme built from the palette and the two fonts, for host HUDs and tool panels.
+func make_ui_theme(base_size := 16) -> Theme:
+	var t := Theme.new()
+	t.default_font = font()
+	t.default_font_size = base_size
+	var ink := color("ink")
+	var surface := color("surface")
+	var accent := color("accent")
+	var outline := color("outline")
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(color("bg"), 0.94)
+	panel.border_color = outline
+	panel.set_border_width_all(1)
+	panel.set_corner_radius_all(3)
+	panel.set_content_margin_all(14)
+	panel.shadow_color = Color(0, 0, 0, 0.5)
+	panel.shadow_size = 14
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_stylebox("panel", "Panel", panel)
+	for type in ["Label", "Button", "LineEdit", "TextEdit", "CheckBox", "OptionButton"]:
+		t.set_color("font_color", type, ink)
+	t.set_color("font_color", "Label", ink)
+	t.set_color("font_hover_color", "Button", accent.lightened(0.2))
+	t.set_color("font_pressed_color", "Button", accent)
+	t.set_color("font_focus_color", "Button", ink)
+	t.set_color("font_disabled_color", "Button", color("muted"))
+	t.set_color("font_placeholder_color", "LineEdit", Color(color("muted"), 0.7))
+	t.set_color("caret_color", "LineEdit", accent)
+	t.set_color("selection_color", "LineEdit", Color(accent, 0.35))
+	var button := StyleBoxFlat.new()
+	button.bg_color = surface
+	button.border_color = outline
+	button.set_border_width_all(1)
+	button.set_corner_radius_all(3)
+	button.content_margin_left = 12
+	button.content_margin_right = 12
+	button.content_margin_top = 6
+	button.content_margin_bottom = 6
+	var hover := button.duplicate() as StyleBoxFlat
+	hover.border_color = accent
+	hover.bg_color = surface.lightened(0.06)
+	var pressed := button.duplicate() as StyleBoxFlat
+	pressed.border_color = accent
+	pressed.bg_color = Color(accent, 0.25)
+	t.set_stylebox("normal", "Button", button)
+	t.set_stylebox("hover", "Button", hover)
+	t.set_stylebox("pressed", "Button", pressed)
+	t.set_stylebox("hover_pressed", "Button", pressed)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_stylebox("disabled", "Button", button)
+	var field := StyleBoxFlat.new()
+	field.bg_color = color("bg").darkened(0.2)
+	field.border_color = outline
+	field.set_border_width_all(1)
+	field.border_width_bottom = 2
+	field.set_corner_radius_all(2)
+	field.content_margin_left = 10
+	field.content_margin_right = 10
+	field.content_margin_top = 6
+	field.content_margin_bottom = 6
+	var field_focus := field.duplicate() as StyleBoxFlat
+	field_focus.border_color = accent
+	t.set_stylebox("normal", "LineEdit", field)
+	t.set_stylebox("focus", "LineEdit", field_focus)
+	t.set_stylebox("read_only", "LineEdit", field)
+	t.set_stylebox("normal", "TextEdit", field)
+	t.set_stylebox("focus", "TextEdit", field_focus)
+	return t

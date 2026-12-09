@@ -49,6 +49,7 @@ var _flinching := false
 var _tear_pivots: Array[Node3D] = []
 var _plate_title: Label3D
 var _external: Array[Node] = []  # paper pieces parented inside the part's own nodes
+var _finished := false
 
 
 func setup(next_part: Node3D, next_theme: Resource) -> void:
@@ -58,6 +59,8 @@ func setup(next_part: Node3D, next_theme: Resource) -> void:
 	statement_id = str(part.get_meta("openui_statement_id", ""))
 	name = "PaperSkin"
 	add_to_group("paper_skin")
+	# Another theme's apply_to_node() must not restyle the paper pieces while they fold away.
+	set_meta("openui_theme_skip", true)
 	_root.name = "PaperRoot"
 	add_child(_root)
 	_bob_phase = float(absi(hash(statement_id)) % 628) / 100.0
@@ -110,8 +113,8 @@ func _fold_all(delay: float) -> void:
 
 func _process(delta: float) -> void:
 	if part == null or not is_instance_valid(part): return
-	if part.get_meta("openui_theme", null) != theme:
-		_leave()
+	if part.get_meta("openui_theme_applied", theme) != theme:
+		release(false)
 		return
 	if _leaving: return
 	_scan_clock += delta
@@ -152,18 +155,32 @@ func _update_focus() -> void:
 		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_figure_hinge, "position:y", 0.03 if focused else 0.0, 0.16)
 
 
-func _leave() -> void:
-	if _leaving: return
+## Leave the part (called through the theme's release_node()). Animated: the pieces fold flat
+## first and the part's own look comes back when they are down. Otherwise, or when called a
+## second time, everything goes at once, so nothing paper is left behind on a direct switch.
+func release(animated := false) -> void:
+	if _finished: return
+	if _leaving or not animated or not is_inside_tree():
+		_leaving = true
+		_finish_release()
+		return
 	_leaving = true
-	_restore_originals()
 	var tween := create_tween().set_parallel(true)
 	for hinge in _hinges:
 		if is_instance_valid(hinge):
 			tween.tween_property(hinge, "rotation:x", -PI * 0.5, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.chain().tween_callback(func() -> void:
-		_free_external()
-		queue_free()
-	)
+	tween.chain().tween_callback(_finish_release)
+
+
+func _finish_release() -> void:
+	if _finished: return
+	_finished = true
+	_restore_originals()
+	_free_external()
+	if part != null and is_instance_valid(part):
+		if part.has_meta("paper_skin") and part.get_meta("paper_skin") == self: part.remove_meta("paper_skin")
+	if get_parent() != null: get_parent().remove_child(self)
+	queue_free()
 
 
 func _exit_tree() -> void:
@@ -172,13 +189,16 @@ func _exit_tree() -> void:
 
 func _free_external() -> void:
 	for node in _external:
-		if is_instance_valid(node): node.queue_free()
+		if is_instance_valid(node):
+			if node.get_parent() != null: node.get_parent().remove_child(node)
+			node.queue_free()
 	_external.clear()
 
 
 ## A paper piece that rides one of the part's own nodes (card holder, map marker, figurine).
 func _attach_external(holder: Node3D, host: Node3D) -> void:
 	holder.add_to_group("paper_skin")
+	holder.set_meta("openui_theme_skip", true)
 	if host == null:
 		_root.add_child(holder)
 		return
@@ -247,10 +267,10 @@ func _style_die(body: RigidBody3D) -> void:
 			var mesh := child as MeshInstance3D
 			child.set_meta("paper_die_original", mesh.material_override)
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color("c99a4e") if d20 else Color("d2ad78")
+			mat.albedo_color = _knob("d20", Color("c99a4e")) if d20 else _knob("d6", Color("d2ad78"))
 			mat.metallic = 0.55 if d20 else 0.0
 			mat.roughness = 0.38 if d20 else 0.58
-			mat.specular = 0.7
+			mat.metallic_specular = 0.7
 			mesh.material_override = mat
 		elif child is Label3D and not child.has_meta("paper_label_original"):
 			var number := child as Label3D
@@ -262,8 +282,8 @@ func _style_die(body: RigidBody3D) -> void:
 
 func _signature_for(props: Dictionary) -> String:
 	match kind:
-		"Enemy": return "%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("scale", 1.0)]
-		"Item": return "%s|%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("price", 0), props.get("owned", false)]
+		"Enemy": return "%s|%s|%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("scale", 1.0), props.get("level", 0), props.get("tint", "")]
+		"Item": return "%s|%s|%s|%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("price", 0), props.get("owned", false), props.get("rarity", ""), props.get("tint", "")]
 		"MapTable": return JSON.stringify([props.get("nodes", []), props.get("paths", [])])
 		"ChoiceCard": return "%s|%s|%s" % [props.get("label", ""), props.get("hint", ""), props.get("icon", "")]
 		"Note": return "%s|%s|%s|%s" % [props.get("title", ""), props.get("body", ""), props.get("reward", ""), props.get("difficulty", "")]
@@ -327,6 +347,11 @@ func _apply_accent() -> void:
 ## Figure sheet split along a jagged seam into two halves that look whole until the piece dies.
 func _figure(art: Texture2D, height: float, parent: Node3D) -> Node3D:
 	var built := KIT.sheet(art, height, theme, 0.008)
+	# The inspector's colour swatches (the part's tint) print the figure on coloured stock.
+	var tint_text := str(part.get_meta("openui_props", {}).get("tint", "")).strip_edges()
+	if not tint_text.is_empty():
+		var stock := KIT.color(theme, "surface", KIT.PAPER).lerp(Color.from_string(tint_text, KIT.PAPER), 0.42)
+		((built.front as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("paper_color", stock)
 	var hinge: Node3D = built.hinge
 	var seed := float(absi(hash(statement_id)) % 100)
 	# Each half of the sheet (and of its cut edge) hangs from its own pivot at the foot of
@@ -386,7 +411,7 @@ func _nameplate(text: String, width: float, at: Vector3, parent: Node3D, sub := 
 func _build_enemy(props: Dictionary) -> void:
 	var model := str(props.get("model", "")).strip_edges().to_lower()
 	var art := _visual_texture("Enemy", model)
-	var height := 1.0 * clampf(float(props.get("scale", 1.0)), 0.4, 2.2)
+	var height := float(_knob("height", 1.0)) * clampf(float(props.get("scale", 1.0)), 0.4, 2.2)
 	var holder := Node3D.new()
 	holder.name = "Figure"
 	_root.add_child(holder)
@@ -394,12 +419,29 @@ func _build_enemy(props: Dictionary) -> void:
 		_figure_hinge = _figure(art, height, holder)
 	else:
 		_figure_hinge = _standee(KIT.humanize(model if not model.is_empty() else "unknown"), height * 0.86, holder)
-	var plate := _nameplate(str(props.get("name", "Enemy")), 0.7, Vector3(0, 0, 0.2), _root, "hp")
+	var plate := _nameplate(str(props.get("name", "Enemy")), float(_knob("plate_width", 0.7)), Vector3(0, 0, 0.2), _root, "hp")
 	_plate_title = plate.title
 	_hp_label = plate.sub
 	_hp_label.position = Vector3(-0.2, 0.05, 0.004)
 	_hp_label.font = KIT.font(theme, true)
 	_hp_label.font_size = 44
+	var level := int(props.get("level", 0))
+	if level > 0:
+		# the level is a punched vermilion seal on the plate's corner
+		var seal := MeshInstance3D.new()
+		var disc := QuadMesh.new()
+		disc.size = Vector2(0.11, 0.11)
+		seal.mesh = disc
+		var seal_mat := KIT.material(KIT.tex("coin"), disc.size, theme)
+		seal_mat.set_shader_parameter("paper_color", KIT.color(theme, "accent", KIT.VERMILION))
+		seal.material_override = seal_mat
+		seal.position = Vector3(-float(_knob("plate_width", 0.7)) * 0.5 - 0.025, (plate.height as float) - 0.02, 0.006)
+		seal.rotation.z = 0.2
+		(plate.hinge as Node3D).add_child(seal)
+		var number := KIT.label(str(level), 46, 0.0016, theme, true)
+		number.modulate = KIT.color(theme, "surface", KIT.PAPER)
+		number.position = seal.position + Vector3(0, 0.004, 0.002)
+		(plate.hinge as Node3D).add_child(number)
 	# HP: an inked frame with a hatched fill, so damage is legible without colour
 	var frame := KIT.flat(KIT.plain(), Vector2(0.34, 0.04), theme)
 	frame.rotation.x = PI * 0.5
@@ -435,6 +477,12 @@ func _standee(lettering: String, height: float, parent: Node3D) -> Node3D:
 	return hinge
 
 
+## A per-part knob from the theme's part_styles (paper/theme.tres), else the built-in default.
+func _knob(key: String, fallback: Variant) -> Variant:
+	if theme != null and theme.has_method("style"): return theme.call("style", kind, key, fallback)
+	return fallback
+
+
 func _visual_texture(part_type: String, key: String) -> Texture2D:
 	if theme != null and theme.has_method("visual"):
 		var res: Variant = theme.call("visual", part_type, key)
@@ -448,14 +496,17 @@ func _build_item(props: Dictionary) -> void:
 	var holder := Node3D.new()
 	holder.name = "Ware"
 	_root.add_child(holder)
+	var height := float(_knob("height", 0.58))
 	if art != null:
-		_figure_hinge = _figure(art, 0.58, holder)
+		_figure_hinge = _figure(art, height, holder)
 	else:
-		_figure_hinge = _standee(KIT.humanize(model), 0.6, holder)
+		_figure_hinge = _standee(KIT.humanize(model), height * 1.04, holder)
 	var price := int(props.get("price", 0))
 	var owned := bool(props.get("owned", false))
 	var sub := "taken" if owned else ("%d gold" % price if price > 0 else "")
-	_nameplate(str(props.get("name", "Item")), 0.44, Vector3(0, 0, 0.14), _root, sub)
+	var rarity := str(props.get("rarity", "")).strip_edges().to_lower()
+	if not rarity.is_empty() and rarity != "common": sub = rarity if sub.is_empty() else "%s  ·  %s" % [sub, rarity]
+	_nameplate(str(props.get("name", "Item")), float(_knob("plate_width", 0.44)), Vector3(0, 0, 0.14), _root, sub)
 
 
 func _build_tag(props: Dictionary, parent: Node3D, at: Vector3) -> void:
@@ -480,7 +531,7 @@ func _build_card(props: Dictionary) -> void:
 	var parent := Node3D.new()
 	parent.name = "PaperCard"
 	_attach_external(parent, host)
-	var built := KIT.sheet(KIT.tex("card_face"), 0.66, theme, 0.006)
+	var built := KIT.sheet(KIT.tex("card_face"), float(_knob("height", 0.66)), theme, 0.006)
 	var hinge: Node3D = built.hinge
 	var size: Vector2 = built.size
 	_add_hinge(hinge, parent)
@@ -512,7 +563,7 @@ func _build_card(props: Dictionary) -> void:
 
 
 func _build_note(props: Dictionary) -> void:
-	var built := KIT.sheet(KIT.tex("note_sheet"), 0.62, theme, 0.005)
+	var built := KIT.sheet(KIT.tex("note_sheet"), float(_knob("height", 0.62)), theme, 0.005)
 	var hinge: Node3D = built.hinge
 	var size: Vector2 = built.size
 	_add_hinge(hinge, _root)
@@ -616,7 +667,7 @@ func _build_dice(_props: Dictionary) -> void:
 
 func _build_map(props: Dictionary) -> void:
 	var sheet := KIT.flat(KIT.tex("map_sheet"), Vector2(1.3, 0.9), theme, 0.004)
-	(sheet.material_override as ShaderMaterial).set_shader_parameter("paper_color", KIT.color(theme, "muted", KIT.SHADOW_PAPER).lerp(KIT.color(theme, "surface", KIT.PAPER), 0.35))
+	(sheet.material_override as ShaderMaterial).set_shader_parameter("paper_color", KIT.color(theme, "paper_shadow", KIT.SHADOW_PAPER).lerp(KIT.color(theme, "surface", KIT.PAPER), 0.35))
 	_root.add_child(sheet)
 	_map_built_for = ""
 	call_deferred("_dress_map_markers")
@@ -642,7 +693,7 @@ func _dress_map_markers() -> void:
 		holder.name = "PaperLandmark"
 		_attach_external(holder, marker)
 		var art := KIT.tex("land_" + _landmark_name(str(kinds.get(id, "road"))))
-		var built := KIT.sheet(art, 0.27, theme, 0.004, 0.34)
+		var built := KIT.sheet(art, float(_knob("landmark_height", 0.27)), theme, 0.004, 0.34)
 		var hinge: Node3D = built.hinge
 		hinge.position = Vector3(0, 0, -0.01)
 		holder.add_child(hinge)
@@ -652,9 +703,9 @@ func _dress_map_markers() -> void:
 			KIT.fold_up(self, hinge, 0.08 * i)
 		else:
 			hinge.rotation.x = -PI * 0.5
-		var label := KIT.label(str(names.get(id, id)), 64, 0.0013, theme, true)
+		var label := KIT.label(str(names.get(id, id)), int(_knob("label_size", 50)), 0.0013, theme, true)
 		label.rotation.x = -PI * 0.5
-		label.position = Vector3(0, 0.003, 0.075)
+		label.position = Vector3(0, 0.003, 0.07)
 		holder.add_child(label)
 		i += 1
 	# dashed ink route between places, drawn on the sheet

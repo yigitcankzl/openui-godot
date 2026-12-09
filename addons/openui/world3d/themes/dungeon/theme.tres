@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=19 format=3]
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://addons/openui/world3d/openui_world_theme.gd" id="1_theme"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Warrior.glb" id="2_warrior"]
@@ -15,37 +15,68 @@
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_dungeon/chest.gltf.glb" id="13_chest"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/relic.tscn" id="14_relic"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/helmet.tscn" id="15_helmet"]
-[ext_resource type="FontFile" path="res://addons/openui/world3d/assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf" id="16_display"]
-[ext_resource type="FontFile" path="res://addons/openui/world3d/assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf" id="17_body"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/themes/dungeon/fonts/PirataOne-Regular.ttf" id="16_display"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/themes/dungeon/fonts/Spectral-Regular.ttf" id="17_body"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/themes/dungeon/fonts/Spectral-Bold.ttf" id="18_bold"]
+[ext_resource type="Shader" path="res://addons/openui/world3d/themes/dungeon/figure.gdshader" id="19_figure"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/coin_pile.tscn" id="20_coins"]
 
 [sub_resource type="Environment" id="Environment_dungeon"]
 background_mode = 1
-background_color = Color(0.039, 0.055, 0.071, 1)
-ambient_light_source = 3
-ambient_light_color = Color(0.33, 0.38, 0.49, 1)
-ambient_light_energy = 0.38
-reflected_light_source = 2
+background_color = Color(0.043, 0.035, 0.027, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.227, 0.29, 0.42, 1)
+ambient_light_energy = 0.2
+reflected_light_source = 1
+tonemap_mode = 4
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 0.35
+ssao_intensity = 2.2
+ssao_power = 1.4
+glow_enabled = true
+glow_intensity = 0.55
+glow_bloom = 0.04
+glow_hdr_threshold = 1.0
 fog_enabled = true
-fog_light_color = Color(0.14, 0.17, 0.21, 1)
-fog_light_energy = 0.45
-fog_density = 0.012
-fog_sky_affect = 0.35
-tonemap_mode = 2
+fog_light_color = Color(0.1, 0.07, 0.05, 1)
+fog_light_energy = 1.0
+fog_density = 0.035
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 0.84
+
+[sub_resource type="CameraAttributesPractical" id="Camera_dungeon"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 3.4
+dof_blur_far_transition = 1.8
+dof_blur_amount = 0.06
 
 [resource]
 script = ExtResource("1_theme")
 id = "dungeon"
-display_name = "Dungeon · Lantern & Iron"
+display_name = "Dungeon"
 part_visuals = {
-"Enemy": {"skeleton_warrior": ExtResource("2_warrior"), "skeleton_minion": ExtResource("3_minion"), "skeleton_rogue": ExtResource("4_rogue"), "skeleton_mage": ExtResource("5_mage")},
-"Item": {"sword": ExtResource("6_sword"), "axe": ExtResource("7_axe"), "shield": ExtResource("8_shield"), "potion": ExtResource("9_potion"), "bow": ExtResource("10_bow"), "staff": ExtResource("11_staff"), "scroll": ExtResource("12_scroll"), "chest": ExtResource("13_chest"), "relic": ExtResource("14_relic"), "helmet": ExtResource("15_helmet")},
+"Enemy": {"skeleton_mage": ExtResource("5_mage"), "skeleton_minion": ExtResource("3_minion"), "skeleton_rogue": ExtResource("4_rogue"), "skeleton_warrior": ExtResource("2_warrior")},
+"Item": {"axe": ExtResource("7_axe"), "bow": ExtResource("10_bow"), "chest": ExtResource("13_chest"), "helmet": ExtResource("15_helmet"), "potion": ExtResource("9_potion"), "relic": ExtResource("14_relic"), "scroll": ExtResource("12_scroll"), "shield": ExtResource("8_shield"), "staff": ExtResource("11_staff"), "sword": ExtResource("6_sword")}
 }
-part_fallbacks = {"Enemy": "enemy_standee", "Item": "item_standee", "Dice": "dice_generic", "Note": "note_generic", "MapTable": "map_generic", "ChoiceCard": "choice_generic", "PriceTag": "tag_generic", "Say": "say_generic", "CoinPile": "coin_generic"}
-palette = {"bg": Color(0.063, 0.082, 0.106, 1), "surface": Color(0.125, 0.165, 0.192, 1), "ink": Color(0.949, 0.914, 0.831, 1), "muted": Color(0.663, 0.631, 0.561, 1), "accent": Color(0.843, 0.604, 0.239, 1), "danger": Color(0.788, 0.337, 0.271, 1), "success": Color(0.459, 0.651, 0.42, 1), "outline": Color(0.255, 0.227, 0.196, 1)}
+part_fallbacks = {"ChoiceCard": "choice_generic", "CoinPile": "coin_generic", "Dice": "dice_generic", "Enemy": "enemy_standee", "Item": "item_standee", "MapTable": "map_generic", "Note": "note_generic", "PriceTag": "tag_generic", "Say": "say_generic"}
+part_styles = {
+"Dice": {"chalk_idle": false, "body": Color(0.82, 0.76, 0.64, 1), "numbers": Color(0.43, 0.09, 0.07, 1), "tray_felt": Color(0.2, 0.13, 0.1, 1), "tray_rim": Color(0.16, 0.11, 0.08, 1)},
+"Enemy": {"base_color": Color(0.17, 0.15, 0.13, 1), "base_rim_color": Color(0.64, 0.15, 0.12, 1), "eye_color": Color(1, 0.55, 0.2, 1), "figure_dark": Color(0.1, 0.09, 0.083, 1), "figure_light": Color(0.88, 0.82, 0.7, 1), "figure_shader": ExtResource("19_figure"), "hp_full_color": Color(0.79, 0.53, 0.25, 1), "paint": 0.1, "plate_edge": Color(0.55, 0.45, 0.33, 1), "rune_color": Color(0.91, 0.45, 0.18, 1), "rune_rest": 0.0, "smoke_color": Color(0.42, 0.36, 0.3, 1), "standee_card": Color(0.85, 0.79, 0.67, 1)},
+"CoinPile": {"emission": 0.0, "glint": 0.12, "gold": Color(0.78, 0.6, 0.27, 1), "scene": ExtResource("20_coins"), "scene_metallic": 0.55, "scene_roughness": 0.38, "scene_tint": Color(0.72, 0.68, 0.4, 1)},
+"Item": {"display_base": Color(0.16, 0.12, 0.1, 1), "scale_helmet": 1.25, "scale_relic": 1.0},
+"MapTable": {"pawn": Color(0.82, 0.5, 0.18, 1), "ink": Color(0.17, 0.11, 0.07, 1), "label": Color(0.16, 0.09, 0.05, 1), "paper": Color(0.78, 0.71, 0.57, 1), "paper_dark": Color(0.6, 0.5, 0.36, 1), "water": Color(0.4, 0.46, 0.44, 1)},
+"PriceTag": {"glow": 0.12, "ink": Color(0.16, 0.1, 0.06, 1), "price": Color(0.5, 0.26, 0.07, 1)}
+}
+palette = {"accent": Color(0.91, 0.569, 0.227, 1), "bg": Color(0.078, 0.063, 0.051, 1), "danger": Color(0.639, 0.149, 0.122, 1), "ink": Color(0.89, 0.835, 0.733, 1), "mat": Color(0.115, 0.085, 0.066, 1), "mat_line": Color(0.27, 0.2, 0.15, 1), "muted": Color(0.62, 0.55, 0.45, 1), "outline": Color(0.3, 0.23, 0.17, 1), "success": Color(0.49, 0.6, 0.35, 1), "surface": Color(0.169, 0.118, 0.086, 1), "table": Color(0.42, 0.33, 0.26, 1), "trim": Color(0.72, 0.53, 0.25, 1)}
 display_font = ExtResource("16_display")
 ui_font = ExtResource("17_body")
+ui_font_bold = ExtResource("18_bold")
 environment = SubResource("Environment_dungeon")
-key_light_color = Color(1, 0.851, 0.631, 1)
-fill_light_color = Color(0.51, 0.58, 0.71, 1)
-key_light_energy = 0.72
-fill_light_energy = 0.18
+camera_attributes = SubResource("Camera_dungeon")
+key_light_color = Color(1, 0.83, 0.64, 1)
+fill_light_color = Color(0.36, 0.45, 0.66, 1)
+key_light_energy = 0.14
+fill_light_energy = 0.55

@@ -18,10 +18,11 @@ void fragment() {
 
 ## Camera poses the story can glance at. target/dist/pitch/yaw/fov feed PreviewStage.frame.
 const POSES := {
-	"seat": {"target": Vector3(0.0, 0.7, 0.3), "dist": 3.2, "pitch": 24.0, "yaw": 0.0, "fov": 46.0},
-	"table": {"target": Vector3(-0.42, 0.62, 0.56), "dist": 2.2, "pitch": 45.0, "yaw": 0.0, "fov": 44.0},
-	"enemy_floor": {"target": Vector3(0.42, 0.55, -0.45), "dist": 3.8, "pitch": 28.0, "yaw": -3.0, "fov": 48.0},
-	"loot_spot": {"target": Vector3(0.0, 0.7, 0.12), "dist": 3.2, "pitch": 27.0, "yaw": 0.0, "fov": 46.0},
+	"seat": {"target": Vector3(0.0, 0.7, 0.35), "dist": 3.0, "pitch": 27.0, "yaw": 0.0, "fov": 44.0},
+	"table": {"target": Vector3(-0.38, 0.62, 0.5), "dist": 2.15, "pitch": 47.0, "yaw": 0.0, "fov": 42.0},
+	"enemy_floor": {"target": Vector3(0.34, 0.82, 0.38), "dist": 1.55, "pitch": 19.0, "yaw": -12.0, "fov": 40.0},
+	"loot_spot": {"target": Vector3(0.0, 0.7, 0.6), "dist": 1.2, "pitch": 32.0, "yaw": 0.0, "fov": 40.0},
+	"counter": {"target": Vector3(0.0, 0.7, 0.58), "dist": 1.3, "pitch": 30.0, "yaw": 0.0, "fov": 40.0},
 	"board": {"target": Vector3(0.0, 1.16, -2.3), "dist": 1.7, "pitch": 4.0, "yaw": 0.0, "fov": 40.0},
 }
 
@@ -67,6 +68,13 @@ var _prompt_note: Label
 var _stage_theme: OpenUIWorldTheme
 var _focus_target := ""
 var _focus_props: Dictionary = {}
+var _stage := AdventureStage.new()
+var _hud_title := Label.new()
+var _crosshair := Label.new()
+var _quill: Button
+var _prompt_title: Label
+var _prompt_buttons: Array[Button] = []
+var _vignette_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -74,6 +82,13 @@ func _ready() -> void:
 	var stage := PreviewStage.build(self, {"dof": false, "shelves": false, "clutter": false, "table": false,
 			"wall_tint": Color("585c6c"), "floor_tint": Color("3b3633")})
 	camera = stage.camera as Camera3D
+	# The active world theme owns environment and key/fill light; the stage keeps only practicals.
+	for child in get_children():
+		if child is WorldEnvironment:
+			remove_child(child)
+			child.queue_free()
+	(stage.key as DirectionalLight3D).queue_free()
+	(stage.kicker as OmniLight3D).queue_free()
 	_style_lighting(stage)
 	_build_table()
 	_apply_pose(POSES.seat)
@@ -82,12 +97,14 @@ func _ready() -> void:
 	_build_subtitle()
 	add_child(view)
 	view.interaction_enabled = true
-	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.03, 0.27), 1.12))
-	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.03, 1.12), 0.46))
-	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.98, TABLE_HEIGHT + 0.02, 0.78)))
-	view.register_anchor("enemy_floor", _anchor("EnemyFloorAnchor", Vector3(0.15, 0.0, -1.8), 1.3))
+	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 0.4), 1.12))
+	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 1.0), 0.46))
+	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.92, TABLE_HEIGHT + 0.02, 0.72)))
+	# One scale for the whole world: every part is a miniature standing on the table.
+	view.register_anchor("enemy_floor", _anchor("EnemyFloorAnchor", Vector3(0.2, TABLE_HEIGHT + 0.02, 0.3), 0.34))
 	view.register_anchor("board", _anchor("BoardAnchor", Vector3(0, 1.30, -2.28)))
-	view.register_anchor("loot_spot", _anchor("LootAnchor", Vector3(0.0, TABLE_HEIGHT + 0.03, 0.5), 1.5))
+	view.register_anchor("loot_spot", _anchor("LootAnchor", Vector3(0.0, TABLE_HEIGHT + 0.02, 0.62), 0.62, "tabletop"))
+	view.register_anchor("counter", _anchor("CounterAnchor", Vector3(0.0, TABLE_HEIGHT + 0.02, 0.56), 0.56, "tabletop"))
 	view.register_anchor("purse", _anchor("PurseAnchor", Vector3(1.05, TABLE_HEIGHT + 0.03, 0.9), 0.9))
 	view.register_anchor("storyteller", _anchor("StorytellerAnchor", Vector3(0, -0.48, -2.18)))
 	hand = _anchor("HudHand", Vector3.ZERO)
@@ -95,7 +112,7 @@ func _ready() -> void:
 	add_child(gm)
 	gm.setup(view, state, force_replay, record_live)
 	var live := gm.replay == null
-	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "REPLAY · loading recording")
+	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "REPLAY · recorded session")
 	gm.model_turn_started.connect(_on_model_turn_started)
 	gm.recording_loaded.connect(_on_recording_loaded)
 	gm.failed.connect(_show_prompt_note)
@@ -112,16 +129,8 @@ func _ready() -> void:
 	_edit_overlay = WorldEditOverlay.new()
 	add_child(_edit_overlay)
 	_edit_overlay.setup(self)
-	view.theme_changed.connect(_on_world_theme_changed)
-	_on_world_theme_changed(view.theme)
-
-
-## Themes may dress the stage (paper swaps the room for a book) and lock the camera angle.
-func _on_world_theme_changed(next: OpenUIWorldTheme) -> void:
-	if _stage_theme != null and _stage_theme != next and _stage_theme.has_method("undress_stage"): _stage_theme.call("undress_stage", self)
-	_stage_theme = next
-	if next != null and next.has_method("dress_stage"): next.call("dress_stage", self)
-	if not _focus_target.is_empty(): focus_on(_focus_target, _focus_props)
+	view.theme_changed.connect(_apply_world_theme)
+	_apply_world_theme(view.current_theme())
 
 
 func _process(delta: float) -> void:
@@ -178,8 +187,9 @@ func _build_free_prompt() -> void:
 	layer.layer = 30
 	add_child(layer)
 	var quill := Button.new()
+	_quill = quill
 	quill.name = "QuillButton"
-	quill.text = "✒  T · ASK THE STORYTELLER"
+	quill.text = "T   Ask the storyteller"
 	quill.position = Vector2(28, 660)
 	quill.add_theme_font_override("font", load(FONT_SC) as Font)
 	quill.add_theme_font_size_override("font_size", 15)
@@ -204,7 +214,8 @@ func _build_free_prompt() -> void:
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 	var title := Label.new()
-	title.text = "WRITE A NEW THREAD INTO THE TALE"
+	_prompt_title = title
+	title.text = "Write a new thread into the tale"
 	title.add_theme_font_override("font", load(FONT_SC) as Font)
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color("e7bd72"))
@@ -228,10 +239,12 @@ func _build_free_prompt() -> void:
 	cancel.text = "Close"
 	cancel.pressed.connect(func() -> void: _prompt_panel.hide())
 	buttons.add_child(cancel)
+	_prompt_buttons.append(cancel)
 	var ask := Button.new()
 	ask.text = "Ask storyteller"
 	ask.pressed.connect(_submit_free_prompt)
 	buttons.add_child(ask)
+	_prompt_buttons.append(ask)
 
 
 func _open_free_prompt() -> void:
@@ -257,7 +270,8 @@ func _show_prompt_note(message: String) -> void:
 ## Called by the CameraFocus world part. Glances toward a named pose or an anchor.
 func focus_on(target: String, props: Dictionary = {}) -> void:
 	_focus_target = target
-	_focus_props = props
+	_focus_props = props.duplicate()
+	_focus_props.erase("glide")
 	var pose: Dictionary
 	var themed: Variant = view.theme.call("camera_pose", target) if view.theme != null and view.theme.has_method("camera_pose") else null
 	if themed is Dictionary:
@@ -276,7 +290,7 @@ func focus_on(target: String, props: Dictionary = {}) -> void:
 		create_tween().tween_property(_board_light, "light_energy", 3.2 if target == "board" else 0.0, 1.0)
 	_focus_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	for key in ["target", "dist", "pitch", "yaw", "fov"]:
-		_focus_tween.tween_property(self, "cam_" + key, pose[key], 1.25)
+		_focus_tween.tween_property(self, "cam_" + key, pose[key], float(props.get("glide", 1.25)))
 
 
 func _apply_pose(pose: Dictionary, with_look := false) -> void:
@@ -300,8 +314,9 @@ func bake_context() -> Array:
 	return out
 
 
-func _anchor(name: String, position: Vector3, anchor_scale := 1.0) -> Marker3D:
+func _anchor(name: String, position: Vector3, anchor_scale := 1.0, item_display := "") -> Marker3D:
 	var marker := Marker3D.new()
+	if not item_display.is_empty(): marker.set_meta("openui_item_display", item_display)
 	marker.name = name
 	marker.position = position
 	marker.scale = Vector3.ONE * anchor_scale
@@ -310,38 +325,28 @@ func _anchor(name: String, position: Vector3, anchor_scale := 1.0) -> Marker3D:
 
 
 func _style_lighting(stage: Dictionary) -> void:
-	_env = stage.env as Environment
-	_env.background_color = Color("07070d")
-	_env.ambient_light_color = Color("5c6a94")
-	_env.ambient_light_energy = 0.55
-	_env.fog_light_color = Color("141a2c")
-	_env.fog_density = 0.05
-	_env.adjustment_saturation = 0.92
-	_env.adjustment_contrast = 1.16
-	_env.glow_intensity = 0.6
-	_env.glow_hdr_threshold = 1.0
-	(stage.key as DirectionalLight3D).light_color = Color("9fb0e8")
-	(stage.key as DirectionalLight3D).light_energy = 0.38
-	(stage.kicker as OmniLight3D).light_energy = 0.25
-	(stage.torch_light as OmniLight3D).light_energy = 0.9
+	(stage.torch_light as OmniLight3D).light_energy = 0.45
 	(stage.torch_light as OmniLight3D).light_color = Color("ff8a3a")
 	# A hanging lantern pool of warm light on the table is what makes generated objects pop.
 	var pool := SpotLight3D.new()
-	pool.position = Vector3(0.0, 2.7, 0.9)
+	pool.position = Vector3(0.1, 2.7, 0.62)
 	pool.rotation_degrees = Vector3(-90, 0, 0)
 	pool.light_color = Color("ffc58a")
-	pool.light_energy = 7.0
-	pool.spot_range = 4.0
-	pool.spot_angle = 38.0
-	pool.spot_angle_attenuation = 0.55
+	pool.light_energy = 3.6
+	pool.spot_range = 4.2
+	pool.spot_angle = 40.0
+	pool.spot_angle_attenuation = 1.6
 	pool.shadow_enabled = true
+	pool.shadow_blur = 1.2
 	add_child(pool)
+	_stage.practicals.append(pool)
 	# Cold rim on the floor behind the table so pale skeletons separate from the wall.
 	var rim := SpotLight3D.new()
 	rim.position = Vector3(0.1, 2.6, -0.4)
 	rim.rotation_degrees = Vector3(-72, 0, 0)
 	rim.light_color = Color("a9c4ff")
-	rim.light_energy = 3.5
+	rim.name = "RimLight"
+	rim.light_energy = 2.2
 	rim.spot_range = 5.0
 	rim.spot_angle = 30.0
 	rim.spot_angle_attenuation = 0.6
@@ -364,27 +369,9 @@ func _style_lighting(stage: Dictionary) -> void:
 
 
 func _build_table() -> void:
-	var wood := PreviewStage.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.3, 1.3, 1.3), Color("6a5d52"), 0.8)
-	var dark := PreviewStage.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.1, 1.1, 1.1), Color("3e342d"), 0.85)
-	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT - 0.045, TABLE_Z), Vector3(3.3, 0.09, 1.5), wood)
-	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT - 0.11, TABLE_Z), Vector3(3.1, 0.07, 1.3), dark)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			PreviewStage.box(self, Vector3(sx * 1.45, (TABLE_HEIGHT - 0.1) * 0.5, TABLE_Z + sz * 0.6), Vector3(0.14, TABLE_HEIGHT - 0.1, 0.14), dark)
-	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = Color("163640")
-	cloth.roughness = 1.0
-	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT + 0.005, TABLE_Z), Vector3(3.08, 0.01, 1.3), cloth)
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = Color("b88a3c")
-	trim.metallic = 0.7
-	trim.roughness = 0.4
-	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT + 0.007, TABLE_Z - 0.64), Vector3(3.08, 0.008, 0.016), trim)
-	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT + 0.007, TABLE_Z + 0.64), Vector3(3.08, 0.008, 0.016), trim)
-	PreviewStage.box(self, Vector3(-1.54, TABLE_HEIGHT + 0.007, TABLE_Z), Vector3(0.016, 0.008, 1.3), trim)
-	PreviewStage.box(self, Vector3(1.54, TABLE_HEIGHT + 0.007, TABLE_Z), Vector3(0.016, 0.008, 1.3), trim)
-	PreviewStage.model(self, PreviewStage.DUNGEON + "candle_lit.gltf.glb", Vector3(1.2, TABLE_HEIGHT, 0.0), 0.0, 0.2)
-	PreviewStage.model(self, PreviewStage.ITEMS + "mug_full.gltf", Vector3(-1.38, TABLE_HEIGHT + 0.08, 0.05), 0.5, 0.2)
+	_stage.build(self, TABLE_HEIGHT, TABLE_Z)
+	PreviewStage.model(self, PreviewStage.DUNGEON + "candle_lit.gltf.glb", Vector3(1.38, TABLE_HEIGHT + 0.02, 0.0), 0.0, 0.2)
+	PreviewStage.model(self, PreviewStage.ITEMS + "mug_full.gltf", Vector3(-1.4, TABLE_HEIGHT + 0.1, 0.02), 0.5, 0.2)
 
 
 func _build_board() -> void:
@@ -448,8 +435,8 @@ func _build_hud() -> void:
 	layer.name = "MinimalHUD"
 	layer.layer = 4
 	add_child(layer)
-	var title := Label.new()
-	title.text = "THE STORYTELLER'S TABLE"
+	var title := _hud_title
+	title.text = "The Storyteller's Table"
 	title.position = Vector2(30, 22)
 	title.add_theme_font_override("font", load(FONT_SC) as Font)
 	title.add_theme_font_size_override("font_size", 24)
@@ -468,9 +455,9 @@ func _build_hud() -> void:
 	_gold_label.add_theme_font_size_override("font_size", 21)
 	_gold_label.add_theme_color_override("font_color", Color("ffd66b"))
 	layer.add_child(_gold_label)
-	var crosshair := Label.new()
-	crosshair.text = "+"
-	crosshair.position = Vector2(636, 346)
+	var crosshair := _crosshair
+	crosshair.text = "·"
+	crosshair.position = Vector2(637, 340)
 	crosshair.add_theme_font_size_override("font_size", 22)
 	crosshair.add_theme_color_override("font_color", Color(1.0, 0.9, 0.67, 0.72))
 	layer.add_child(crosshair)
@@ -558,3 +545,91 @@ func _scan_subtitle() -> void:
 		_subtitle.text = text
 		_subtitle_box.modulate.a = 0.0
 		create_tween().tween_property(_subtitle_box, "modulate:a", 1.0, 0.6).set_delay(0.25)
+
+
+var _theme_applied := false
+
+
+## Re-dresses the table, the practical lights and every HUD string in the theme's two fonts.
+func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
+	if theme == null: return
+	# Themes may dress the stage (paper swaps the room for a book) and lock the camera angle.
+	if _stage_theme != null and _stage_theme != theme and _stage_theme.has_method("undress_stage"): _stage_theme.call("undress_stage", self)
+	_stage.apply_theme(theme, maxf(view.theme_transition_length(), 0.0) + 0.4 if _theme_applied else 0.0)
+	_theme_applied = true
+	var rim := get_node_or_null("RimLight") as SpotLight3D
+	if rim != null: rim.light_color = theme.fill_light_color
+	if _candle != null: _candle.light_color = theme.key_light_color.lerp(theme.color("accent"), 0.5)
+	var display := theme.font(true)
+	var body := theme.font()
+	var ink := theme.overlay_ink()
+	var accent := theme.color("accent")
+	var shadow := Color(theme.color("bg"), 0.9)
+	_style_label(_hud_title, display, 34, accent, shadow)
+	_style_label(_hp_label, body, 20, ink, shadow)
+	_style_label(_gold_label, theme.bold_font(), 20, accent, shadow)
+	_style_label(_speaker_label, theme.bold_font(), 16, accent, shadow)
+	_style_label(_subtitle, body, 31, ink, shadow)
+	_style_label(_crosshair, body, 26, Color(ink, 0.55), shadow)
+	var ui := theme.make_ui_theme(17)
+	if _quill != null:
+		_quill.theme = ui
+		_quill.add_theme_font_override("font", theme.bold_font())
+		_quill.add_theme_font_size_override("font_size", 14)
+		_quill.add_theme_color_override("font_color", Color(ink, 0.8))
+		var quiet := StyleBoxFlat.new()
+		quiet.bg_color = Color(theme.color("bg"), 0.55)
+		quiet.border_color = Color(theme.color("outline"), 0.9)
+		quiet.set_border_width_all(1)
+		quiet.set_corner_radius_all(3)
+		quiet.content_margin_left = 10
+		quiet.content_margin_right = 12
+		quiet.content_margin_top = 4
+		quiet.content_margin_bottom = 5
+		_quill.add_theme_stylebox_override("normal", quiet)
+	if _prompt_panel != null:
+		_prompt_panel.theme = ui
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(theme.color("bg"), 0.96)
+		style.border_color = Color(accent, 0.6)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(4)
+		style.set_content_margin_all(24)
+		style.shadow_color = Color(0, 0, 0, 0.55)
+		style.shadow_size = 24
+		_prompt_panel.add_theme_stylebox_override("panel", style)
+		_style_label(_prompt_title, display, 30, accent, shadow)
+		_style_label(_prompt_note, body, 16, theme.color("muted"), shadow)
+		_prompt_input.add_theme_font_override("font", body)
+		for button in _prompt_buttons: button.add_theme_font_override("font", theme.bold_font())
+	if _mode_chip != null and _mode_chip.get_child_count() > 0:
+		var chip_box := StyleBoxFlat.new()
+		chip_box.bg_color = Color(theme.color("bg"), 0.7)
+		chip_box.border_color = Color(theme.color("outline"), 0.9)
+		chip_box.set_border_width_all(1)
+		chip_box.set_corner_radius_all(3)
+		chip_box.content_margin_left = 10
+		chip_box.content_margin_right = 10
+		chip_box.content_margin_top = 3
+		chip_box.content_margin_bottom = 4
+		_mode_chip.add_theme_stylebox_override("panel", chip_box)
+		var chip_label := _mode_chip.get_child(0) as Label
+		_style_label(chip_label, theme.bold_font(), 12, Color(theme.color("muted"), 0.95), shadow)
+	if _xray != null: _xray.header_font = theme.bold_font()
+	_stage_theme = theme
+	if theme.has_method("dress_stage"): theme.call("dress_stage", self)
+	# a new theme may frame the scene differently; glide there quickly, under the part transition
+	if not _focus_target.is_empty():
+		var props := _focus_props.duplicate()
+		props["glide"] = 0.7
+		focus_on(_focus_target, props)
+
+
+func _style_label(label: Label, font: Font, size: int, color: Color, shadow: Color) -> void:
+	if label == null: return
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_shadow_color", shadow)
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 2)
