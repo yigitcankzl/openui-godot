@@ -83,9 +83,9 @@ static func build(root: Node3D, opts := {}) -> Dictionary:
 	root.add_child(camera)
 
 	# Floor, wall and table.
-	var floor_mat := pbr("oak_wood_planks", "oak_wood_planks", Vector3(0.8, 0.8, 0.8), Color("6d6560"))
+	var floor_mat := pbr("oak_wood_planks", "oak_wood_planks", Vector3(0.8, 0.8, 0.8), opts.get("floor_tint", Color("6d6560")))
 	box(root, Vector3(0, -0.05, -0.5), Vector3(9, 0.1, 8), floor_mat)
-	var wall_mat := pbr("medieval_wall_01", "medieval_wall_01", Vector3(0.55, 0.55, 0.55), Color("958d86"))
+	var wall_mat := pbr("medieval_wall_01", "medieval_wall_01", Vector3(0.55, 0.55, 0.55), opts.get("wall_tint", Color("958d86")))
 	box(root, Vector3(0, 1.6, -2.55), Vector3(9, 3.4, 0.2), wall_mat)
 	var wood := pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.3, 1.3, 1.3), Color("8f8276"), 0.8)
 	var dark_wood := pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.1, 1.1, 1.1), Color("5c4e44"), 0.85)
@@ -98,13 +98,14 @@ static func build(root: Node3D, opts := {}) -> Dictionary:
 				box(root, Vector3(sx * 1.4, (TABLE_TOP - 0.1) * 0.5, sz * 0.68), Vector3(0.14, TABLE_TOP - 0.1, 0.14), dark_wood)
 
 	# Backdrop: barrels, crates, shelves and a torch give the frame a tavern silhouette.
-	model(root, DUNGEON + "barrel_large.gltf.glb", Vector3(-2.35, 0, -1.75), 0.4, 0.55)
-	model(root, DUNGEON + "barrel_large.gltf.glb", Vector3(-1.45, 0, -2.05), 1.2, 0.5)
-	model(root, DUNGEON + "keg.gltf.glb", Vector3(2.2, 0, -1.9), 2.4, 0.5)
-	model(root, DUNGEON + "crates_stacked.gltf.glb", Vector3(2.9, 0, -1.55), -0.5, 0.5)
+	if opts.get("clutter", true):
+		model(root, DUNGEON + "barrel_large.gltf.glb", Vector3(-2.35, 0, -1.75), 0.4, 0.55)
+		model(root, DUNGEON + "barrel_large.gltf.glb", Vector3(-1.45, 0, -2.05), 1.2, 0.5)
+		model(root, DUNGEON + "keg.gltf.glb", Vector3(2.2, 0, -1.9), 2.4, 0.5)
+		model(root, DUNGEON + "crates_stacked.gltf.glb", Vector3(2.9, 0, -1.55), -0.5, 0.5)
 	if opts.get("shelves", true):
 		model(root, DUNGEON + "shelves.gltf.glb", Vector3(0.1, 0.55, -2.4), 0.0, 1.0)
-	model(root, DUNGEON + "chair.gltf.glb", Vector3(-1.0, 0, 1.35), 3.4, 0.7)
+	if opts.get("clutter", true): model(root, DUNGEON + "chair.gltf.glb", Vector3(-1.0, 0, 1.35), 3.4, 0.7)
 	var torch := model(root, DUNGEON + "torch_mounted.gltf.glb", Vector3(-1.2, 1.7, -2.42), 0.0, 1.0)
 	var torch_light := OmniLight3D.new()
 	torch_light.light_color = Color("ff9a4a")
@@ -115,7 +116,7 @@ static func build(root: Node3D, opts := {}) -> Dictionary:
 	torch.visible = true
 
 	# Props that sit on the table edges, never inside the camera's hero area.
-	if with_table:
+	if with_table and opts.get("props", true):
 		model(root, DUNGEON + "candle_lit.gltf.glb", Vector3(1.28, TABLE_TOP, -0.42), 0.0, 0.2)
 		model(root, ITEMS + "mug_full.gltf", Vector3(-1.38, TABLE_TOP + 0.08, -0.5), 0.5, 0.2)
 		model(root, DUNGEON + "bottle_A_brown.gltf.glb", Vector3(-1.2, TABLE_TOP, -0.66), 0.0, 0.22)
@@ -146,7 +147,7 @@ static func build(root: Node3D, opts := {}) -> Dictionary:
 	kicker.position = Vector3(-1.9, 1.6, 1.4)
 	root.add_child(kicker)
 
-	return {"camera": camera, "table_height": TABLE_TOP}
+	return {"camera": camera, "table_height": TABLE_TOP, "env": e, "key": key, "candle": candle, "kicker": kicker, "torch_light": torch_light}
 
 
 ## Aim the camera at `target` from `dist` away at pitch (degrees, positive looks down) and yaw (degrees).

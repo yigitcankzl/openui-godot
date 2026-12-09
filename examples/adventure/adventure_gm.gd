@@ -14,6 +14,7 @@ var session := OpenUISession.new()
 var replay: OpenUIReplayTransport
 var beat := 0
 var _request_count := 0
+var _flying := false
 
 
 func setup(world_view: OpenUIWorldView, adventure_state: AdventureState, force_replay := false) -> void:
@@ -98,6 +99,8 @@ func _on_world_action(event: Dictionary) -> void:
 				message = "I roll again and finish the wounded skeleton."
 		"take_loot":
 			if beat == 4:
+				if _flying: return
+				await _fly_loot()
 				state.take_loot(str(action.get("id", "keep_relic")))
 				beat = 5
 				advanced = true
@@ -119,3 +122,24 @@ func _ask_beat(message: String) -> bool:
 		replay.program = FileAccess.get_file_as_string(path)
 	_request_count += 1
 	return session.ask(message, {"beat": beat, "state": state.snapshot()})
+
+
+## The relic and the purse fly into the corner HUD before the next beat is asked for.
+func _fly_loot() -> void:
+	_flying = true
+	var hand := view._anchors.get("hand") as Node3D
+	var relic := view.statement_node("relic")
+	var coins := view.statement_node("coins")
+	if hand == null or not is_inside_tree():
+		_flying = false
+		return
+	if relic != null and relic.has_method("lift_to_hand"): relic.call("lift_to_hand", hand)
+	if coins != null:
+		var start := coins.global_position
+		var tween := coins.create_tween().set_parallel(true)
+		tween.tween_method(func(t: float) -> void:
+			coins.global_position = start.lerp(hand.global_position, t * t) + Vector3(0, sin(t * PI) * 0.45, 0)
+		, 0.0, 1.0, 0.7)
+		tween.tween_property(coins, "scale", coins.scale * 0.25, 0.7)
+	await get_tree().create_timer(0.75).timeout
+	_flying = false

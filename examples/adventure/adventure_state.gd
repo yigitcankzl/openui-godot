@@ -48,9 +48,14 @@ func attack(target: String, roll: int) -> Dictionary:
 	last_roll = maxi(1, roll)
 	# A deterministic table rule: every roll contributes a bounded, repeatable hit.
 	# The storyteller never supplies damage; it only supplies the die result.
-	last_damage = 3 + posmod(last_roll, 4)
+	# Two hits always finish an 8 hp skeleton, one never does.
+	last_damage = 4 + posmod(last_roll, 3)
 	enemy.hp = maxi(0, int(enemy.hp) - last_damage)
 	enemies[target] = enemy
+	# Flying bone shards splinter the other skeleton too, so the fight reads as a melee.
+	for other_id in enemies:
+		var other: Dictionary = enemies[other_id]
+		if other_id != target and int(other.hp) > 3: other.hp = int(other.hp) - 2
 	changed.emit()
 	return {"ok": true, "target": target, "roll": last_roll, "damage": last_damage, "hp": enemy.hp}
 

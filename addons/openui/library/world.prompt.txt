@@ -15,6 +15,7 @@ Components, with one example each:
 - `PriceTag("Special", 25)`
 - `Say("Storyteller", "The road bends toward the old keep.", "storyteller")`
 - `CoinPile(player.gold, "loot_spot")`
+- `CameraFocus("enemy_floor")` (invisible; one per scene, glances the camera at an anchor so new objects are framed)
 
 The host registers anchors by name. Model names may be sword, shield, potion, or helmet; unknown names use a crate. Never create panels, cards, buttons, grids, or decorative text blocks. For a shop, show at most four items. Put item actions on the Item itself.
 
