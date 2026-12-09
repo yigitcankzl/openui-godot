@@ -4,6 +4,7 @@ extends Node
 signal chunk(text: String)
 signal done(full_text: String)
 signal failed(message: String)
+signal usage_updated(usage: Dictionary)
 
 @export_range(1.0, 600.0, 1.0) var timeout_seconds := 90.0
 
@@ -15,6 +16,8 @@ var _deadline_msec := 0
 var _full_text := ""
 var _line := PackedByteArray()
 var _data_lines: Array[String] = []
+## Optional usage reported by compatible streaming endpoints. Empty when unavailable.
+var last_usage: Dictionary = {}
 
 
 func _ready() -> void:
@@ -37,6 +40,7 @@ func start(messages: Array[Dictionary]) -> bool:
 	_full_text = ""
 	_line.clear()
 	_data_lines.clear()
+	last_usage = {}
 	_active = true
 	_deadline_msec = Time.get_ticks_msec() + int(timeout_seconds * 1000.0)
 	set_process(true)
@@ -167,6 +171,9 @@ func _dispatch_event() -> void:
 		return
 	var parsed: Variant = JSON.parse_string(payload)
 	if not parsed is Dictionary: return
+	if parsed.get("usage", null) is Dictionary:
+		last_usage = parsed.usage.duplicate(true)
+		usage_updated.emit(last_usage)
 	if parsed.has("error"):
 		var error: Variant = parsed.error
 		_fail(str(error.get("message", "LLM request failed")) if error is Dictionary else "LLM request failed")

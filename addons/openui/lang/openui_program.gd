@@ -219,6 +219,8 @@ func _evaluate(fresh: Array) -> Dictionary:
 		var summary := {"code": error.code}
 		if error.has("statementId") and not str(error.statementId).is_empty():
 			summary.statementId = error.statementId
+		if error.has("severity"):
+			summary.severity = error.severity
 		summaries.append(summary)
 	return {
 		"root": root,
@@ -396,13 +398,17 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 	var params: Array = definition.params
 	var props := {}
 	if node.args.size() > params.size():
+		var extra_start := _errors.size()
 		_add_error("excess-args", "parser", name)
+		_mark_errors_warning(extra_start)
 	for i in mini(node.args.size(), params.size()):
 		var param: Dictionary = params[i]
 		var argument: Dictionary = node.args[i]
 		if argument.k == "lit" and argument.v == null:
-			if param.required:
-				_add_error("null-required", "parser", name, "/" + param.name)
+			if param.has_default:
+				props[param.name] = param.default
+			elif param.required:
+				_add_error("null-required", "parser", name, "/" + param.name, "", true)
 				return _missing
 			continue
 		var value: Variant
@@ -414,11 +420,16 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 		if value is MissingValue:
 			continue
 		if value == null:
-			if param.required:
-				_add_error("null-required", "parser", name, "/" + param.name)
+			if param.has_default:
+				props[param.name] = param.default
+			elif param.required:
+				_add_error("null-required", "parser", name, "/" + param.name, "", true)
 				return _missing
 			continue
+		var validation_start := _errors.size()
 		var checked := _validate_schema(value, param.schema, name, "/" + param.name, argument)
+		if _errors.size() > validation_start:
+			_mark_errors_warning(validation_start)
 		if not checked.valid:
 			if param.has_default: props[param.name] = param.default
 			elif param.required: return _missing
@@ -430,7 +441,7 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 			if param.has_default:
 				props[param.name] = param.default
 			else:
-				_add_error("missing-required", "parser", name, "/" + param.name)
+				_add_error("missing-required", "parser", name, "/" + param.name, "", true)
 				return _missing
 	var component := {"type": name, "props": props}
 	if _include_provenance and not _current_statement.is_empty():
@@ -444,11 +455,15 @@ func runtime_calls(kind: String) -> Array[Dictionary]:
 		var statement: Dictionary = _statements[id]
 		if statement.kind != kind: continue
 		var args: Array = statement.expr.args
+		var refresh: Variant = 0.0
+		if kind == "query" and args.size() > 3:
+			var raw_refresh: Variant = _eval(args[3])
+			if raw_refresh is int or raw_refresh is float: refresh = raw_refresh
 		calls.append({
 			"statementId": id,
 			"tool": str(_eval(args[0])) if not args.is_empty() else "",
 			"args": _eval(args[1]) if args.size() > 1 else {},
-			"refresh": float(_eval(args[3])) if kind == "query" and args.size() > 3 else 0.0,
+			"refresh": refresh,
 		})
 	return calls
 
@@ -498,7 +513,10 @@ func _validate_schema(value: Variant, schema: Dictionary, component: String, pat
 func _custom_function(name: String, node: Dictionary, visiting: Array[String]) -> Variant:
 	var definition: Dictionary = library.functions[name]
 	var params: Array = definition.params.params
-	if node.args.size() > params.size(): _add_error("excess-args", "parser", name)
+	if node.args.size() > params.size():
+		var extra_start := _errors.size()
+		_add_error("excess-args", "parser", name)
+		_mark_errors_warning(extra_start)
 	var arguments := {}
 	var invalid := false
 	for i in params.size():
@@ -511,7 +529,9 @@ func _custom_function(name: String, node: Dictionary, visiting: Array[String]) -
 		var ast: Dictionary = node.args[i]
 		var value := _eval(ast, false, visiting)
 		if value is MissingValue or value == null:
-			if ast.k == "lit" and param.required:
+			if param.has_default:
+				arguments[param.name] = param.default
+			elif ast.k == "lit" and param.required:
 				_add_error("null-required", "parser", name, "/" + param.name)
 				invalid = true
 			elif param.required:
@@ -520,9 +540,14 @@ func _custom_function(name: String, node: Dictionary, visiting: Array[String]) -
 		var before := _errors.size()
 		var checked := _validate_schema(value, param.schema, name, "/" + param.name, ast)
 		if not checked.valid:
-			invalid = true
+			if param.has_default:
+				arguments[param.name] = param.default
+			elif param.required:
+				invalid = true
 			if not _is_literal(ast) and _errors.size() > before:
 				_errors[_errors.size() - 1].code = "runtime-error"
+			elif _errors.size() > before and (not param.required or param.has_default):
+				_mark_errors_warning(before)
 		else: arguments[param.name] = checked.value
 	if invalid: return null
 	var implementation: Variant = library.implementations.get(name)
@@ -670,6 +695,11 @@ func _add_error(code: String, source: String = "parser", component: String = "",
 	if not path.is_empty(): error.path = path
 	if warning: error.severity = "warning"
 	_errors.append(error)
+
+
+func _mark_errors_warning(start: int) -> void:
+	for index in range(start, _errors.size()):
+		_errors[index].severity = "warning"
 
 
 func _unresolve(name: String) -> void:

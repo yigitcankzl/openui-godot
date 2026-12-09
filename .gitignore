@@ -10,4 +10,5 @@ tools/parity/web/parity.css
 export/
 .env
 video/
+tests/evals/out/
 dist/

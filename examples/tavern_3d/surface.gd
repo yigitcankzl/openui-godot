@@ -66,7 +66,7 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	add_child(client)
 	session.name = "Session"
 	session.prompt_path = GAME_PROMPT
-	session.persona = TavernTools.QUERY_NOTE + "\n\n" + persona
+	session.persona = TavernTools.QUERY_NOTE + "\n\n" + persona + "\n\n" + TavernTools.FINAL_RULES
 	add_child(session)
 	session.bind(view, client)
 	TavernTools.register(session, state)
