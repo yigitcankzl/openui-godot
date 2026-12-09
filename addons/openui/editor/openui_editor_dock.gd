@@ -50,6 +50,7 @@ var _world_status := Label.new()
 var _world_viewport := SubViewport.new()
 var _world_scene_root := Node3D.new()
 var _world_busy := false
+var _world_context: Array = []
 var _world_state := {
 	"gold": 120,
 	"hp": 72,
@@ -329,6 +330,7 @@ func _setup_world_preview() -> void:
 	preview.stretch = true
 	_world_mode.add_child(preview)
 	_world_viewport.disable_3d = false
+	_world_viewport.own_world_3d = true  # otherwise the preview leaks into the edited scene's 3D viewport
 	_world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_world_viewport.size = Vector2i(960, 540)
 	preview.add_child(_world_viewport)
@@ -363,6 +365,19 @@ func _setup_world_preview() -> void:
 	floor_mat.roughness = 0.96
 	floor.material_override = floor_mat
 	_world_scene_root.add_child(floor)
+	_world_context = [floor, key, fill]
+	var table_top := MeshInstance3D.new()
+	var table_mesh := BoxMesh.new()
+	table_mesh.size = Vector3(2.2, 0.06, 1.0)
+	table_top.mesh = table_mesh
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("5a4636")
+	wood.roughness = 0.85
+	table_top.material_override = wood
+	table_top.name = "TableTop"
+	table_top.position = Vector3(-0.1, -0.01, 0.35)
+	_world_scene_root.add_child(table_top)
+	_world_context.append(table_top)
 	var camera := Camera3D.new()
 	camera.look_at_from_position(Vector3(0.0, 1.35, 2.55), Vector3(0, 0.55, 0), Vector3.UP)
 	camera.current = true
@@ -431,7 +446,7 @@ func _bake_world_pressed() -> void:
 		_set_world_status("nothing to bake", true)
 		return
 	var name_seed := _world_prompt.text if not _world_prompt.text.strip_edges().is_empty() else "world_scene"
-	var result := WORLD_BAKER.save_view(_world_view, _scene_name(name_seed))
+	var result := WORLD_BAKER.save_view(_world_view, _scene_name(name_seed), _world_context)
 	if result.status != "ok":
 		_set_world_status("bake failed · %s" % result.status, true)
 		return

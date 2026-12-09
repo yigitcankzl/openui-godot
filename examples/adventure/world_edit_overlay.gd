@@ -1,6 +1,8 @@
 class_name AdventureWorldEditOverlay
 extends CanvasLayer
 
+const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
+const PANEL_WIDTH := 300.0
 const PATCH_REPLIES := [
 	{"match": ["ashbone", "strong", "stronger", "harder", "buff"], "file": "res://examples/adventure/recordings/edit_patch_ashbone.oui"},
 	{"match": ["golden", "sword", "relic", "gold"], "file": "res://examples/adventure/recordings/edit_patch_golden_sword.oui"},
@@ -22,6 +24,7 @@ var _target: Node3D
 var _bindings: Dictionary = {}
 var _last_state: Dictionary = {}
 var _open := false
+var _theme: Theme
 
 
 func setup(host) -> void:
@@ -38,39 +41,70 @@ func setup(host) -> void:
 func _build_ui() -> void:
 	add_child(_panel)
 	_panel.visible = false
-	_panel.size = Vector2(360, 0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Parchment card in the game's own look: IM Fell type, same inks as the world Note / PriceTag.
+	var palette := OpenUITheme.tavern_board()
+	palette.text_scale = 1.0
+	palette.faint = Color("7a5a2c")
+	palette.gap = 3
+	palette.writes_in = false
+	_theme = palette.build()
+	_theme.set_font("font", "Label", load(FONT))
+	_panel.theme = _theme
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.13, 0.92)
-	style.border_color = Color("a1763d")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(10)
+	style.bg_color = Color("e9d8b0")
+	style.border_color = Color("6b4a22")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(12)
+	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_size = 10
+	style.shadow_offset = Vector2(3, 5)
 	_panel.add_theme_stylebox_override("panel", style)
 	_panel.add_child(_column)
-	_column.add_theme_constant_override("separation", 8)
+	_column.add_theme_constant_override("separation", 6)
 	_inspector.reveal_pacing = false
 	_inspector.animate_changes = false
-	_inspector.theme_preset = "default_dark"
-	_inspector.custom_minimum_size = Vector2(340, 170)
+	_inspector.theme_preset = "tavern_board"
+	_inspector.custom_minimum_size = Vector2(PANEL_WIDTH, 60)
 	_column.add_child(_inspector)
-	_ask_input.placeholder_text = "Ask patch (e.g. make Ashbone stronger)"
+	_inspector.library.ui_theme = palette  # compact scale; the preset above only seeds the registry
+	_inspector.theme = _theme
+	_column.add_child(HSeparator.new())
+	_ask_input.placeholder_text = "Ask: make Ashbone stronger"
 	_ask_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ask_input.custom_minimum_size = Vector2(0, 30)
 	_ask_input.text_submitted.connect(func(_text: String) -> void: _submit_ask())
+	_ask_row.add_theme_constant_override("separation", 6)
 	_ask_row.add_child(_ask_input)
 	_ask_send.text = "Ask"
 	_ask_send.pressed.connect(_submit_ask)
 	_ask_row.add_child(_ask_send)
 	_column.add_child(_ask_row)
-	_hint.add_theme_font_size_override("font_size", 12)
-	_hint.add_theme_color_override("font_color", Color("9dc0e8"))
-	_hint.text = "Tab or RMB: inspect looked-at part · Esc: close"
+	_hint.add_theme_font_override("font", load(FONT) as Font)
+	_hint.add_theme_font_size_override("font_size", 13)
+	_hint.add_theme_color_override("font_color", Color("6b5338"))
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
+	_hint.text = "Tab or right-click: inspect looked-at part. Esc: close"
 	_column.add_child(_hint)
+
+
+## The OpenUIView has no intrinsic height, so size it to its content and shrink the card around it.
+func _fit_panel() -> void:
+	var content := _inspector.get_node_or_null("OpenUIContent") as Control
+	if content == null:
+		return
+	var wanted := ceilf(content.get_combined_minimum_size().y)
+	if absf(wanted - _inspector.custom_minimum_size.y) > 0.5:
+		_inspector.custom_minimum_size = Vector2(PANEL_WIDTH, wanted)
+		_panel.reset_size()
 
 
 func _process(_delta: float) -> void:
 	if not _open or not is_instance_valid(_target):
 		return
+	_fit_panel()
 	_position_panel()
 	_apply_live_edits()
 
@@ -134,8 +168,10 @@ func _open_for(part: Node3D) -> void:
 		else:
 			lines.append("%s = Input(%s, \"%s\")" % [statement, binding, _escape(str(field.label))])
 	var title := "Edit %s" % str(part.get_meta("openui_type", part.name))
-	lines.append("title = Text(\"%s\", \"sm\", \"muted\")" % _escape(title))
+	lines.append("title = Title(\"%s\", \"md\")" % _escape(title))
 	lines.append("root = Col([title, %s], 1)" % ",".join(field_ids))
+	_inspector.custom_minimum_size = Vector2(PANEL_WIDTH, 60)
+	_inspector.reset()  # set_program keeps old $state otherwise, so re-opening would show stale values
 	_inspector.set_program("\n".join(lines))
 	_last_state = _inspector.state_snapshot()
 	_open = true
@@ -159,9 +195,11 @@ func _position_panel() -> void:
 	var anchor := _target.global_position + Vector3(0, 0.8, 0)
 	var screen: Vector2 = camera.unproject_position(anchor)
 	var size := _panel.size
-	var x := clampf(screen.x + 18.0, 8.0, viewport_size.x - size.x - 8.0)
+	# Beside the object, on whichever side has room, so the card never covers what it edits.
+	var left := screen.x - 90.0 - size.x
+	var x := clampf(left if left >= 8.0 else screen.x + 90.0, 8.0, viewport_size.x - size.x - 8.0)
 	var y := clampf(screen.y - size.y * 0.5, 8.0, viewport_size.y - size.y - 8.0)
-	_panel.position = Vector2(x, y)
+	_panel.position = Vector2(x, maxf(y, 120.0) if x < 420.0 else y)  # keep clear of the HUD title top-left
 
 
 func _editable_fields(part: Node3D) -> Array[Dictionary]:
@@ -174,6 +212,8 @@ func _editable_fields(part: Node3D) -> Array[Dictionary]:
 			continue
 		var prop_type := int(entry.type)
 		if prop_type not in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL, TYPE_STRING]:
+			continue
+		if prop_type == TYPE_STRING and int(entry.hint) in [PROPERTY_HINT_FILE, PROPERTY_HINT_GLOBAL_FILE]:
 			continue
 		var info := {
 			"name": str(entry.name),
@@ -199,13 +239,13 @@ func _editable_fields(part: Node3D) -> Array[Dictionary]:
 			info.enum_values = options
 		elif prop_type == TYPE_INT:
 			var current := int(part.get(info.name))
-			info.min = mini(0, current - 20)
-			info.max = maxi(20, current + 20)
+			info.min = mini(0, current)
+			info.max = maxi(30, current + 10)  # stable range so the thumb visibly moves when the value changes
 			info.step = 1.0
 		elif prop_type == TYPE_FLOAT:
 			var current_f := float(part.get(info.name))
-			info.min = current_f - 2.0
-			info.max = current_f + 2.0
+			info.min = minf(0.5, current_f)
+			info.max = maxf(3.0, current_f + 0.5)
 			info.step = 0.05
 		out.append(info)
 	return out

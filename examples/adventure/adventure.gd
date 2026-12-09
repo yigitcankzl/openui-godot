@@ -145,6 +145,15 @@ func _apply_pose(pose: Dictionary, with_look := false) -> void:
 	PreviewStage.frame(camera, cam_target, cam_dist, cam_pitch + look_pitch, cam_yaw + look_yaw, cam_fov)
 
 
+## Static scenery (floor, table, board, lights) the baker copies next to the baked parts.
+func bake_context() -> Array:
+	var out: Array = []
+	for child in get_children():
+		if child == view or child == gm or child == _edit_overlay or child is Marker3D or child is Camera3D: continue
+		if child is MeshInstance3D or child is Light3D or child.get_class() == "Node3D": out.append(child)
+	return out
+
+
 func _anchor(name: String, position: Vector3, anchor_scale := 1.0) -> Marker3D:
 	var marker := Marker3D.new()
 	marker.name = name
