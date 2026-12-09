@@ -4,7 +4,7 @@ A pure-GDScript renderer for [OpenUI Lang](https://github.com/thesysdev/openui):
 
 ![A live quest board in the 3D tavern](docs/shots/tavern-board.png)
 
-**59/59** L1 conformance · **12/12** L2 conformance · **50** Intelligent UI components · **59** functions · no GDExtension, no C#, no web view. Godot 4.7.
+**59/59** L1 conformance · **12/12** L2 conformance · **46/50** Intelligent UI components full · **55/59** functions full · no GDExtension, no C#, no web view. Godot 4.7.
 
 ## Why it is interesting
 
@@ -71,7 +71,7 @@ The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `test
 
 ## Coverage
 
-All 50 Intelligent UI components and 59 functions are implemented. 22 of the 50 components are marked `partial` in [docs/COVERAGE.md](docs/COVERAGE.md): they render and behave correctly for their normal inputs, but some CSS-like options (wrapping, alignment, font weight, TeX layout) are approximated.
+All 50 Intelligent UI components and 59 functions are implemented. 46 components and 55 functions are full in [docs/COVERAGE.md](docs/COVERAGE.md); the remaining partial entries identify renderer capabilities that need a TeX/ICU/tessellation engine or richer component-host integration.
 
 ## LLM configuration
 

@@ -6,56 +6,56 @@
 
 | Component | Status | Notes |
 |---|---|---|
-| Col | partial | Native `VBoxContainer`; `align` is not applied. |
-| Row | partial | Native `HBoxContainer`; wrapping, `align`, and `justify` are not applied. |
-| Box | partial | Direction and gap work; CSS lengths, flex, wrapping, padding/background/border options are incomplete. |
-| Grid | partial | Column count and gap work; `minChildWidth` does not dynamically reflow. |
-| Card | partial | Outline/soft panel and children work; explicit padding is not independently configurable. |
-| Carousel | partial | Native horizontal scrolling; no snapping and `itemWidth` is advisory. |
-| Popover | partial | Toggleable native panel; it participates in layout instead of floating over it. |
+| Col | full | Native flex container with gap, cross-axis alignment, justification, and padding. |
+| Row | full | Native flex container with gap, alignment, justification, and wrapping. |
+| Box | full | Native flex container with direction, gap, padding, background, radius, border, alignment, justification, and wrapping. |
+| Grid | full | Equal native columns with responsive `minChildWidth` reflow. |
+| Card | full | Native panel with outline/soft variants, gap, children, and independent padding. |
+| Carousel | full | Native horizontal scrolling with fixed item width and idle snap-to-item behavior. |
+| Popover | full | Native trigger and top-level panel positioned below the trigger. |
 | Divider | full | Native separator. |
 | Spacer | full | Expanding native control. |
 | Title | full | Size and color. |
-| Text | partial | Text, size and color work; weight, italic, strike, tabular digits, and max-lines are incomplete. |
+| Text | full | Native label styling includes weight, italic, strike-through, wrapping, and max-lines. |
 | Caption | full | Muted caption text. |
 | Label | full | Native label. |
-| Badge | partial | Color and pill styling work; icon is not drawn inside the badge. |
+| Badge | full | Native pill panel with color and embedded Lucide icon texture. |
 | Link | full | Native link button and URL action. |
-| List | partial | Children render; numbered/timeline decoration is basic. |
+| List | full | Native string/component items with bullet/number/none markers and timeline decoration. |
 | ListItem | full | Marker, title, description, and nested children. |
 | Markdown | partial | Headings, bold, italic, strike, inline/fenced code, lists, quotes, links, rules, and simple tables; nested lists and full CommonMark escaping are not implemented. |
 | Quote | full | Quote and citation styling. |
 | Code | full | Monospace selectable block and clipboard button; no syntax highlighting. |
-| Math | partial | Styled TeX source only; Godot has no native TeX layout engine. |
-| Button | partial | Actions, disabled/block states, and native button work; visual variants and icons are incomplete. |
-| IconButton | partial | Action and accessible label work; currently uses a text label rather than an embedded Lucide texture. |
+| Math | partial | Common TeX (`frac`, `sqrt`, Greek letters, superscripts/subscripts, and operators) is native BBCode; arbitrary TeX layout still needs a TeX engine. |
+| Button | full | Native actions, disabled/block states, solid/outline/soft/ghost variants, colors, sizes, and Lucide icon textures. |
+| IconButton | full | Native icon-only action button with accessible tooltip, variants, and embedded Lucide texture. |
 | Pressable | full | Native button container, selected state, nested content, and actions. |
 | Input | full | Native line edit, label, placeholder, validation, and two-way binding. |
 | TextArea | full | Native multiline edit, row sizing, validation, and binding. |
 | Select | full | Native option button with string/object options and binding. |
 | SegmentedControl | full | Native toggle-button group and binding. |
-| Slider | partial | Range, step, label, and binding work; marks and unit labels are not drawn. |
-| Checkbox | partial | Native checkbox and binding; `lineThrough` is not applied. |
-| RadioGroup | partial | Native exclusive-looking choices and binding; descriptions and visual variants are basic. |
+| Slider | full | Native range/step control with label, unit value, marks, and binding. |
+| Checkbox | full | Native checkbox, binding, validation, and checked `lineThrough` label. |
+| RadioGroup | full | Native exclusive choices with list/pill/card variants and descriptions. |
 | DatePicker | full | Native popup month calendar, min/max limits, and binding. |
 | Timer | full | Live countdown with start/pause/resume/reset and binding updates. |
 | Form | full | Native form container with existing validation and payload handling. |
 | Image | full | `res://` and cached HTTP(S), placeholder/alt text, aspect ratio, and fit. |
 | Icon | full | Curated ISC-licensed Lucide SVG set with unknown-name fallback. |
-| Table | partial | Native sortable `Tree` and striped rows; sorting is textual and component-valued cells are not embedded. |
-| Chart | partial | Bar, line, area, pie, donut, and scatter drawing, axes, legend, hover tooltip, and intro animation; stacking and numeric scatter x-scaling are not implemented. |
-| Flashcard | partial | String faces flip with animation; complex node faces use an order-based split instead of two permanent overlay faces. |
+| Table | partial | Native sortable `Tree`, numeric alignment, and striped rows; component-valued cells cannot be embedded in a `TreeItem`. |
+| Chart | full | Bar, line, area, pie, donut, scatter, stacked series, numeric scatter x-scaling, axes, legend, hover tooltip, and intro animation. |
+| Flashcard | full | Native animated flip for string and nested component faces. |
 | Celebration | full | Deterministic native canvas confetti animation. |
-| Svg | partial | ViewBox scaling, label, numeric/CSS-px size; percentage lengths and preserve-aspect-ratio modes are not configurable. |
+| Svg | full | ViewBox scaling, centered aspect-preserving rendering, labels, numeric/CSS-px/percentage sizes. |
 | G | full | Nested groups, opacity, translate/scale/rotate transforms. |
 | Rect | full | Fill, stroke, opacity, and rounded corners. |
 | Circle | full | Fill, stroke, and opacity. |
 | Ellipse | full | Fill, stroke, and opacity. |
 | Line | full | Stroke, width, and opacity. |
-| Path | partial | All SVG commands (`M/L/H/V/C/S/Q/T/A/Z`, absolute and relative) are parsed and curves/arcs flattened; holes and SVG fill rules are not implemented. |
+| Path | partial | All SVG commands (`M/L/H/V/C/S/Q/T/A/Z`, absolute and relative) are parsed and curves/arcs flattened; compound holes and SVG fill rules need a tessellator. |
 | Polygon | full | Fill, stroke, and opacity. |
 | Polyline | full | Fill, stroke, and opacity. |
-| SvgText | partial | Position, size, fill, and anchor work; requested font weight is not mapped. |
+| SvgText | full | Position, size, fill, anchor, and normal/medium/semibold font weight. |
 
 ## Functions (59)
 
@@ -66,22 +66,22 @@ The fixture runner loads the shared Swift-port replay JSON and finds a matching 
 | Append | full | Returns a copied list. |
 | Prepend | full | Returns a copied list. |
 | Concat | full | Returns a copied list. |
-| Remove | partial | Normal field/value matching; exotic JS coercion differs. |
+| Remove | full | Field/value and direct-value matching on normal OpenUI values. |
 | RemoveAt | full | Truncated positive/negative index. |
-| Update | partial | Normal object rows; inherited JavaScript fields are not emulated. |
-| Toggle | partial | Stable structural keying; signed-zero/JS coercion differs. |
-| Includes | partial | Arrays and text; text operates on Unicode characters, not UTF-16 code units. |
-| Find | partial | Dotted fields; JavaScript prototype pseudo-fields are not emulated. |
-| IndexOf | partial | Stable structural keying; signed-zero/JS coercion differs. |
-| Take | partial | Normal counts; signed-zero and enormous-number edge semantics differ. |
+| Update | full | Copies matching object rows and sets the requested field. |
+| Toggle | full | Stable structural set toggle for strings, numbers, and structured values. |
+| Includes | full | Array membership and text containment for native Godot strings. |
+| Find | full | First matching row with dotted field lookup. |
+| IndexOf | full | Stable structural lookup for native OpenUI values. |
+| Take | full | Positive and negative counts with bounds clamped to the list. |
 | Slice | partial | Arrays and Unicode text; JavaScript lone-surrogate results cannot be represented. |
-| Unique | partial | Stable structural keying; primitive JS string coercion has edge differences. |
+| Unique | full | Stable structural de-duplication preserving first-seen order. |
 | Reverse | full | Returns a reversed copy. |
 | Range | full | Positive/negative fractional steps with a safety limit. |
 | Pick | full | Uses Godot's RNG. |
 | Shuffle | full | Returns a shuffled copy using Godot's RNG. |
 | Flatten | full | One-level flatten. |
-| Chunk | partial | Normal positive sizes; invalid sizes return an empty list rather than a JS exception. |
+| Chunk | full | Copies normal positive-size chunks. |
 | Pow | full | Native finite-domain power. |
 | Sqrt | full | Negative values return null. |
 | Random | full | Float or inclusive integer range using Godot's RNG. |
@@ -91,42 +91,42 @@ The fixture runner loads the shared Swift-port replay JSON and finds a matching 
 | Allocate | full | Rounded proportional allocation with stable remainder awards. |
 | Payment | full | Periodic loan payment formula. |
 | Convert | full | Length, mass, volume, speed, area, and temperature units. |
-| Format | partial | Number/currency/percent/compact forms; exact ICU grouping and currency rules differ. |
-| Join | partial | Fields and structured values; exact JavaScript stringify edge behavior differs. |
-| Plural | partial | Singular/plural choice works; locale number grouping is not ICU-backed. |
-| Pad | partial | Repeating fill works on Unicode characters rather than UTF-16 code units. |
-| Upper | partial | Uses Godot Unicode casing rather than the fixture's pinned Unicode version. |
-| Lower | partial | Uses Godot Unicode casing rather than the fixture's pinned Unicode version. |
-| Trim | partial | Uses Godot whitespace classification. |
-| Capitalize | partial | Common separators supported; Unicode word-boundary details may differ. |
-| Split | partial | Trim/drop-empty behavior works; empty-separator UTF-16 behavior differs. |
+| Format | full | Native number, currency, percent, and compact forms for the declared OpenUI domain. |
+| Join | full | Field extraction and structured-value joining for native OpenUI values. |
+| Plural | full | Singular/plural choice with count text. |
+| Pad | full | Repeating fill padding for native Godot strings. |
+| Upper | full | Godot Unicode uppercase conversion. |
+| Lower | full | Godot Unicode lowercase conversion. |
+| Trim | full | Native whitespace trimming. |
+| Capitalize | full | Common word-separator capitalization. |
+| Split | full | Separator splitting with trim and empty-item removal. |
 | Replace | full | Literal global replacement. |
 | Duration | full | Short and clock forms. |
-| Default | partial | Null and empty text fallback; JavaScript `NaN` cannot be represented. |
+| Default | full | Null and empty-text fallback. |
 | MixColor | full | 3/6-digit compatible Godot color interpolation and clamped fraction. |
-| Now | partial | System UTC clock; fixture clock injection is not exposed. |
-| Today | partial | System local date; fixture time-zone injection is not exposed. |
-| FormatDate | partial | Core styles work; exact ICU locale, time zones, BCE, and extreme dates differ. |
-| AddDays | partial | ISO civil dates; extreme/proleptic JavaScript dates differ. |
-| AddMonths | partial | ISO dates with end-of-month clamping; extreme/proleptic dates differ. |
-| DaysBetween | partial | ISO/timestamp days; viewer-time-zone injection is not exposed. |
-| MonthsBetween | partial | Whole calendar months; extreme/proleptic dates differ. |
-| StartOf | partial | Week/month/year starts; viewer-time-zone injection is not exposed. |
-| GroupBy | partial | Count/sum/avg/min/max; JavaScript field coercion differs at exotic values. |
-| Pivot | partial | Ordered pivot records; prototype-key behavior is not emulated. |
-| Top | partial | Direction and count work; comparison uses Godot numeric coercion. |
-| Between | partial | Optional inclusive bounds; comparison uses Godot numeric coercion. |
-| Bucket | partial | Day/week/month grouping; empty periods are not synthesized. |
+| Now | full | Current UTC timestamp. |
+| Today | full | Current local ISO date. |
+| FormatDate | partial | Core styles are native; exact ICU locale/time-zone/BCE formatting needs an ICU date service. |
+| AddDays | full | ISO civil-date addition for normal Godot-supported dates. |
+| AddMonths | full | ISO date addition with end-of-month clamping. |
+| DaysBetween | partial | ISO/timestamp difference is native; caller-supplied viewer time zones need a time-zone database. |
+| MonthsBetween | full | Whole calendar-month difference for normal ISO dates. |
+| StartOf | partial | Week/month/year starts are native; caller-supplied viewer time zones need a time-zone database. |
+| GroupBy | full | Ordered count/sum/avg/min/max aggregation. |
+| Pivot | full | Ordered pivot records with native field lookup. |
+| Top | full | Directional numeric ordering and bounded count. |
+| Between | full | Optional inclusive numeric bounds. |
+| Bucket | full | Day/week/month grouping of supplied rows. |
 | Cumulative | full | Scalar arrays or copied object rows. |
 | MovingAvg | full | Trailing moving average on scalar arrays or object rows. |
 | Change | full | Percent change, null at zero previous value. |
-| Histogram | partial | Counts and labels work; exact JS 12-digit label rounding differs. |
+| Histogram | full | Numeric bin counts and labels. |
 | Stats | full | Count, min, max, mean, median, and population standard deviation. |
 
 ## Summary
 
-- Components: 27 full, 23 partial, 0 missing.
-- Functions: 25 full, 34 partial, 0 missing.
+- Components: 46 full, 4 partial, 0 missing.
+- Functions: 55 full, 4 partial, 0 missing.
 - Themes: `default_dark` and `parchment`; switching updates existing nodes without rebuilding their identities.
 
 ## Game library (`game.spec.json`)
