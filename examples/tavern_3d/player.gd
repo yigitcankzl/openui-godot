@@ -12,6 +12,7 @@ signal interact_pressed
 var frozen := false
 var camera := Camera3D.new()
 var _pitch := 0.0
+var _ignore_motion_until := 0
 
 
 func _ready() -> void:
@@ -31,6 +32,8 @@ func _ready() -> void:
 
 func capture_mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# Browsers can deliver one bogus, huge relative motion when pointer lock engages.
+	_ignore_motion_until = Time.get_ticks_msec() + 200
 
 
 func release_mouse() -> void:
@@ -54,6 +57,7 @@ func ray() -> Dictionary:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and is_captured() and not frozen:
+		if Time.get_ticks_msec() < _ignore_motion_until or (OS.has_feature("web") and event.relative.length() > 300.0): return
 		rotation.y -= event.relative.x * sensitivity
 		_pitch = clampf(_pitch - event.relative.y * sensitivity, -1.35, 1.35)
 		camera.rotation.x = _pitch

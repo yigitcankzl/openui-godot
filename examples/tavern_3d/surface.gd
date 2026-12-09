@@ -111,16 +111,23 @@ func _pick_for_action(event: Dictionary) -> void:
 
 func _pick(message: String) -> void:
 	if recordings.is_empty(): return
+	replay.program = FileAccess.get_file_as_string(pick_recording(recordings, message, not session.current_program.is_empty()))
+
+
+## Closest recording by keyword score; ties and no match fall back to the first (default) entry.
+## A follow-up (a surface already on screen) prefers the entry's in-place patch recording.
+static func pick_recording(entries: Array[Dictionary], message: String, follow_up := false) -> String:
 	var lower := message.to_lower()
-	var file := str(recordings[0].file)
-	for entry in recordings:
-		var matched := false
+	var best := str(entries[0].file)
+	var best_score := 0
+	for entry in entries:
+		var score := 0
 		for keyword in entry.match:
-			if lower.contains(str(keyword)): matched = true
-		if matched:
-			file = str(entry.get("patch", entry.file)) if not session.current_program.is_empty() else str(entry.file)
-			break
-	replay.program = FileAccess.get_file_as_string(file)
+			if lower.contains(str(keyword)): score += 1
+		if score > best_score:
+			best = str(entry.get("patch", entry.file)) if follow_up else str(entry.file)
+			best_score = score
+	return best
 
 
 func _state_changed() -> void:
