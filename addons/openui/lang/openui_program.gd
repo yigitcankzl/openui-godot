@@ -15,6 +15,8 @@ class MissingValue:
 
 var library: OpenUILibrary
 var state: Dictionary = {}
+# States referenced before their `$x = ...` line streamed in; their real default still applies once it arrives.
+var _implicit_states: Dictionary = {}
 var _statements: Dictionary = {}
 var _statement_order: Array[String] = []
 var _errors: Array[Dictionary] = []
@@ -86,13 +88,14 @@ func _initialize_state(statements: Array) -> void:
 	for statement in statements:
 		if statement.kind != "state": continue
 		_current_statement = statement.id
-		if not state.has(statement.id):
+		if not state.has(statement.id) or _implicit_states.has(statement.id):
+			_implicit_states.erase(statement.id)
 			_state_default_mode = true
 			var value := _eval(statement.expr, false, [])
 			_state_default_mode = false
 			state[statement.id] = null if value is MissingValue else value
 	for name in all_states:
-		if not state.has(name): state[name] = null
+		if not state.has(name): state[name] = null; _implicit_states[name] = true
 
 
 func _pick_entry() -> String:

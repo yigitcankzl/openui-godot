@@ -34,5 +34,14 @@ func _initialize() -> void:
 	input.text_changed.emit("a@b.co")
 	(form.statement_node("send") as Button).pressed.emit()
 	assert(events.size() == 1, "valid form did not submit")
+	# A state used before its `$x = ...` line streams in must still get that default.
+	var late := OpenUIView.new()
+	late.reveal_pacing = false
+	root.add_child(late)
+	var late_src := 'root = Col([Timer($seconds, "t")])\n$seconds = 90'
+	for offset in range(0, late_src.length(), 7): late.push(late_src.substr(offset, 7))
+	late.end_stream()
+	var clocks := root.find_children("Clock", "", true, false)
+	assert(not clocks.is_empty() and (clocks[0] as Label).text == "01:30", "late state default was lost")
 	print("smoke: OK")
 	quit(0)
