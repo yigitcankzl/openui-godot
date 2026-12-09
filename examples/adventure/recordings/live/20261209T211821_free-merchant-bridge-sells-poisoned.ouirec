@@ -1,0 +1,599 @@
+{
+  "chunks": [
+    {
+      "t_ms": 706,
+      "text": "root"
+    },
+    {
+      "t_ms": 750,
+      "text": " ="
+    },
+    {
+      "t_ms": 789,
+      "text": " Area"
+    },
+    {
+      "t_ms": 828,
+      "text": "(["
+    },
+    {
+      "t_ms": 868,
+      "text": "focus"
+    },
+    {
+      "t_ms": 909,
+      "text": ","
+    },
+    {
+      "t_ms": 946,
+      "text": " wine"
+    },
+    {
+      "t_ms": 981,
+      "text": ","
+    },
+    {
+      "t_ms": 1016,
+      "text": " tag"
+    },
+    {
+      "t_ms": 1052,
+      "text": ","
+    },
+    {
+      "t_ms": 1086,
+      "text": " say"
+    },
+    {
+      "t_ms": 1123,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1180,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1218,
+      "text": " ="
+    },
+    {
+      "t_ms": 1255,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 1293,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 1331,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1380,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1423,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1471,
+      "text": "player"
+    },
+    {
+      "t_ms": 1520,
+      "text": " ="
+    },
+    {
+      "t_ms": 1565,
+      "text": " Query"
+    },
+    {
+      "t_ms": 1609,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1652,
+      "text": "get"
+    },
+    {
+      "t_ms": 1695,
+      "text": "_player"
+    },
+    {
+      "t_ms": 1741,
+      "text": "\","
+    },
+    {
+      "t_ms": 1790,
+      "text": " {},"
+    },
+    {
+      "t_ms": 1833,
+      "text": " {"
+    },
+    {
+      "t_ms": 1872,
+      "text": "gold"
+    },
+    {
+      "t_ms": 1913,
+      "text": ":"
+    },
+    {
+      "t_ms": 1952,
+      "text": " "
+    },
+    {
+      "t_ms": 1994,
+      "text": "3"
+    },
+    {
+      "t_ms": 2034,
+      "text": "5"
+    },
+    {
+      "t_ms": 2075,
+      "text": "})\n"
+    },
+    {
+      "t_ms": 2116,
+      "text": "buy"
+    },
+    {
+      "t_ms": 2158,
+      "text": " ="
+    },
+    {
+      "t_ms": 2199,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 2259,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2304,
+      "text": "buy"
+    },
+    {
+      "t_ms": 2351,
+      "text": "_item"
+    },
+    {
+      "t_ms": 2396,
+      "text": "\","
+    },
+    {
+      "t_ms": 2441,
+      "text": " {"
+    },
+    {
+      "t_ms": 2486,
+      "text": "item"
+    },
+    {
+      "t_ms": 2531,
+      "text": "_id"
+    },
+    {
+      "t_ms": 2576,
+      "text": ":"
+    },
+    {
+      "t_ms": 2621,
+      "text": " \""
+    },
+    {
+      "t_ms": 2668,
+      "text": "po"
+    },
+    {
+      "t_ms": 2715,
+      "text": "ison"
+    },
+    {
+      "t_ms": 2753,
+      "text": "ed"
+    },
+    {
+      "t_ms": 2793,
+      "text": "_w"
+    },
+    {
+      "t_ms": 2832,
+      "text": "ine"
+    },
+    {
+      "t_ms": 2876,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 2918,
+      "text": "buy"
+    },
+    {
+      "t_ms": 2960,
+      "text": "Action"
+    },
+    {
+      "t_ms": 2999,
+      "text": " ="
+    },
+    {
+      "t_ms": 3039,
+      "text": " Action"
+    },
+    {
+      "t_ms": 3078,
+      "text": "(["
+    },
+    {
+      "t_ms": 3132,
+      "text": "@"
+    },
+    {
+      "t_ms": 3179,
+      "text": "Run"
+    },
+    {
+      "t_ms": 3225,
+      "text": "(b"
+    },
+    {
+      "t_ms": 3271,
+      "text": "uy"
+    },
+    {
+      "t_ms": 3318,
+      "text": "),"
+    },
+    {
+      "t_ms": 3364,
+      "text": " @"
+    },
+    {
+      "t_ms": 3411,
+      "text": "Run"
+    },
+    {
+      "t_ms": 3457,
+      "text": "(player"
+    },
+    {
+      "t_ms": 3504,
+      "text": "),"
+    },
+    {
+      "t_ms": 3551,
+      "text": " @"
+    },
+    {
+      "t_ms": 3603,
+      "text": "To"
+    },
+    {
+      "t_ms": 3644,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 3692,
+      "text": "(\""
+    },
+    {
+      "t_ms": 3733,
+      "text": "I"
+    },
+    {
+      "t_ms": 3775,
+      "text": " buy"
+    },
+    {
+      "t_ms": 3816,
+      "text": " the"
+    },
+    {
+      "t_ms": 3858,
+      "text": " poisoned"
+    },
+    {
+      "t_ms": 3899,
+      "text": " wine"
+    },
+    {
+      "t_ms": 3942,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 3984,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 4049,
+      "text": "wine"
+    },
+    {
+      "t_ms": 4103,
+      "text": " ="
+    },
+    {
+      "t_ms": 4150,
+      "text": " Item"
+    },
+    {
+      "t_ms": 4200,
+      "text": "(\""
+    },
+    {
+      "t_ms": 4250,
+      "text": "Po"
+    },
+    {
+      "t_ms": 4299,
+      "text": "ison"
+    },
+    {
+      "t_ms": 4349,
+      "text": "ed"
+    },
+    {
+      "t_ms": 4397,
+      "text": " Wine"
+    },
+    {
+      "t_ms": 4447,
+      "text": "\","
+    },
+    {
+      "t_ms": 4499,
+      "text": " \""
+    },
+    {
+      "t_ms": 4541,
+      "text": "p"
+    },
+    {
+      "t_ms": 4545,
+      "text": "otion"
+    },
+    {
+      "t_ms": 4590,
+      "text": "\","
+    },
+    {
+      "t_ms": 4594,
+      "text": " "
+    },
+    {
+      "t_ms": 4661,
+      "text": "2"
+    },
+    {
+      "t_ms": 4708,
+      "text": "0"
+    },
+    {
+      "t_ms": 4753,
+      "text": ","
+    },
+    {
+      "t_ms": 4757,
+      "text": " \""
+    },
+    {
+      "t_ms": 4814,
+      "text": "A"
+    },
+    {
+      "t_ms": 4819,
+      "text": " dark"
+    },
+    {
+      "t_ms": 4869,
+      "text": " liquid"
+    },
+    {
+      "t_ms": 4931,
+      "text": " that"
+    },
+    {
+      "t_ms": 4939,
+      "text": " hum"
+    },
+    {
+      "t_ms": 4996,
+      "text": "s"
+    },
+    {
+      "t_ms": 5046,
+      "text": " faint"
+    },
+    {
+      "t_ms": 5097,
+      "text": "ly"
+    },
+    {
+      "t_ms": 5211,
+      "text": ".\","
+    },
+    {
+      "t_ms": 5218,
+      "text": " buy"
+    },
+    {
+      "t_ms": 5277,
+      "text": "Action"
+    },
+    {
+      "t_ms": 5328,
+      "text": ","
+    },
+    {
+      "t_ms": 5383,
+      "text": " false"
+    },
+    {
+      "t_ms": 5427,
+      "text": ","
+    },
+    {
+      "t_ms": 5473,
+      "text": " \""
+    },
+    {
+      "t_ms": 5517,
+      "text": "counter"
+    },
+    {
+      "t_ms": 5562,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 5630,
+      "text": "tag"
+    },
+    {
+      "t_ms": 5681,
+      "text": " ="
+    },
+    {
+      "t_ms": 5726,
+      "text": " Price"
+    },
+    {
+      "t_ms": 5773,
+      "text": "Tag"
+    },
+    {
+      "t_ms": 5839,
+      "text": "(\""
+    },
+    {
+      "t_ms": 5890,
+      "text": "Bridge"
+    },
+    {
+      "t_ms": 5946,
+      "text": " Stock"
+    },
+    {
+      "t_ms": 6001,
+      "text": "\","
+    },
+    {
+      "t_ms": 6053,
+      "text": " "
+    },
+    {
+      "t_ms": 6105,
+      "text": "2"
+    },
+    {
+      "t_ms": 6159,
+      "text": "0"
+    },
+    {
+      "t_ms": 6211,
+      "text": ")\n"
+    },
+    {
+      "t_ms": 6276,
+      "text": "say"
+    },
+    {
+      "t_ms": 6328,
+      "text": " ="
+    },
+    {
+      "t_ms": 6384,
+      "text": " Say"
+    },
+    {
+      "t_ms": 6429,
+      "text": "(\""
+    },
+    {
+      "t_ms": 6476,
+      "text": "Merchant"
+    },
+    {
+      "t_ms": 6521,
+      "text": "\","
+    },
+    {
+      "t_ms": 6569,
+      "text": " \""
+    },
+    {
+      "t_ms": 6616,
+      "text": "The"
+    },
+    {
+      "t_ms": 6686,
+      "text": " wine"
+    },
+    {
+      "t_ms": 6740,
+      "text": " gl"
+    },
+    {
+      "t_ms": 6795,
+      "text": "ows"
+    },
+    {
+      "t_ms": 6852,
+      "text": " like"
+    },
+    {
+      "t_ms": 6906,
+      "text": " twilight"
+    },
+    {
+      "t_ms": 6960,
+      "text": "—"
+    },
+    {
+      "t_ms": 7015,
+      "text": "perfect"
+    },
+    {
+      "t_ms": 7089,
+      "text": " for"
+    },
+    {
+      "t_ms": 7151,
+      "text": " quiet"
+    },
+    {
+      "t_ms": 7198,
+      "text": " ends"
+    },
+    {
+      "t_ms": 7247,
+      "text": ".\","
+    },
+    {
+      "t_ms": 7294,
+      "text": " \""
+    },
+    {
+      "t_ms": 7341,
+      "text": "story"
+    },
+    {
+      "t_ms": 7386,
+      "text": "t"
+    },
+    {
+      "t_ms": 7433,
+      "text": "eller"
+    },
+    {
+      "t_ms": 7480,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-09T21:18:21",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "A merchant on the bridge sells poisoned wine."
+}

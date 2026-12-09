@@ -3,12 +3,27 @@ extends OpenUILLMTransport
 
 var program := ""
 var chunk_size := 24
+var timed_chunks: Array = []
+var timing_scale := 1.0
 
 var _active := false
 var _responded := false
 var _reasoning_sent := false
 var _offset := 0
 var _last_ms := 0
+var _started_ms := 0
+var _chunk_index := 0
+
+
+func load_recording(recording: Dictionary) -> void:
+	timed_chunks.clear()
+	var chunks: Variant = recording.get("chunks", [])
+	if chunks is Array:
+		for chunk in chunks:
+			if chunk is Dictionary and chunk.has("t_ms") and chunk.get("text") is String: timed_chunks.append(chunk.duplicate(true))
+	program = ""
+	for chunk in timed_chunks:
+		if chunk is Dictionary: program += str(chunk.get("text", ""))
 
 
 func start(_url: String, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -17,6 +32,8 @@ func start(_url: String, _headers: PackedStringArray, _body: PackedByteArray) ->
 	_reasoning_sent = false
 	_offset = 0
 	_last_ms = Time.get_ticks_msec()
+	_started_ms = _last_ms
+	_chunk_index = 0
 
 
 func poll() -> void:
@@ -29,16 +46,24 @@ func poll() -> void:
 		_reasoning_sent = true
 		data.emit("data: {\"choices\":[{\"delta\":{\"reasoning\":\"private reasoning\"}}]}\n\n".to_utf8_buffer())
 		return
-	if _offset < program.length():
+	if not timed_chunks.is_empty() and _chunk_index < timed_chunks.size():
+		var elapsed := Time.get_ticks_msec() - _started_ms
+		while _chunk_index < timed_chunks.size():
+			var chunk: Variant = timed_chunks[_chunk_index]
+			if not chunk is Dictionary or elapsed < int(float(chunk.get("t_ms", 0)) * timing_scale): break
+			_emit_text(str(chunk.get("text", "")))
+			_chunk_index += 1
+		return
+	if timed_chunks.is_empty() and _offset < program.length():
 		# One chunk per 60 Hz tick of wall time, so slow frame rates (software GL) replay at the same speed.
 		var now := Time.get_ticks_msec()
 		var ticks := clampi(roundi((now - _last_ms) / 16.7), 1, 300)
 		_last_ms = now
 		var text := program.substr(_offset, chunk_size * ticks)
 		_offset += text.length()
-		var event := {"choices": [{"delta": {"reasoning": "", "content": text}}]}
-		data.emit(("data: " + JSON.stringify(event) + "\n\n").to_utf8_buffer())
+		_emit_text(text)
 		return
+	if not timed_chunks.is_empty() and _chunk_index < timed_chunks.size(): return
 	_active = false
 	data.emit("data: [DONE]\n\n".to_utf8_buffer())
 	completed.emit()
@@ -50,3 +75,9 @@ func cancel() -> void:
 
 func is_active() -> bool:
 	return _active
+
+
+func _emit_text(text: String) -> void:
+	if text.is_empty(): return
+	var event := {"choices": [{"delta": {"reasoning": "", "content": text}}]}
+	data.emit(("data: " + JSON.stringify(event) + "\n\n").to_utf8_buffer())

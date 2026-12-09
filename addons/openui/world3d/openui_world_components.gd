@@ -22,7 +22,10 @@ const BUILT_INS := {
 }
 
 var assets: RefCounted = WORLD_ASSETS.new()
-var part_extensions: OpenUIWorldPartExtensions = WORLD_PART_EXTENSIONS.new()
+# Keep this typed as RefCounted: the extension script is intentionally loaded by
+# preload, and relying on its global class_name makes first-run/headless imports
+# sensitive to Godot's script-class cache order.
+var part_extensions: RefCounted = WORLD_PART_EXTENSIONS.new()
 
 
 func create(type_name: String) -> Node3D:

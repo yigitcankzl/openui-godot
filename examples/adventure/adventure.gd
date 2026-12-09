@@ -27,6 +27,7 @@ const POSES := {
 
 @export var force_replay := false
 @export var auto_begin := true
+@export var record_live := true
 
 var state := AdventureState.new()
 var view := OpenUIWorldView.new()
@@ -56,6 +57,13 @@ var _env: Environment
 var _board_light: SpotLight3D
 var _edit_overlay
 var _mode_layer: CanvasLayer
+var _mode_chip: PanelContainer
+var _xray: OpenUIXRay
+var _turn_started_ms := 0
+var _first_object_shown := false
+var _prompt_panel: Control
+var _prompt_input: LineEdit
+var _prompt_note: Label
 
 
 func _ready() -> void:
@@ -82,9 +90,19 @@ func _ready() -> void:
 	hand = _anchor("HudHand", Vector3.ZERO)
 	view.register_anchor("hand", hand)
 	add_child(gm)
-	gm.setup(view, state, force_replay)
+	gm.setup(view, state, force_replay, record_live)
 	var live := gm.replay == null
-	ModeChip.build(_mode_layer, "Live · " + str(OpenUILLMClient.load_configuration().get("model", "model")) if live else "Replay")
+	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "REPLAY · loading recording")
+	gm.model_turn_started.connect(_on_model_turn_started)
+	gm.recording_loaded.connect(_on_recording_loaded)
+	gm.failed.connect(_show_prompt_note)
+	view.statement_completed.connect(_on_statement_completed)
+	_build_free_prompt()
+	_xray = OpenUIXRay.new()
+	_xray.header_font = load(FONT_SC) as Font
+	_xray.mode_label = "Stream"
+	_xray.attach(view, self)
+	_xray.set_active(OS.get_cmdline_user_args().has("showcase"))
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
 	if auto_begin: gm.begin()
@@ -107,7 +125,10 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+		_open_free_prompt()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -115,6 +136,109 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Seated look: a few degrees of agency around whatever the story is framing.
 		_look_yaw = clampf(_look_yaw - event.relative.x * 0.1, -22.0, 22.0)
 		_look_pitch = clampf(_look_pitch - event.relative.y * 0.1, -12.0, 14.0)
+
+
+func _on_model_turn_started(_number: int, _message: String) -> void:
+	_turn_started_ms = Time.get_ticks_msec()
+	_first_object_shown = false
+	if gm.replay == null: ModeChip.set_text(_mode_chip, "LIVE · %s · waiting for first object" % gm.session.model_name())
+
+
+func _on_recording_loaded(metadata: Dictionary) -> void:
+	var date := str(metadata.get("date", "unknown date"))
+	if date.length() > 10: date = date.substr(0, 10)
+	ModeChip.set_text(_mode_chip, "REPLAY · recorded %s from %s" % [date, metadata.get("model", "unknown model")])
+
+
+func _on_statement_completed(id: String) -> void:
+	if gm.replay != null or _first_object_shown or _turn_started_ms <= 0: return
+	var part := view.statement_node(id)
+	if part == null or ["Area", "CameraFocus", "Say"].has(str(part.get_meta("openui_type", ""))): return
+	_first_object_shown = true
+	var seconds := (Time.get_ticks_msec() - _turn_started_ms) / 1000.0
+	ModeChip.set_text(_mode_chip, "LIVE · %s · first object %.1f s" % [gm.session.model_name(), seconds])
+
+
+func _build_free_prompt() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "FreePromptLayer"
+	layer.layer = 30
+	add_child(layer)
+	var quill := Button.new()
+	quill.name = "QuillButton"
+	quill.text = "✒  T · ASK THE STORYTELLER"
+	quill.position = Vector2(28, 660)
+	quill.add_theme_font_override("font", load(FONT_SC) as Font)
+	quill.add_theme_font_size_override("font_size", 15)
+	quill.pressed.connect(_open_free_prompt)
+	layer.add_child(quill)
+	var panel := PanelContainer.new()
+	panel.name = "FreePromptPanel"
+	panel.visible = false
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.position = Vector2(-350, -105)
+	panel.custom_minimum_size = Vector2(700, 210)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("17120def")
+	style.border_color = Color("c69751")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.set_content_margin_all(22)
+	panel.add_theme_stylebox_override("panel", style)
+	layer.add_child(panel)
+	_prompt_panel = panel
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	var title := Label.new()
+	title.text = "WRITE A NEW THREAD INTO THE TALE"
+	title.add_theme_font_override("font", load(FONT_SC) as Font)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color("e7bd72"))
+	column.add_child(title)
+	_prompt_input = LineEdit.new()
+	_prompt_input.name = "FreePromptInput"
+	_prompt_input.placeholder_text = "a merchant on the bridge sells poisoned wine"
+	_prompt_input.add_theme_font_override("font", load(FONT) as Font)
+	_prompt_input.add_theme_font_size_override("font_size", 21)
+	_prompt_input.text_submitted.connect(func(_text: String) -> void: _submit_free_prompt())
+	column.add_child(_prompt_input)
+	_prompt_note = Label.new()
+	_prompt_note.add_theme_font_override("font", load(FONT) as Font)
+	_prompt_note.add_theme_font_size_override("font_size", 17)
+	_prompt_note.add_theme_color_override("font_color", Color("d8c39e"))
+	column.add_child(_prompt_note)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(buttons)
+	var cancel := Button.new()
+	cancel.text = "Close"
+	cancel.pressed.connect(func() -> void: _prompt_panel.hide())
+	buttons.add_child(cancel)
+	var ask := Button.new()
+	ask.text = "Ask storyteller"
+	ask.pressed.connect(_submit_free_prompt)
+	buttons.add_child(ask)
+
+
+func _open_free_prompt() -> void:
+	_prompt_panel.show()
+	_prompt_note.text = "LIVE MODEL" if gm.replay == null else "REPLAY · closest recorded request"
+	_prompt_input.grab_focus()
+
+
+func _submit_free_prompt() -> void:
+	var text := _prompt_input.text.strip_edges()
+	if text.is_empty(): return
+	if gm.free_prompt(text):
+		_prompt_note.text = "The storyteller is answering…"
+		_prompt_panel.hide()
+
+
+func _show_prompt_note(message: String) -> void:
+	if _prompt_panel == null: return
+	_prompt_panel.show()
+	_prompt_note.text = message
 
 
 ## Called by the CameraFocus world part. Glances toward a named pose or an anchor.

@@ -35,3 +35,8 @@ static func build(layer: CanvasLayer, text: String) -> PanelContainer:
 	chip.offset_bottom = -14.0
 	layer.add_child(chip)
 	return chip
+
+
+static func set_text(chip: PanelContainer, text: String) -> void:
+	if chip != null and chip.get_child_count() > 0:
+		(chip.get_child(0) as Label).text = text.to_upper()

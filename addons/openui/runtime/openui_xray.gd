@@ -14,9 +14,13 @@ const COMPONENT := Color("8fd6b8")
 const STRING := Color("f0a6a1")
 const STATE := Color("a9c9ef")
 const ACTION := Color("d8b0ef")
+const LINK_COLORS := [Color("66d9ef"), Color("f6c453"), Color("ff7a90"), Color("8ee39b"), Color("c59cff")]
 
-var view: OpenUIView
+var view: Node
 var active := false
+var header_font: Font
+var code_font: Font
+var mode_label := "X-ray"
 var _canvas_layer: CanvasLayer
 var _panel := PanelContainer.new()
 var _code := VBoxContainer.new()
@@ -33,11 +37,12 @@ var _blink := true
 var _blink_timer := 0.0
 var _flash_timer: Timer
 var _panel_on_right := false
+var _flash_until: Dictionary = {}
 ## The [X] hint chip is debug UI: hidden until X-ray is toggled, unless this is set or `-- debug` / OPENUI_DEBUG is present.
 var debug_chip := OS.get_cmdline_user_args().has("debug") or OS.get_environment("OPENUI_DEBUG") != ""
 
 
-func attach(target_view: OpenUIView, host: Node) -> OpenUIXRay:
+func attach(target_view: Node, host: Node) -> OpenUIXRay:
 	view = target_view
 	if _canvas_layer == null:
 		_canvas_layer = CanvasLayer.new()
@@ -50,12 +55,12 @@ func attach(target_view: OpenUIView, host: Node) -> OpenUIXRay:
 	if not view.statement_completed.is_connected(_on_statement_completed): view.statement_completed.connect(_on_statement_completed)
 	if not view.source_changed.is_connected(_on_source_changed): view.source_changed.connect(_on_source_changed)
 	_source = view.program_text()
-	_outline.attach(view)
+	if view is OpenUIView: _outline.attach(view as OpenUIView)
 	_sync_source()
 	return self
 
 
-func set_view(target_view: OpenUIView) -> void:
+func set_view(target_view: Node) -> void:
 	if view == target_view: return
 	if view != null:
 		if view.chunk_pushed.is_connected(_on_chunk): view.chunk_pushed.disconnect(_on_chunk)
@@ -67,7 +72,7 @@ func set_view(target_view: OpenUIView) -> void:
 	view.chunk_pushed.connect(_on_chunk)
 	view.statement_completed.connect(_on_statement_completed)
 	view.source_changed.connect(_on_source_changed)
-	_outline.attach(view)
+	if view is OpenUIView: _outline.attach(view as OpenUIView)
 	_sync_source()
 
 
@@ -77,7 +82,7 @@ func toggle() -> void:
 
 func set_active(enabled: bool) -> void:
 	active = enabled
-	_chip.text = "X-ray  ON" if active else "X-ray  [X]"
+	_chip.text = mode_label + ("  ON" if active else "  [X]")
 	_chip.modulate = Color("ffe0a0") if active else Color("b8c7d1")
 	_panel.visible = active
 	_chip.visible = active or debug_chip
@@ -112,6 +117,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for id in _flash_until.keys():
+		if now >= int(_flash_until[id]):
+			_flash_until.erase(id)
+			_sync_source()
 	_blink_timer += delta
 	if _blink_timer > 0.42:
 		_blink_timer = 0.0
@@ -127,7 +137,7 @@ func _input(event: InputEvent) -> void:
 
 func _build_ui() -> void:
 	_chip.name = "XRayChip"
-	_chip.text = "X-ray  [X]"
+	_chip.text = mode_label + "  [X]"
 	_chip.flat = true
 	_chip.focus_mode = Control.FOCUS_NONE
 	_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -148,7 +158,7 @@ func _build_ui() -> void:
 	_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL
+	style.bg_color = Color(PANEL, 0.88)
 	style.border_color = Color("b88a45")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(10)
@@ -161,6 +171,7 @@ func _build_ui() -> void:
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
 	_title.text = "OPENUI LANG  /  STREAM"
+	if header_font != null: _title.add_theme_font_override("font", header_font)
 	_title.add_theme_font_size_override("font_size", 13)
 	_title.add_theme_color_override("font_color", ID)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -181,11 +192,15 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	_code.add_theme_constant_override("separation", 1)
+	if code_font == null:
+		var system_code_font := SystemFont.new()
+		system_code_font.font_names = PackedStringArray(["DejaVu Sans Mono", "Liberation Mono", "monospace"])
+		code_font = system_code_font
 	_code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code.custom_minimum_size = Vector2(PANEL_WIDTH - 42.0, 0)
 	scroll.add_child(_code)
 	var footer := Label.new()
-	footer.text = "Hover a statement to outline its native Control"
+	footer.text = "Completed statements flash beside their native object"
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", MUTED)
 	column.add_child(footer)
@@ -205,8 +220,11 @@ func _on_source_changed(text: String) -> void:
 
 func _on_statement_completed(id: String) -> void:
 	_completed[id] = true
+	if active: _flash_until[id] = Time.get_ticks_msec() + 700
 	_sync_source()
-	_outline.outline_id(id, 0.46)
+	if active:
+		if view is OpenUIView: _outline.outline_id(id, 0.46)
+		else: _flash_world_marker(id)
 
 
 func _sync_source() -> void:
@@ -234,6 +252,7 @@ func _sync_source() -> void:
 				var label := Label.new()
 				label.text = str(token.text)
 				label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				label.add_theme_font_override("font", code_font)
 				label.add_theme_font_size_override("font_size", 13)
 				var token_color := _token_color(str(token.kind))
 				if _completed.has(id) and id != _hover_id: token_color = token_color.lerp(MUTED, 0.5)
@@ -285,7 +304,7 @@ func _token_color(kind: String) -> Color:
 func _hover_line(id: String) -> void:
 	if id.is_empty(): return
 	_hover_id = id
-	_outline.outline_id(id)
+	if view is OpenUIView: _outline.outline_id(id)
 	for i in _rows.size():
 		_rows[i].add_theme_stylebox_override("panel", _row_style(_row_ids[i], _row_ids[i] == _current_open_id(_source.split("\n"))))
 
@@ -293,7 +312,7 @@ func _hover_line(id: String) -> void:
 func _unhover_line(id: String) -> void:
 	if _hover_id != id: return
 	_hover_id = ""
-	_outline.clear_hover()
+	if view is OpenUIView: _outline.clear_hover()
 	_sync_source()
 
 
@@ -301,9 +320,40 @@ func _row_style(id: String, is_open: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.52, 0.35, 0.16, 0.34) if is_open else Color(0, 0, 0, 0)
 	if not id.is_empty() and _completed.has(id): box.bg_color = Color(1, 1, 1, 0.025)
+	if _flash_until.has(id): box.bg_color = Color(_link_color(id), 0.34)
 	if id == _hover_id: box.bg_color = Color(0.54, 0.38, 0.18, 0.3)
 	box.set_corner_radius_all(3)
 	return box
+
+
+func _flash_world_marker(id: String) -> void:
+	if view == null or not view.has_method("statement_node"): return
+	var target := view.call("statement_node", id) as Node3D
+	if target == null: return
+	var marker := MeshInstance3D.new()
+	marker.name = "StreamMarker_" + id.validate_node_name()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.055
+	mesh.height = 0.11
+	marker.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = _link_color(id)
+	material.emission_enabled = true
+	material.emission = _link_color(id)
+	material.emission_energy_multiplier = 4.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker.material_override = material
+	view.add_child(marker)
+	marker.global_position = target.global_position + Vector3(0, 0.65, 0)
+	marker.scale = Vector3.ZERO
+	var tween := marker.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(marker, "scale", Vector3.ONE, 0.14)
+	tween.tween_property(marker, "scale", Vector3.ZERO, 0.38).set_delay(0.18)
+	tween.tween_callback(marker.queue_free)
+
+
+func _link_color(id: String) -> Color:
+	return LINK_COLORS[absi(id.hash()) % LINK_COLORS.size()]
 
 
 func _current_open_id(lines: Array) -> String:
