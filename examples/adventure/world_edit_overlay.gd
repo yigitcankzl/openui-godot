@@ -19,6 +19,8 @@ var _ask_row := HBoxContainer.new()
 var _ask_input := LineEdit.new()
 var _ask_send := Button.new()
 var _hint := Label.new()
+var _duplicate := Button.new()
+var _delete := Button.new()
 
 var _target: Node3D
 var _bindings: Dictionary = {}
@@ -68,6 +70,15 @@ func _build_ui() -> void:
 	_inspector.theme_preset = "tavern_board"
 	_inspector.custom_minimum_size = Vector2(PANEL_WIDTH, 60)
 	_column.add_child(_inspector)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 6)
+	_duplicate.text = "Duplicate"
+	_duplicate.pressed.connect(_duplicate_target)
+	actions.add_child(_duplicate)
+	_delete.text = "Delete"
+	_delete.pressed.connect(_delete_target)
+	actions.add_child(_delete)
+	_column.add_child(actions)
 	_inspector.library.ui_theme = palette  # compact scale; the preset above only seeds the registry
 	_inspector.theme = _theme
 	_column.add_child(HSeparator.new())
@@ -140,6 +151,20 @@ func close_inspector() -> void:
 	_open = false
 	_target = null
 	_panel.visible = false
+
+
+func _duplicate_target() -> void:
+	if _target == null: return
+	var result: Dictionary = world_view.duplicate_part(str(_target.get_meta("openui_statement_id", "")))
+	_set_hint("Duplicated %s" % str(result.get("id", "part")) if str(result.get("status", "")) == "ok" else "Could not duplicate part")
+
+
+func _delete_target() -> void:
+	if _target == null: return
+	var id := str(_target.get_meta("openui_statement_id", ""))
+	var result: Dictionary = world_view.delete_part(id)
+	if str(result.get("status", "")) == "ok": close_inspector()
+	else: _set_hint("Could not delete part")
 
 
 func _open_for(part: Node3D) -> void:
@@ -217,7 +242,7 @@ func _editable_fields(part: Node3D) -> Array[Dictionary]:
 			continue
 		var info := {
 			"name": str(entry.name),
-			"label": str(entry.name).capitalize(),
+			"label": _human_label(str(entry.name)),
 			"type": prop_type,
 			"min": 0.0,
 			"max": 100.0,
@@ -251,6 +276,11 @@ func _editable_fields(part: Node3D) -> Array[Dictionary]:
 	return out
 
 
+func _human_label(name: String) -> String:
+	var labels := {"title": "Name", "scale_amount": "Size", "max_hp": "Maximum HP", "hp": "Current HP", "tint": "Colour", "model": "Model / Variant", "owned": "Owned", "desc": "Description", "action": "Interaction"}
+	return str(labels.get(name, name.replace("_", " ").capitalize()))
+
+
 func _apply_live_edits() -> void:
 	var state := _inspector.state_snapshot()
 	for binding in _bindings.keys():
@@ -270,7 +300,14 @@ func _apply_binding(binding: String, value: Variant) -> void:
 	var name := str(field.name)
 	var current: Variant = _target.get(name)
 	var next: Variant = _coerce_value(current, value)
-	_target.set(name, next)
+	var change_name := name
+	if name == "title": change_name = "name"
+	elif name == "scale_amount": change_name = "size"
+	elif name == "tint": change_name = "colour"
+	if world_view != null:
+		world_view.edit_part(str(_target.get_meta("openui_statement_id", "")), {change_name: next})
+	else:
+		_target.set(name, next)
 
 
 func _coerce_value(current: Variant, value: Variant) -> Variant:
