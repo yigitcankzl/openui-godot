@@ -1,0 +1,510 @@
+extends Node3D
+
+signal activated(event: Dictionary)
+signal sfx(name: String)
+
+const FALLBACK_MODELS := [
+	"res://assets/kaykit_skeletons/Skeleton_Warrior.glb",
+	"res://assets/kaykit_skeletons/Skeleton_Minion.glb",
+	"res://assets/kaykit_adventurers/characters/Barbarian.glb",
+	"res://assets/kaykit_adventurers/characters/Rogue_Hooded.glb",
+]
+const BLADE_PATH := "res://assets/kaykit_skeletons/Skeleton_Blade.gltf"
+const SHIELD_PATH := "res://assets/kaykit_skeletons/Skeleton_Shield_Small_A.gltf"
+const NAME_FONT := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
+const MODEL_SCALE := 0.46
+const BAR_HEIGHT := 1.22
+const BAR_WIDTH := 0.5
+const IDLE_NAMES := ["Idle_Combat", "Idle", "2H_Melee_Idle", "Unarmed_Idle"]
+
+const RUNE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+uniform vec3 tint : source_color = vec3(0.45, 1.0, 0.62);
+uniform float strength = 1.0;
+void fragment() {
+	vec2 p = UV - 0.5;
+	float r = length(p) * 2.0;
+	float a = atan(p.y, p.x);
+	float ring_out = smoothstep(0.93, 0.95, r) * smoothstep(1.0, 0.97, r);
+	float ring_mid = smoothstep(0.66, 0.68, r) * smoothstep(0.72, 0.70, r);
+	float ticks = step(0.55, fract(a * 12.0 / 6.2831853 + 0.5)) * smoothstep(0.7, 0.74, r) * smoothstep(0.92, 0.89, r);
+	float star = smoothstep(0.03, 0.0, abs(r * cos(a * 3.0 + 0.6) - 0.5)) * step(r, 0.68);
+	float halo = smoothstep(1.0, 0.2, r) * 0.18;
+	float v = clamp(ring_out + ring_mid * 0.8 + ticks * 0.6 + star * 0.7 + halo, 0.0, 1.0);
+	ALBEDO = tint * v * strength;
+	ALPHA = v * strength;
+}
+"""
+
+var _props: Dictionary = {
+	"name": "Bandit",
+	"model": "",
+	"hp": 14,
+	"max_hp": 14,
+	"action": "",
+}
+
+var _built := false
+var _focused := false
+var _dead := false
+var _hp := 14
+var _max_hp := 14
+var _last_model := ""
+var _anim: AnimationPlayer
+var _idle_name := ""
+
+var _actor_root := Node3D.new()
+var _model_root := Node3D.new()
+var _hit := Area3D.new()
+var _smoke := GPUParticles3D.new()
+var _flash := OmniLight3D.new()
+var _rune := MeshInstance3D.new()
+var _rune_material := ShaderMaterial.new()
+var _bar := Node3D.new()
+var _bar_fill := MeshInstance3D.new()
+var _bar_fill_mat := StandardMaterial3D.new()
+var _name_text := Label3D.new()
+var _hp_text := Label3D.new()
+var _bar_mats: Array[StandardMaterial3D] = []
+
+var _mesh_materials: Array[StandardMaterial3D] = []
+
+
+func _ready() -> void:
+	_ensure_built()
+	_play_idle()
+	set_process_unhandled_input(true)
+
+
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		_bar.global_basis = cam.global_basis
+
+
+func configure(props: Dictionary) -> void:
+	_ensure_built()
+	var previous_hp := _hp
+	_props = _props.duplicate(true)
+	for key in props.keys():
+		_props[key] = props[key]
+	_max_hp = maxi(1, int(_props.get("max_hp", previous_hp)))
+	_hp = clampi(int(_props.get("hp", previous_hp)), 0, _max_hp)
+	_sync_model()
+	_sync_health()
+	if _hp <= 0 and not _dead:
+		_die()
+	elif _hp < previous_hp and not _dead:
+		_hit_reaction()
+
+
+func appear() -> void:
+	_ensure_built()
+	visible = true
+	_dead = false
+	_set_alpha(1.0)
+	_actor_root.position = Vector3.ZERO
+	_actor_root.rotation = Vector3.ZERO
+	_actor_root.scale = Vector3.ONE
+	_bar.scale = Vector3.ZERO
+	_smoke.restart()
+	_smoke.emitting = true
+	_rune_material.set_shader_parameter("strength", 1.0)
+	_flash.light_color = Color("7dffb0")
+	_flash.light_energy = 1.6
+	var fade := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fade.tween_property(_flash, "light_energy", 0.0, 0.9)
+	var rune_fade := create_tween()
+	rune_fade.tween_interval(0.9)
+	rune_fade.tween_method(func(v: float) -> void:
+		_rune_material.set_shader_parameter("strength", v)
+	, 1.0, 0.28, 1.2)
+	var bar_in := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	bar_in.tween_interval(0.5)
+	bar_in.tween_property(_bar, "scale", Vector3.ONE, 0.3)
+	if _anim != null and _anim.has_animation("Spawn_Ground"):
+		_anim.play("Spawn_Ground")
+		if not _idle_name.is_empty():
+			_anim.queue(_idle_name)
+	else:
+		_actor_root.position.y = -0.5
+		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_actor_root, "position:y", 0.0, 0.55)
+		_play_idle()
+	get_tree().create_timer(0.6).timeout.connect(func() -> void:
+		sfx.emit("enemy_spawn")
+	)
+
+
+func disappear() -> void:
+	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.set_parallel(true)
+	tween.tween_property(self, "position:y", position.y - 0.2, 0.2)
+	tween.tween_property(self, "scale", Vector3.ONE * 0.05, 0.2)
+	tween.chain().tween_callback(queue_free)
+
+
+func set_focused(on: bool) -> void:
+	_focused = on
+	for mat in _mesh_materials:
+		mat.emission_enabled = on
+		mat.emission = Color("ffb35c")
+		mat.emission_energy_multiplier = 0.1 if on else 0.0
+	var target := Vector3.ONE * (1.1 if on else 1.0)
+	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(_bar, "scale", target, 0.12)
+	var scale_target := Vector3.ONE * (1.035 if on else 1.0)
+	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(_actor_root, "scale", scale_target, 0.12)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _focused or _dead:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		_activate()
+
+
+func _ensure_built() -> void:
+	if _built:
+		return
+	_built = true
+	add_child(_actor_root)
+	_actor_root.add_child(_model_root)
+	_build_interaction()
+	_build_spawn_fx()
+	_build_health_bar()
+	_sync_model()
+	_sync_health()
+
+
+func _build_interaction() -> void:
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.32
+	capsule.height = 1.1
+	shape.shape = capsule
+	shape.position = Vector3(0, 0.55, 0)
+	_hit.add_child(shape)
+	_hit.input_ray_pickable = true
+	_hit.input_event.connect(_on_hit_input)
+	_hit.mouse_entered.connect(func() -> void:
+		set_focused(true)
+	)
+	_hit.mouse_exited.connect(func() -> void:
+		set_focused(false)
+	)
+	add_child(_hit)
+
+
+func _build_spawn_fx() -> void:
+	# Summoning rune flat on the ground.
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.15, 1.15)
+	_rune.mesh = quad
+	_rune.rotation.x = -PI * 0.5
+	_rune.position = Vector3(0, 0.004, 0)
+	var shader := Shader.new()
+	shader.code = RUNE_SHADER
+	_rune_material.shader = shader
+	_rune_material.set_shader_parameter("strength", 0.28)
+	_rune.material_override = _rune_material
+	_rune.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rune)
+
+	# Soft grey-green smoke puffs.
+	_smoke.one_shot = true
+	_smoke.emitting = false
+	_smoke.amount = 36
+	_smoke.lifetime = 1.3
+	_smoke.explosiveness = 0.35
+	_smoke.position = Vector3(0, 0.05, 0)
+	_smoke.local_coords = false
+	var puff := QuadMesh.new()
+	puff.size = Vector2(0.5, 0.5)
+	var puff_mat := StandardMaterial3D.new()
+	puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	puff_mat.billboard_keep_scale = true
+	puff_mat.vertex_color_use_as_albedo = true
+	puff_mat.albedo_texture = _soft_disc()
+	puff_mat.particles_anim_h_frames = 1
+	puff_mat.particles_anim_v_frames = 1
+	puff.material = puff_mat
+	_smoke.draw_pass_1 = puff
+	var process := ParticleProcessMaterial.new()
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	process.emission_ring_axis = Vector3.UP
+	process.emission_ring_radius = 0.42
+	process.emission_ring_inner_radius = 0.05
+	process.emission_ring_height = 0.02
+	process.direction = Vector3(0, 1, 0)
+	process.spread = 25.0
+	process.gravity = Vector3(0, 0.12, 0)
+	process.initial_velocity_min = 0.22
+	process.initial_velocity_max = 0.55
+	process.angle_min = -180.0
+	process.angle_max = 180.0
+	process.angular_velocity_min = -35.0
+	process.angular_velocity_max = 35.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1.7))
+	var grow_tex := CurveTexture.new()
+	grow_tex.curve = grow
+	process.scale_curve = grow_tex
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(0.62, 0.78, 0.66, 0.0), Color(0.55, 0.7, 0.58, 0.55), Color(0.3, 0.38, 0.34, 0.0)])
+	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	var ramp_tex := GradientTexture1D.new()
+	ramp_tex.gradient = ramp
+	process.color_ramp = ramp_tex
+	_smoke.process_material = process
+	add_child(_smoke)
+
+	_flash.light_color = Color("ffd6b2")
+	_flash.omni_range = 2.6
+	_flash.position = Vector3(0, 0.7, 0.35)
+	_flash.light_energy = 0.0
+	add_child(_flash)
+
+
+func _soft_disc() -> Texture2D:
+	var tex := GradientTexture2D.new()
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 64
+	tex.height = 64
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.0)])
+	g.offsets = PackedFloat32Array([0.15, 1.0])
+	tex.gradient = g
+	return tex
+
+
+func _bar_quad(size: Vector2, color: Color, priority: int, pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = size
+	mi.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = true
+	mat.render_priority = priority
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bar.add_child(mi)
+	_bar_mats.append(mat)
+	return mi
+
+
+func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority: int) -> void:
+	label.font = load(NAME_FONT) as Font if ResourceLoader.exists(NAME_FONT) else ThemeDB.fallback_font
+	label.font_size = size
+	label.pixel_size = pixel
+	label.modulate = color
+	label.outline_modulate = Color("120a08")
+	label.outline_size = 14
+	label.shaded = false
+	label.no_depth_test = true
+	label.fixed_size = false
+	label.render_priority = priority
+	_bar.add_child(label)
+
+
+func _build_health_bar() -> void:
+	_bar.position = Vector3(0, BAR_HEIGHT, 0)
+	add_child(_bar)
+	_bar_quad(Vector2(BAR_WIDTH + 0.03, 0.07), Color("c9b27a"), 1, Vector3.ZERO)
+	_bar_quad(Vector2(BAR_WIDTH + 0.008, 0.05), Color("1c0c0c", 0.95), 2, Vector3.ZERO)
+	_bar_fill = _bar_quad(Vector2(1, 0.04), Color("cb473f"), 3, Vector3(0, 0, 0))
+	_bar_fill_mat = _bar_fill.material_override as StandardMaterial3D
+	_bar_label(_name_text, 64, 0.00105, Color("f6e5c5"), 5)
+	_name_text.position = Vector3(0, 0.1, 0)
+	_bar_label(_hp_text, 44, 0.00095, Color("ffffff"), 6)
+	_hp_text.outline_size = 10
+	_hp_text.position = Vector3(0, 0.0, 0)
+
+
+func _sync_model() -> void:
+	var requested := str(_props.get("model", ""))
+	var model_path := _resolve_model_path(requested)
+	if model_path.is_empty():
+		return
+	if model_path == _last_model and _model_root.get_child_count() > 0:
+		return
+	_last_model = model_path
+	for child in _model_root.get_children():
+		child.queue_free()
+	_mesh_materials.clear()
+	_anim = null
+	_idle_name = ""
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		return
+	var model := packed.instantiate() as Node3D
+	model.scale = Vector3.ONE * MODEL_SCALE
+	_model_root.add_child(model)
+	_cache_mesh_materials(model)
+	_setup_animation(model)
+	if model_path.contains("kaykit_skeletons"):
+		_equip(model)
+	if is_inside_tree():
+		_play_idle()
+
+
+func _resolve_model_path(requested: String) -> String:
+	if not requested.is_empty() and ResourceLoader.exists(requested):
+		return requested
+	for candidate in FALLBACK_MODELS:
+		if ResourceLoader.exists(candidate):
+			return candidate
+	return ""
+
+
+func _cache_mesh_materials(root: Node3D) -> void:
+	for mesh_node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_node as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		for surface in mesh.mesh.get_surface_count():
+			var active := mesh.get_active_material(surface)
+			if active is StandardMaterial3D:
+				var mat := active.duplicate() as StandardMaterial3D
+				mesh.set_surface_override_material(surface, mat)
+				if mesh.name.contains("Eyes"):
+					mat.emission_enabled = true
+					mat.emission = Color("6dff9e")
+					mat.emission_energy_multiplier = 2.5
+					continue
+				_mesh_materials.append(mat)
+
+
+func _setup_animation(model: Node3D) -> void:
+	var found := model.find_children("*", "AnimationPlayer", true, false)
+	if found.is_empty():
+		return
+	_anim = found[0] as AnimationPlayer
+	for candidate in IDLE_NAMES:
+		if _anim.has_animation(candidate):
+			_idle_name = candidate
+			break
+	if _idle_name.is_empty() and not _anim.get_animation_list().is_empty():
+		_idle_name = _anim.get_animation_list()[0]
+	if not _idle_name.is_empty():
+		_anim.get_animation(_idle_name).loop_mode = Animation.LOOP_LINEAR
+	_anim.animation_finished.connect(_on_anim_finished)
+
+
+func _equip(model: Node3D) -> void:
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		return
+	var skeleton := found[0] as Skeleton3D
+	for entry in [["handslot.r", BLADE_PATH], ["handslot.l", SHIELD_PATH]]:
+		if skeleton.find_bone(entry[0]) < 0 or not ResourceLoader.exists(entry[1]):
+			continue
+		var attach := BoneAttachment3D.new()
+		attach.bone_name = entry[0]
+		skeleton.add_child(attach)
+		attach.add_child((load(entry[1]) as PackedScene).instantiate())
+
+
+func _play_idle() -> void:
+	if _anim != null and _anim.is_inside_tree() and not _idle_name.is_empty() and not _dead:
+		_anim.play(_idle_name)
+
+
+func _on_anim_finished(anim_name: StringName) -> void:
+	if _dead:
+		return
+	if anim_name != StringName(_idle_name):
+		_play_idle()
+
+
+func _sync_health() -> void:
+	_name_text.text = str(_props.get("name", "Enemy")).substr(0, 24)
+	_hp_text.text = "%d / %d" % [_hp, _max_hp]
+	var ratio := clampf(float(_hp) / float(_max_hp), 0.0, 1.0)
+	var width := BAR_WIDTH * ratio
+	_bar_fill.scale = Vector3(maxf(width, 0.0001), 1.0, 1.0)
+	_bar_fill.position = Vector3(-BAR_WIDTH * 0.5 + width * 0.5, 0, 0)
+	_bar_fill_mat.albedo_color = Color("cb473f").lerp(Color("62c56f"), ratio)
+
+
+func _hit_reaction() -> void:
+	sfx.emit("enemy_hit")
+	if _anim != null and _anim.has_animation("Hit_A"):
+		_anim.play("Hit_A")
+		_anim.queue(_idle_name) if not _idle_name.is_empty() else null
+	_flash.light_color = Color("ffd6b2")
+	_flash.light_energy = 2.8
+	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(_flash, "light_energy", 0.0, 0.22)
+	var knock := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	knock.tween_property(_actor_root, "position", Vector3(0, 0.0, -0.06), 0.08)
+	knock.tween_property(_actor_root, "position", Vector3.ZERO, 0.16)
+	for mat in _mesh_materials:
+		mat.emission_enabled = true
+		mat.emission = Color("ff9d8a")
+		mat.emission_energy_multiplier = 0.9
+	var flash_out := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	flash_out.tween_method(func(value: float) -> void:
+		for mat in _mesh_materials:
+			mat.emission_energy_multiplier = value
+	, 0.9, 0.1 if _focused else 0.0, 0.2)
+
+
+func _die() -> void:
+	_dead = true
+	sfx.emit("enemy_die")
+	_hit.input_ray_pickable = false
+	_hit.monitoring = false
+	var fall := create_tween()
+	if _anim != null and _anim.has_animation("Death_A"):
+		_anim.play("Death_A")
+		fall.tween_interval(1.1)
+	else:
+		fall.tween_property(_actor_root, "rotation:x", -1.25, 0.5)
+	fall.tween_callback(func() -> void:
+		for mat in _mesh_materials:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	)
+	fall.tween_method(func(alpha: float) -> void:
+		_set_alpha(alpha)
+	, 1.0, 0.0, 0.6)
+
+
+func _set_alpha(alpha: float) -> void:
+	for mat in _mesh_materials:
+		var c := mat.albedo_color
+		c.a = alpha
+		mat.albedo_color = c
+		if alpha >= 1.0:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	for mat in _bar_mats:
+		var c2 := mat.albedo_color
+		c2.a = alpha
+		mat.albedo_color = c2
+	_name_text.modulate.a = alpha
+	_hp_text.modulate.a = alpha
+	_rune_material.set_shader_parameter("strength", 0.28 * alpha)
+
+
+func _on_hit_input(_camera: Camera3D, event: InputEvent, _position: Vector3, _normal: Vector3, _shape_idx: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_activate()
+
+
+func _activate() -> void:
+	if _dead:
+		return
+	sfx.emit("enemy_target")
+	activated.emit({
+		"action": _props.get("action"),
+		"name": _props.get("name"),
+		"hp": _hp,
+		"max_hp": _max_hp,
+	})
