@@ -12,6 +12,9 @@ extends RefCounted
 class MissingValue:
 	extends RefCounted
 
+## MissingValue carries no data; one shared instance avoids an allocation per unresolved reference.
+static var _missing := MissingValue.new()
+
 
 var library: OpenUILibrary
 var state: Dictionary = {}
@@ -20,12 +23,35 @@ var _implicit_states: Dictionary = {}
 var _statements: Dictionary = {}
 var _statement_order: Array[String] = []
 var _errors: Array[Dictionary] = []
-var _unresolved: Array[String] = []
+var _unresolved: Dictionary = {} # ordered set of ids referenced but not defined
 var _current_statement := ""
 var _scope: Array[Dictionary] = []
 var _state_default_mode := false
 var _include_provenance := false
 var runtime_values: Dictionary = {}
+## Value functions whose result is not a pure function of their arguments; never cached.
+const IMPURE_FUNCTIONS: Array[String] = ["Random", "Pick", "Shuffle", "Now", "Today"]
+# Incremental evaluation. `_cache[id]` holds the value of a statement evaluated outside any Each scope together with
+# the errors/unresolved names it produced; `_dependents[id]` lists cached statements that read `id` (defined or
+# not) and `_state_dependents[name]` those that read `$name`. Changing a statement, a state or a Query result
+# drops exactly the entries that depend on it, so a streamed program re-evaluates only new/changed statements.
+var _info: Dictionary = {}
+var _cache: Dictionary = {}
+var _dependents: Dictionary = {}
+var _state_dependents: Dictionary = {}
+var _frames: Array[Dictionary] = []
+var _state_seen: Dictionary = {}
+var _runtime_seen: Dictionary = {}
+var _incomplete := false
+var _pending_id := ""
+# The batch evaluator leaves the last `$state` statement as the current one when state defaults are done.
+var _state_tag := ""
+var _state_ids: Array[String] = []
+var _runtime_ids: Dictionary = {} # Query/Mutation statements are always roots for orphan detection
+var _pending_replaced: Dictionary = {}
+var _pending_source := ""
+## Statements evaluated from scratch by the last evaluation (diagnostics, tests, benchmarks).
+var evaluated_count := 0
 
 
 func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provenance := false) -> void:
@@ -34,16 +60,125 @@ func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provena
 
 
 func parse(text: String) -> Dictionary:
-	_errors.clear()
-	_unresolved.clear()
+	var parsed := OpenUIParser.parse(text)
+	clear_statements()
+	for statement in parsed.statements: _put_statement(statement)
+	_state_tag = ""
+	for statement in parsed.statements:
+		if statement.kind == "state": _state_tag = statement.id
+	_incomplete = parsed.incomplete
+	return _evaluate(parsed.statements)
+
+
+## Re-evaluates the statements installed by the last parse()/update_stream() against the current `state` and
+## `runtime_values`; only statements that depend on something that changed are evaluated again.
+func reevaluate() -> Dictionary:
+	return _evaluate([])
+
+
+## Drops every statement and cached value. `state` and `runtime_values` are kept.
+func clear_statements() -> void:
 	_statements.clear()
 	_statement_order.clear()
-	var parsed := OpenUIParser.parse(text)
-	for statement in parsed.statements:
-		if not _statements.has(statement.id):
-			_statement_order.append(statement.id)
-		_statements[statement.id] = statement
-	_initialize_state(parsed.statements)
+	_info.clear()
+	_cache.clear()
+	_dependents.clear()
+	_state_dependents.clear()
+	_pending_id = ""
+	_pending_replaced = {}
+	_pending_source = ""
+	_state_ids.clear()
+	_runtime_ids.clear()
+	_state_tag = ""
+
+
+## Streaming entry point: `committed` are newly completed statements (ASTs the caller parsed once, never
+## re-parsed), `pending` is the auto-closed unfinished statement ({} for none). Equivalent to parse() of the
+## same statements joined by newlines, but only new or changed statements are evaluated.
+func update_stream(committed: Array, pending: Dictionary, pending_source: String, incomplete: bool) -> Dictionary:
+	_revert_pending()
+	for statement in committed: _put_statement(statement)
+	_state_tag = _state_ids.back() if not _state_ids.is_empty() else ""
+	var fresh: Array = committed.duplicate()
+	if not pending.is_empty():
+		_pending_id = pending.id
+		_pending_replaced = _statements.get(pending.id, {})
+		_pending_source = pending_source
+		_put_statement(pending)
+		fresh.append(pending)
+	_incomplete = incomplete
+	return _evaluate(fresh)
+
+
+func _revert_pending() -> void:
+	if _pending_id.is_empty(): return
+	var id := _pending_id
+	_pending_id = ""
+	_pending_source = ""
+	if _pending_replaced.is_empty():
+		_statements.erase(id)
+		_info.erase(id)
+		_runtime_ids.erase(id)
+		if not _statement_order.is_empty() and _statement_order.back() == id: _statement_order.pop_back()
+		else: _statement_order.erase(id)
+		_invalidate(id)
+	else:
+		_put_statement(_pending_replaced)
+	_pending_replaced = {}
+
+
+func _put_statement(statement: Dictionary) -> void:
+	var id: String = statement.id
+	if not _statements.has(id):
+		_statement_order.append(id)
+		if statement.kind == "state": _state_ids.append(id)
+	_statements[id] = statement
+	if statement.kind == "query" or statement.kind == "mutation": _runtime_ids[id] = true
+	else: _runtime_ids.erase(id)
+	var refs := {}
+	var states := {}
+	OpenUIParser.collect_refs(statement.expr, refs, states)
+	_info[id] = {"refs": refs, "states": states}
+	_invalidate(id)
+
+
+func _invalidate(id: String) -> void:
+	_cache.erase(id)
+	var consumers: Variant = _dependents.get(id)
+	if consumers == null: return
+	_dependents.erase(id)
+	for consumer in consumers: _invalidate(consumer)
+
+
+func _invalidate_state(name: String) -> void:
+	var consumers: Variant = _state_dependents.get(name)
+	if consumers == null: return
+	_state_dependents.erase(name)
+	for consumer in consumers: _invalidate(consumer)
+
+
+func _sync_external_inputs() -> void:
+	for name in state:
+		var value: Variant = state[name]
+		if not _state_seen.has(name) or typeof(_state_seen[name]) != typeof(value) or _state_seen[name] != value:
+			_invalidate_state(name)
+			_state_seen[name] = value.duplicate(true) if value is Array or value is Dictionary else value
+	if runtime_values != _runtime_seen:
+		for id in runtime_values:
+			if not _runtime_seen.has(id) or _runtime_seen[id] != runtime_values[id]: _invalidate(id)
+		for id in _runtime_seen:
+			if not runtime_values.has(id): _invalidate(id)
+		_runtime_seen = runtime_values.duplicate(true)
+
+
+func _evaluate(fresh: Array) -> Dictionary:
+	_errors.clear()
+	_unresolved.clear()
+	_frames.clear()
+	evaluated_count = 0
+	_initialize_state(fresh)
+	_current_statement = _state_tag
+	_sync_external_inputs()
 	var entry := _pick_entry()
 	var root: Variant = null
 	if not entry.is_empty():
@@ -69,9 +204,9 @@ func parse(text: String) -> Dictionary:
 		"root": root,
 		"errors": summaries,
 		"errorObjects": _errors.duplicate(true),
-		"unresolved": _unresolved.duplicate(),
+		"unresolved": _unresolved_list(),
 		"orphans": orphans,
-		"incomplete": parsed.incomplete,
+		"incomplete": _incomplete,
 		"state": state.duplicate(true),
 		"statements": _statement_order.duplicate(),
 	}
@@ -111,12 +246,14 @@ func _pick_entry() -> String:
 
 
 func _resolve_statement(id: String, visiting: Array[String]) -> Variant:
+	_note_read(id)
 	if not _statements.has(id):
 		_unresolve(id)
-		return MissingValue.new()
+		return _missing
 	if visiting.has(id):
 		_unresolve(id)
-		return MissingValue.new()
+		_taint()
+		return _missing
 	var statement: Dictionary = _statements[id]
 	if statement.kind == "query":
 		if runtime_values.has(id): return runtime_values[id]
@@ -124,26 +261,80 @@ func _resolve_statement(id: String, visiting: Array[String]) -> Variant:
 	if statement.kind == "mutation":
 		if runtime_values.has(id): return runtime_values[id]
 		return {"status": "idle", "data": null, "error": null}
+	var cacheable := _scope.is_empty() and not _state_default_mode
+	if cacheable:
+		var entry: Variant = _cache.get(id)
+		if entry != null:
+			for error in entry.errors: _errors.append(error)
+			_unresolved.merge(entry.unresolved)
+			if not _frames.is_empty(): _frames.back().unresolved.merge(entry.unresolved)
+			return entry.value
+		_frames.append({"reads": {}, "states": {}, "errors": _errors.size(), "unresolved": {}, "taint": false})
+		evaluated_count += 1
 	var previous := _current_statement
 	_current_statement = id
 	var next := visiting.duplicate()
 	next.append(id)
 	var value := _eval(statement.expr, false, next)
 	_current_statement = previous
+	if cacheable: _store(id, value)
 	return value
+
+
+func _store(id: String, value: Variant) -> void:
+	var frame: Dictionary = _frames.pop_back()
+	if not _frames.is_empty():
+		var parent: Dictionary = _frames.back()
+		if frame.taint: parent.taint = true
+		parent.unresolved.merge(frame.unresolved)
+	if frame.taint: return
+	_cache[id] = {"value": value, "errors": _errors.slice(frame.errors), "unresolved": frame.unresolved}
+	for read in frame.reads:
+		if not _dependents.has(read): _dependents[read] = {}
+		_dependents[read][id] = true
+	for name in frame.states:
+		if not _state_dependents.has(name): _state_dependents[name] = {}
+		_state_dependents[name][id] = true
+
+
+func _note_read(id: String) -> void:
+	if not _frames.is_empty(): _frames.back().reads[id] = true
+
+
+func _note_state(name: String) -> void:
+	if not _frames.is_empty(): _frames.back().states[name] = true
+
+
+func _taint() -> void:
+	if not _frames.is_empty(): _frames.back().taint = true
 
 
 func _eval(node: Dictionary, value_position: bool = false, visiting: Array[String] = []) -> Variant:
 	match node.k:
 		"lit": return node.v
-		"state": return state.get(node.n)
+		"state":
+			_note_state(node.n)
+			return state.get(node.n)
 		"ref":
 			for scope in _scope:
 				if scope.has(node.n): return scope[node.n]
 			return _resolve_statement(node.n, visiting)
 		"array":
 			var array: Array = []
+			# Long arrays of statement references (a streamed list) take the cache directly.
+			var direct := _scope.is_empty() and not _state_default_mode
+			var reads: Dictionary = _frames.back().reads if direct and not _frames.is_empty() else {}
 			for child in node.values:
+				if direct and child.k == "ref":
+					var entry: Variant = _cache.get(child.n)
+					if entry != null:
+						reads[child.n] = true
+						if not entry.errors.is_empty() or not entry.unresolved.is_empty():
+							for error in entry.errors: _errors.append(error)
+							_unresolved.merge(entry.unresolved)
+							if not _frames.is_empty(): _frames.back().unresolved.merge(entry.unresolved)
+						if not entry.value is MissingValue: array.append(entry.value)
+						continue
 				var value := _eval(child, true, visiting)
 				if not value is MissingValue: array.append(value)
 			return array
@@ -170,7 +361,9 @@ func _eval(node: Dictionary, value_position: bool = false, visiting: Array[Strin
 				return object[position] if position >= 0 and position < object.size() else null
 			if object is Dictionary: return object.get(str(index))
 			return null
-		"assign": return {"$binding": node.target}
+		"assign":
+			_note_state(node.target)
+			return {"$binding": node.target}
 		"call": return _call(node, value_position, visiting)
 	return null
 
@@ -179,7 +372,7 @@ func _call(node: Dictionary, value_position: bool, visiting: Array[String]) -> V
 	var name: String = node.name
 	if name == "Query" or name == "Mutation":
 		if value_position: _add_error("inline-reserved")
-		return MissingValue.new() if value_position else null
+		return _missing if value_position else null
 	if OpenUIParser.BUILTINS.has(name):
 		return _builtin(name, node.args, visiting)
 	if name == "Action" or _is_action(name):
@@ -188,6 +381,7 @@ func _call(node: Dictionary, value_position: bool, visiting: Array[String]) -> V
 	if node.at:
 		if library.functions.has(name):
 			if _state_default_mode: return null
+			if IMPURE_FUNCTIONS.has(name): _taint()
 			return _custom_function(name, node, visiting)
 		_add_error("unknown-function", "parser", name)
 		return null
@@ -198,7 +392,7 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 	var name: String = node.name
 	if not library.components.has(name):
 		_add_error("unknown-component", "parser", name)
-		return MissingValue.new()
+		return _missing
 	var definition: Dictionary = library.components[name]
 	var params: Array = definition.params
 	var props := {}
@@ -210,10 +404,11 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 		if argument.k == "lit" and argument.v == null:
 			if param.required:
 				_add_error("null-required", "parser", name, "/" + param.name)
-				return MissingValue.new()
+				return _missing
 			continue
 		var value: Variant
 		if argument.k == "state" and definition.bindable.has(param.name):
+			_note_state(argument.n)
 			props[param.name] = {"$binding": argument.n}
 			continue
 		else:
@@ -223,12 +418,12 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 		if value == null:
 			if param.required:
 				_add_error("null-required", "parser", name, "/" + param.name)
-				return MissingValue.new()
+				return _missing
 			continue
 		var checked := _validate_schema(value, param.schema, name, "/" + param.name, argument)
 		if not checked.valid:
 			if param.has_default: props[param.name] = param.default
-			elif param.required: return MissingValue.new()
+			elif param.required: return _missing
 			continue
 		if checked.value != null:
 			props[param.name] = checked.value
@@ -238,7 +433,7 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 				props[param.name] = param.default
 			else:
 				_add_error("missing-required", "parser", name, "/" + param.name)
-				return MissingValue.new()
+				return _missing
 	var component := {"type": name, "props": props}
 	if _include_provenance and not _current_statement.is_empty():
 		component["statementId"] = _current_statement
@@ -272,13 +467,15 @@ func _validate_schema(value: Variant, schema: Dictionary, component: String, pat
 			return {"valid": false, "value": null}
 		var output: Array = []
 		var item_schema: Dictionary = schema.get("items", {})
+		var slot := library.is_component_slot(item_schema)
+		var required_type := library.ref_name(item_schema) if slot else ""
+		var any_type := required_type.is_empty() or item_schema.has("anyOf")
 		for item in value:
 			if item == null:
 				output.append(null)
-			elif library.is_component_slot(item_schema):
+			elif slot:
 				if item is Dictionary and item.has("type"):
-					var required_type := library.ref_name(item_schema)
-					if required_type.is_empty() or item_schema.has("anyOf") or item.type == required_type: output.append(item)
+					if any_type or item.type == required_type: output.append(item)
 					else: _add_error("type-mismatch", "parser", component, path)
 				else:
 					_add_error("type-mismatch", "parser", component, path)
@@ -453,16 +650,15 @@ func _find_orphans(entry: String) -> Array[String]:
 	if entry.is_empty(): return []
 	var reachable := {entry: true}
 	var queue: Array[String] = [entry]
-	for id in _statement_order:
-		if _statements[id].kind == "query" or _statements[id].kind == "mutation":
-			if not reachable.has(id): reachable[id] = true; queue.append(id)
+	for id in _runtime_ids:
+		if not reachable.has(id): reachable[id] = true; queue.append(id)
 	while not queue.is_empty():
 		var current := queue.pop_back()
-		var refs := {}
-		OpenUIParser.collect_refs(_statements[current].expr, refs)
+		var refs: Dictionary = _info[current].refs
 		for ref in refs:
-			if _statements.has(ref) and not reachable.has(ref): reachable[ref] = true; queue.append(ref)
+			if not reachable.has(ref) and _statements.has(ref): reachable[ref] = true; queue.append(ref)
 	var result: Array[String] = []
+	if reachable.size() >= _statements.size(): return result
 	for id in _statement_order:
 		if _statements[id].kind == "value" and id != entry and not reachable.has(id): result.append(id)
 	return result
@@ -479,7 +675,14 @@ func _add_error(code: String, source: String = "parser", component: String = "",
 
 
 func _unresolve(name: String) -> void:
-	if not _unresolved.has(name): _unresolved.append(name)
+	_unresolved[name] = true
+	if not _frames.is_empty(): _frames.back().unresolved[name] = true
+
+
+func _unresolved_list() -> Array[String]:
+	var list: Array[String] = []
+	list.assign(_unresolved.keys())
+	return list
 
 
 func _number(value: Variant) -> float:
