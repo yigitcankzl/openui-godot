@@ -2,8 +2,26 @@ class_name OpenUILayoutComponents
 extends RefCounted
 
 
+class CarouselControl:
+	extends ScrollContainer
+	var row := HBoxContainer.new()
+	func _init() -> void:
+		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		row.name = "Content"; add_child(row)
+
+
+class PopoverControl:
+	extends VBoxContainer
+	var trigger := Button.new()
+	var panel := PanelContainer.new()
+	var content := VBoxContainer.new()
+	func _init() -> void:
+		trigger.name = "Trigger"; add_child(trigger); panel.name = "Panel"; panel.visible = false; add_child(panel); content.name = "Content"; panel.add_child(content)
+		trigger.pressed.connect(func() -> void: panel.visible = not panel.visible)
+
+
 static func supports(type_name: String) -> bool:
-	return ["Col", "Row", "Box", "Grid", "Card", "Divider", "Spacer", "List", "ListItem", "Form", "Stack"].has(type_name)
+	return ["Col", "Row", "Box", "Grid", "Card", "Carousel", "Popover", "Divider", "Spacer", "List", "ListItem", "Form", "Stack"].has(type_name)
 
 
 static func create(type_name: String) -> Control:
@@ -12,6 +30,8 @@ static func create(type_name: String) -> Control:
 		"Row": return HBoxContainer.new()
 		"Box": return BoxContainer.new()
 		"Grid": return GridContainer.new()
+		"Carousel": return CarouselControl.new()
+		"Popover": return PopoverControl.new()
 		"Card":
 			var panel := PanelContainer.new()
 			var content := VBoxContainer.new()
@@ -44,6 +64,12 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 	if type_name == "Grid": (control as GridContainer).columns = clampi(int(props.get("columns", 2)), 1, 12)
 	if type_name == "Card":
 		control.add_theme_stylebox_override("panel", palette.panel(str(props.get("variant", "outline")) == "soft"))
+	if type_name == "Carousel":
+		(control as CarouselControl).row.add_theme_constant_override("separation", int(float(props.get("gap", 2)) * palette.gap))
+		control.custom_minimum_size.y = 120
+	if type_name == "Popover":
+		var popover := control as PopoverControl; popover.trigger.text = str(props.get("trigger", "Open")) if props.get("trigger") is String else "Open"
+		popover.panel.add_theme_stylebox_override("panel", palette.panel(true))
 	if type_name == "ListItem":
 		var marker := str(props.get("marker", ""))
 		var title := str(props.get("title", ""))
@@ -57,4 +83,6 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 
 static func content(control: Control, type_name: String) -> Control:
 	if type_name == "Card": return control.get_node("Content") as Control
+	if type_name == "Carousel": return (control as CarouselControl).row
+	if type_name == "Popover": return (control as PopoverControl).content
 	return control

@@ -1,6 +1,7 @@
 class_name OpenUITheme
 extends Resource
 
+@export var background := Color("101419")
 @export var ink := Color("f2ebdd")
 @export var muted := Color("a8b0b8")
 @export var faint := Color("66717c")
@@ -21,6 +22,37 @@ extends Resource
 @export var gap := 4
 
 
+static func preset(name: String) -> OpenUITheme:
+	return parchment() if name == "parchment" else default_dark()
+
+
+static func default_dark() -> OpenUITheme:
+	return OpenUITheme.new()
+
+
+static func parchment() -> OpenUITheme:
+	var result := OpenUITheme.new()
+	result.background = Color("2a2117")
+	result.ink = Color("2b2117")
+	result.muted = Color("695844")
+	result.faint = Color("9a7b50")
+	result.surface = Color("e7d5ae")
+	result.info = Color("346477")
+	result.success = Color("3f7043")
+	result.warning = Color("9f681f")
+	result.danger = Color("8f3d32")
+	result.purple = Color("715181")
+	result.pink = Color("94526b")
+	result.chart1 = Color("a87521")
+	result.chart2 = Color("367568")
+	result.chart3 = Color("3f638d")
+	result.chart4 = Color("9b4f38")
+	result.chart5 = Color("64783c")
+	result.chart6 = Color("76507e")
+	result.radius = 5.0
+	return result
+
+
 func build() -> Theme:
 	var result := Theme.new()
 	for type_name in ["Label", "Button", "CheckBox", "LineEdit", "TextEdit", "OptionButton", "LinkButton"]:
@@ -37,6 +69,7 @@ func build() -> Theme:
 	result.set_stylebox("hover", "Button", _box(chart1.lightened(0.1), radius, 10))
 	result.set_stylebox("pressed", "Button", _box(chart1.darkened(0.12), radius, 10))
 	result.set_stylebox("disabled", "Button", _box(surface.lightened(0.08), radius, 10))
+	result.set_color("font_color", "Button", ink if surface.get_luminance() > 0.5 else Color("16191d"))
 	for type_name in ["LineEdit", "TextEdit", "OptionButton"]:
 		result.set_stylebox("normal", type_name, _outlined_box(surface.lightened(0.04), faint, radius, 9))
 		result.set_stylebox("focus", type_name, _outlined_box(surface.lightened(0.04), chart1, radius, 9))

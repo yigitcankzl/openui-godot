@@ -8,7 +8,7 @@ var ui_theme := OpenUITheme.new()
 
 func _init(library_spec: Dictionary = {}) -> void:
 	spec = library_spec
-	functions = {"Upper": _upper, "Join": _join, "Format": _format}
+	functions = OpenUIFunctions.all()
 
 
 static func from_file(path: String) -> OpenUIComponentRegistry:
@@ -17,16 +17,19 @@ static func from_file(path: String) -> OpenUIComponentRegistry:
 
 
 func has_renderer(type_name: String) -> bool:
-	if OpenUILayoutComponents.supports(type_name) or OpenUITextComponents.supports(type_name) or OpenUIInputComponents.supports(type_name): return true
-	return ["SelectItem", "Table"].has(type_name)
+	return OpenUILayoutComponents.supports(type_name) or OpenUITextComponents.supports(type_name) or OpenUIRichTextComponents.supports(type_name) or OpenUIInputComponents.supports(type_name) or OpenUIAdvancedInputComponents.supports(type_name) or OpenUIMediaComponents.supports(type_name) or OpenUIPlayComponents.supports(type_name) or OpenUISvgComponents.supports(type_name) or type_name == "SelectItem"
 
 
 func create_component(type_name: String) -> Control:
 	if OpenUILayoutComponents.supports(type_name): return OpenUILayoutComponents.create(type_name)
 	if OpenUITextComponents.supports(type_name): return OpenUITextComponents.create(type_name)
+	if OpenUIRichTextComponents.supports(type_name): return OpenUIRichTextComponents.create(type_name)
 	if OpenUIInputComponents.supports(type_name): return OpenUIInputComponents.create(type_name)
+	if OpenUIAdvancedInputComponents.supports(type_name): return OpenUIAdvancedInputComponents.create(type_name)
+	if OpenUIMediaComponents.supports(type_name): return OpenUIMediaComponents.create(type_name)
+	if OpenUIPlayComponents.supports(type_name): return OpenUIPlayComponents.create(type_name)
+	if OpenUISvgComponents.supports(type_name): return OpenUISvgComponents.create(type_name)
 	if type_name == "SelectItem": return Label.new()
-	if type_name == "Table": return VBoxContainer.new()
 	var placeholder := Label.new()
 	placeholder.text = "Unsupported OpenUI component: " + type_name
 	placeholder.add_theme_color_override("font_color", ui_theme.danger)
@@ -36,12 +39,19 @@ func create_component(type_name: String) -> Control:
 func update_component(control: Control, type_name: String, props: Dictionary) -> void:
 	if OpenUILayoutComponents.supports(type_name): OpenUILayoutComponents.update(control, type_name, props, ui_theme)
 	elif OpenUITextComponents.supports(type_name): OpenUITextComponents.update(control, type_name, props, ui_theme)
+	elif OpenUIRichTextComponents.supports(type_name): OpenUIRichTextComponents.update(control, type_name, props, ui_theme)
 	elif OpenUIInputComponents.supports(type_name): OpenUIInputComponents.update(control, type_name, props, ui_theme)
+	elif OpenUIAdvancedInputComponents.supports(type_name): OpenUIAdvancedInputComponents.update(control, type_name, props, ui_theme)
+	elif OpenUIMediaComponents.supports(type_name): OpenUIMediaComponents.update(control, type_name, props, ui_theme)
+	elif OpenUIPlayComponents.supports(type_name): OpenUIPlayComponents.update(control, type_name, props, ui_theme)
+	elif OpenUISvgComponents.supports(type_name): OpenUISvgComponents.update(control, type_name, props, ui_theme)
 	elif type_name == "SelectItem": (control as Label).text = str(props.get("label", props.get("value", "")))
 
 
 func content_host(control: Control, type_name: String) -> Control:
 	if OpenUILayoutComponents.supports(type_name): return OpenUILayoutComponents.content(control, type_name)
+	if OpenUIAdvancedInputComponents.supports(type_name): return OpenUIAdvancedInputComponents.content(control, type_name)
+	if OpenUIPlayComponents.supports(type_name): return OpenUIPlayComponents.content(control, type_name)
 	return control
 
 
@@ -50,25 +60,3 @@ func action_param_names(action_name: String) -> Array[String]:
 	var action: Dictionary = spec.get("schema", {}).get("actions", {}).get(action_name, {})
 	for name in action.get("params", {}).get("properties", {}): result.append(str(name))
 	return result
-
-
-func _upper(args: Dictionary) -> String:
-	return str(args.get("text", "")).to_upper()
-
-
-func _join(args: Dictionary) -> String:
-	var values: Array[String] = []
-	var field := str(args.get("field", ""))
-	for item in args.get("list", []):
-		if item == null: continue
-		values.append(str(item.get(field, "")) if item is Dictionary and not field.is_empty() else str(item))
-	return str(args.get("sep", ", ")).join(values)
-
-
-func _format(args: Dictionary) -> String:
-	var value := float(args.get("value", 0))
-	var decimals := int(args.get("decimals", 0 if value == floor(value) else 1))
-	var text := String.num(value, decimals)
-	if str(args.get("kind", "number")) == "percent": return text + "%"
-	if str(args.get("kind", "number")) == "currency": return str(args.get("currency", "$")) + text
-	return text

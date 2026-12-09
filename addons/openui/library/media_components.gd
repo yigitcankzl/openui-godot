@@ -1,0 +1,142 @@
+class_name OpenUIMediaComponents
+extends RefCounted
+
+
+class ImageControl:
+	extends PanelContainer
+	static var cache: Dictionary = {}
+	var image := TextureRect.new()
+	var placeholder := Label.new()
+	var request := HTTPRequest.new()
+	var source := ""
+	func _init() -> void:
+		custom_minimum_size = Vector2(160, 100); image.name = "Image"; image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; add_child(image)
+		placeholder.name = "Placeholder"; placeholder.text = "Image"; placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; add_child(placeholder)
+		request.name = "HTTPRequest"; add_child(request); request.request_completed.connect(_loaded)
+	func load_source(next: String) -> void:
+		if next == source: return
+		source = next; image.texture = null; placeholder.visible = true
+		if cache.has(next): image.texture = cache[next]; placeholder.visible = false
+		elif next.begins_with("res://"):
+			var texture := load(next) as Texture2D if ResourceLoader.exists(next) else null
+			if texture != null: cache[next] = texture; image.texture = texture; placeholder.visible = false
+		elif next.begins_with("http://") or next.begins_with("https://"): request.request(next)
+	func _loaded(result: int, response: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		if result != HTTPRequest.RESULT_SUCCESS or response < 200 or response >= 300: placeholder.text = "Image unavailable"; return
+		var data := Image.new(); var error := data.load_png_from_buffer(body)
+		if error != OK: error = data.load_jpg_from_buffer(body)
+		if error != OK: error = data.load_webp_from_buffer(body)
+		if error != OK: placeholder.text = "Image unavailable"; return
+		var texture := ImageTexture.create_from_image(data); cache[source] = texture; image.texture = texture; placeholder.visible = false
+
+
+class IconControl:
+	extends CenterContainer
+	var texture := TextureRect.new()
+	var fallback := Label.new()
+	func _init() -> void:
+		texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; add_child(texture); fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; add_child(fallback)
+
+
+class TableControl:
+	extends Tree
+	var columns_data: Array = []
+	var rows_data: Array = []
+	var sort_column := -1
+	var descending := false
+	func _init() -> void:
+		hide_root = true; column_titles_visible = true; custom_minimum_size.y = 170; column_title_clicked.connect(_sort)
+	func populate(columns_value: Array, rows_value: Array) -> void:
+		columns_data = columns_value; rows_data = rows_value.duplicate(true); columns = maxi(1, columns_data.size())
+		for i in columns_data.size(): set_column_title(i, str(columns_data[i])); set_column_expand(i, true)
+		clear(); var root := create_item()
+		for row_index in rows_data.size():
+			var item := create_item(root); var row: Variant = rows_data[row_index]
+			for column in columns_data.size():
+				var value: Variant = row[column] if row is Array and column < row.size() else row.get(str(columns_data[column]), "") if row is Dictionary else ""
+				item.set_text(column, str(value)); if row_index % 2 == 1: item.set_custom_bg_color(column, Color(1, 1, 1, 0.035))
+	func _sort(column: int, _button: int) -> void:
+		descending = not descending if sort_column == column else false; sort_column = column
+		rows_data.sort_custom(func(a: Variant, b: Variant) -> bool:
+			var av: Variant = a[column] if a is Array and column < a.size() else a.get(str(columns_data[column]), "") if a is Dictionary else ""
+			var bv: Variant = b[column] if b is Array and column < b.size() else b.get(str(columns_data[column]), "") if b is Dictionary else ""
+			return str(av).naturalnocasecmp_to(str(bv)) > 0 if descending else str(av).naturalnocasecmp_to(str(bv)) < 0)
+		populate(columns_data, rows_data)
+
+
+class ChartControl:
+	extends Control
+	var props: Dictionary = {}
+	var palette := OpenUITheme.new()
+	var animation := 1.0
+	var hover := Vector2(-1, -1)
+	func _init() -> void:
+		custom_minimum_size = Vector2(240, 220); mouse_filter = Control.MOUSE_FILTER_STOP; gui_input.connect(_input)
+	func set_data(next: Dictionary, colors: OpenUITheme) -> void:
+		props = next; palette = colors; custom_minimum_size.y = float(props.get("height", 220)); animation = 0.0; set_process(true); queue_redraw()
+	func _process(delta: float) -> void:
+		animation = minf(1.0, animation + delta * 3.5); queue_redraw(); if animation >= 1.0: set_process(false)
+	func _input(event: InputEvent) -> void:
+		if event is InputEventMouseMotion: hover = event.position; tooltip_text = _tooltip(event.position); queue_redraw()
+		elif event is InputEventMouseButton and not event.pressed: tooltip_text = _tooltip(event.position)
+	func _draw() -> void:
+		var data: Array = props.get("data", []); if data.is_empty(): draw_string(ThemeDB.fallback_font, Vector2(12, 28), "No chart data", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, palette.muted); return
+		var chart_type := str(props.get("type", "bar")); var series := _series(); var plot := Rect2(44, 14, maxf(40, size.x - 58), maxf(40, size.y - 54))
+		if chart_type == "pie" or chart_type == "donut": _draw_polar(data, series, plot, chart_type == "donut"); return
+		draw_line(Vector2(plot.position.x, plot.end.y), plot.end, palette.faint, 1); draw_line(plot.position, Vector2(plot.position.x, plot.end.y), palette.faint, 1)
+		var maximum := _maximum(data, series); var count := data.size(); var step := plot.size.x / maxf(1, count)
+		for s in series.size():
+			var points := PackedVector2Array(); var color := _chart_color(s)
+			for i in count:
+				var value := float(data[i].get(series[s], 0)); var point := Vector2(plot.position.x + step * (i + 0.5), plot.end.y - plot.size.y * value / maximum * animation); points.append(point)
+				if chart_type == "bar": var width := step * 0.68 / series.size(); draw_rect(Rect2(point.x - step * 0.34 + s * width, point.y, width - 2, plot.end.y - point.y), color)
+				elif chart_type == "scatter": draw_circle(point, 4, color)
+			if chart_type == "line" or chart_type == "area":
+				if chart_type == "area" and points.size() > 1: var polygon := PackedVector2Array(points); polygon.append(Vector2(points[-1].x, plot.end.y)); polygon.append(Vector2(points[0].x, plot.end.y)); draw_colored_polygon(polygon, Color(color, 0.2))
+				if points.size() > 1: draw_polyline(points, color, 2.5, true)
+				for point in points: draw_circle(point, 3, color)
+		var legend_x := plot.position.x
+		for s in series.size(): draw_rect(Rect2(legend_x, size.y - 22, 10, 10), _chart_color(s)); draw_string(ThemeDB.fallback_font, Vector2(legend_x + 14, size.y - 12), str(series[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, palette.muted); legend_x += 18 + str(series[s]).length() * 8
+	func _draw_polar(data: Array, series: Array, plot: Rect2, donut: bool) -> void:
+		var field := str(series[0]) if not series.is_empty() else "value"; var total := 0.0; for row in data: total += maxf(0, float(row.get(field, 0)))
+		if total <= 0: return
+		var center := plot.get_center(); var radius := minf(plot.size.x, plot.size.y) * 0.42; var angle := -PI / 2
+		for i in data.size():
+			var next := angle + TAU * maxf(0, float(data[i].get(field, 0))) / total * animation; var points := PackedVector2Array([center]); for j in 25: var t := lerpf(angle, next, float(j) / 24.0); points.append(center + Vector2(cos(t), sin(t)) * radius)
+			draw_colored_polygon(points, _chart_color(i)); angle = next
+		if donut: draw_circle(center, radius * 0.52, palette.surface)
+	func _series() -> Array:
+		var selected: Array = props.get("series", []); if not selected.is_empty(): return selected
+		var data: Array = props.get("data", []); if data.is_empty(): return []
+		for key in data[0]: if key != str(props.get("x", "")) and (data[0][key] is int or data[0][key] is float): selected.append(key)
+		return selected
+	func _maximum(data: Array, series: Array) -> float:
+		var maximum := 0.0; for row in data: for field in series: maximum = maxf(maximum, float(row.get(field, 0)))
+		return maxf(1.0, maximum)
+	func _chart_color(index: int) -> Color: return [palette.chart1, palette.chart2, palette.chart3, palette.chart4, palette.chart5, palette.chart6][index % 6]
+	func _tooltip(position: Vector2) -> String:
+		var data: Array = props.get("data", []); if data.is_empty(): return ""
+		var index := clampi(int((position.x - 44) / maxf(1, size.x - 58) * data.size()), 0, data.size() - 1); var row: Dictionary = data[index]; var parts: Array[String] = []
+		for key in row: parts.append("%s: %s" % [key, row[key]])
+		return "\n".join(parts)
+
+
+static func supports(type_name: String) -> bool: return ["Image", "Icon", "Table", "Chart"].has(type_name)
+
+
+static func create(type_name: String) -> Control:
+	match type_name:
+		"Image": return ImageControl.new()
+		"Icon": return IconControl.new()
+		"Table": return TableControl.new()
+		"Chart": return ChartControl.new()
+	return Control.new()
+
+
+static func update(control: Control, type_name: String, props: Dictionary, palette: OpenUITheme) -> void:
+	if type_name == "Image":
+		var picture := control as ImageControl; picture.placeholder.text = str(props.get("alt", "Image")); picture.image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if str(props.get("fit", "cover")) == "cover" else TextureRect.STRETCH_KEEP_ASPECT_CENTERED; picture.custom_minimum_size.y = picture.custom_minimum_size.x / maxf(0.1, float(props.get("aspectRatio", 1.6))); picture.load_source(str(props.get("src", "")))
+	elif type_name == "Icon":
+		var icon := control as IconControl; var name := str(props.get("name", "circle-help")); var path := "res://addons/openui/icons/%s.svg" % name; var amount := {"sm": 16, "md": 24, "lg": 32, "xl": 48}.get(str(props.get("size", "md")), 24); icon.custom_minimum_size = Vector2(amount, amount); icon.texture.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null; icon.texture.visible = icon.texture.texture != null; icon.fallback.visible = not icon.texture.visible; icon.fallback.text = "?"; icon.fallback.add_theme_color_override("font_color", palette.color(props.get("color", "ink"), palette.ink))
+	elif type_name == "Table": (control as TableControl).populate(props.get("columns", []), props.get("rows", []))
+	elif type_name == "Chart": (control as ChartControl).set_data(props, palette)

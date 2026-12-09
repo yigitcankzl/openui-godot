@@ -9,9 +9,15 @@ signal unknown_component(name: String, props: Dictionary)
 @export var library: OpenUIComponentRegistry
 @export var reveal_pacing := true
 @export var reduced_motion := false
+@export_enum("default_dark", "parchment") var theme_preset: String:
+	get: return _theme_preset
+	set(value):
+		_theme_preset = value if value == "parchment" else "default_dark"
+		if is_node_ready(): _apply_theme_preset()
 
 var last_result: Dictionary = {}
 
+var _theme_preset := "default_dark"
 var _source := ""
 var _program: OpenUIProgram
 var _stream: OpenUIStreamParser
@@ -36,9 +42,9 @@ func _ready() -> void:
 
 func _ensure_ready() -> void:
 	if _mount != null: return
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not get_parent() is Container: set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ensure_library()
-	theme = library.ui_theme.build()
+	set_theme_preset(theme_preset)
 	_mount = VBoxContainer.new()
 	_mount.name = "OpenUIContent"
 	_mount.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -142,6 +148,20 @@ func rendered_node_count() -> int:
 
 func state_snapshot() -> Dictionary:
 	return _program.state.duplicate(true) if _program != null else {}
+
+
+func set_theme_preset(preset_name: String) -> void:
+	_theme_preset = preset_name if preset_name == "parchment" else "default_dark"
+	_apply_theme_preset()
+
+
+func _apply_theme_preset() -> void:
+	_ensure_library()
+	library.ui_theme = OpenUITheme.preset(_theme_preset)
+	theme = library.ui_theme.build()
+	if _program != null: _reconcile(last_result.get("root"), true)
+
+
 func _ensure_library() -> void:
 	if library == null:
 		library = OpenUIComponentRegistry.from_file("res://addons/openui/library/intelligent_ui.spec.json")
@@ -239,7 +259,7 @@ func _place(control: Control, parent: Control, order: int) -> void:
 
 
 func _connect_control(control: Control, type_name: String) -> void:
-	if type_name == "Button" or type_name == "IconButton":
+	if type_name == "Button" or type_name == "IconButton" or type_name == "Pressable":
 		(control as Button).pressed.connect(_on_button.bind(control))
 	elif type_name == "Link":
 		(control as LinkButton).pressed.connect(_on_link.bind(control))
@@ -253,6 +273,12 @@ func _connect_control(control: Control, type_name: String) -> void:
 		(control as CheckBox).toggled.connect(_on_value_changed.bind(control))
 	elif type_name == "Slider":
 		(OpenUIInputComponents.field(control) as HSlider).value_changed.connect(_on_value_changed.bind(control))
+	elif ["SegmentedControl", "RadioGroup", "DatePicker", "Timer"].has(type_name):
+		control.value_changed.connect(_on_advanced_value_changed.bind(control, type_name))
+
+
+func _on_advanced_value_changed(value: Variant, control: Control, type_name: String) -> void:
+	if not _reconciling: _write_input(control, value, type_name.to_snake_case())
 
 
 func _set_streaming_disabled(control: Control, type_name: String, props: Dictionary) -> void:
