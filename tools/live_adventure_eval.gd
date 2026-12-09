@@ -5,12 +5,20 @@ extends SceneTree
 
 const OUT_ROOT := "res://tests/evals/out/adventure_live"
 const TURN_TIMEOUT_MS := 50000
+const DEMO_COPY_MARKERS := [
+	"ashbone", "graveguard", "moonlit relic", "the watcher's oath", "iron sword",
+	"bone rises from the dark. roll before it reaches you.",
+	"three roads wait beneath your hand. choose one.",
+	"the dust settles around something worth keeping.",
+	"a new promise waits on the wall. tear it free to accept.",
+	"a road merchant opens a worn case of steel.",
+]
 const SCENARIOS: Array[Dictionary] = [
 	{"id": "old_keep_victory", "choice": "old keep", "steps": ["dice", "dice", "loot", "quest"], "prompt": "First answer only: offer Old Keep, River Road, and Mire Cave as three pickable destinations; do not advance until I click one. I will choose Old Keep. After that make a clear two-roll skeleton ambush, then physical loot and a quest note. Use the declared state, travel, attack, take_loot, and accept_quest tools."},
-	{"id": "river_merchant", "choice": "river", "steps": ["item", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I will choose River Road. After travel, show a road merchant as physical Item plus PriceTag and let me buy or accept one concrete quest using declared host tools."},
+	{"id": "river_merchant", "choice": "river", "steps": ["item", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I will choose River Road. After travel, show a road merchant with a physical Copper Lantern Item plus PriceTag and let me buy or accept one concrete quest using declared host tools."},
 	{"id": "mire_riddle", "choice": "mire", "steps": ["choice", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I will choose Mire Cave. Then make the next moment a physical riddle using ChoiceCard, followed by a quest note. Use a declared Mutation for each outcome."},
 	{"id": "old_keep_failed_roll", "choice": "old keep", "steps": ["dice", "flee", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I will choose Old Keep. Then create a dangerous trap or ambush with a Dice flee check. A failed roll must be a valid host-resolved outcome before the final quest note; do not decide the result in prose."},
-	{"id": "river_camp", "choice": "river", "steps": ["item", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I choose River Road. Then give me a physical merchant Item with a buy Mutation, followed by a compact quest Note on the board. Keep each answer to one scene."},
+	{"id": "river_camp", "choice": "river", "steps": ["item", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I choose River Road. Then give me a physical merchant Copper Lantern Item with a buy Mutation, followed by a compact quest Note on the board. Keep each answer to one scene."},
 	{"id": "mire_escape", "choice": "mire", "steps": ["dice", "flee", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I choose Mire Cave. Then show a physical Dice trap and let me flee with a declared Mutation, including either a failed or successful host outcome, then show a quest Note."},
 ]
 
@@ -44,7 +52,10 @@ func _run() -> void:
 	var first_times: Array[int] = []
 	for row in _rows:
 		if int(row.get("time_to_first_part_ms", -1)) >= 0: first_times.append(int(row.time_to_first_part_ms))
-	print("live adventure eval: %d turns, %d usable (%.1f%%), median first part %d ms" % [_rows.size(), usable, 100.0 * usable / maxi(1, _rows.size()), _median(first_times)])
+	var copied_turns := 0
+	for row in _rows:
+		if not row.get("demo_copy_matches", []).is_empty(): copied_turns += 1
+	print("live adventure eval: %d turns, %d usable (%.1f%%), median first part %d ms, demo-copy turns %d" % [_rows.size(), usable, 100.0 * usable / maxi(1, _rows.size()), _median(first_times), copied_turns])
 	quit(0)
 
 
@@ -132,6 +143,7 @@ func _finalize_turn() -> void:
 	for error in errors:
 		if str(error.get("severity", "error")) != "warning": fatal.append(error)
 	var raw := str(_current.get("raw", ""))
+	var demo_copy_matches := _demo_copy_matches(raw)
 	var missing_tools: Array[String] = []
 	for tool in _required_tools_for_raw(raw):
 		if not raw.contains('Query("' + tool + '"') and not raw.contains('Mutation("' + tool + '"'):
@@ -161,6 +173,7 @@ func _finalize_turn() -> void:
 		"time_to_first_part_ms": _current.first_part_ms,
 		"total_time_ms": elapsed,
 		"raw": raw_path,
+		"demo_copy_matches": demo_copy_matches,
 	}
 	var json_file := FileAccess.open(base + ".json", FileAccess.WRITE)
 	if json_file != null: json_file.store_string(JSON.stringify(row, "  "))
@@ -236,7 +249,24 @@ func _activate_step(step: String) -> bool:
 
 func _write_report() -> void:
 	var file := FileAccess.open(OUT_ROOT + "/report.json", FileAccess.WRITE)
-	if file != null: file.store_string(JSON.stringify({"turns": _rows.size(), "rows": _rows, "scenarios": _scenario_results}, "  "))
+	var copied_turns := 0
+	var matches: Array[String] = []
+	for row in _rows:
+		var row_matches: Array = row.get("demo_copy_matches", [])
+		if not row_matches.is_empty(): copied_turns += 1
+		for match in row_matches:
+			if not matches.has(str(match)): matches.append(str(match))
+	var copy_check := {"turns_checked": _rows.size(), "turns_with_demo_copy": copied_turns, "matches": matches, "clean": copied_turns == 0}
+	if file != null: file.store_string(JSON.stringify({"turns": _rows.size(), "rows": _rows, "scenarios": _scenario_results, "copy_check": copy_check}, "  "))
+
+
+func _demo_copy_matches(raw: String) -> Array[String]:
+	var lowered := raw.to_lower()
+	var matches: Array[String] = []
+	for marker in DEMO_COPY_MARKERS:
+		if lowered.contains(str(marker)):
+			matches.append(str(marker))
+	return matches
 
 
 func _tools_for_step(step: String) -> Array[String]:

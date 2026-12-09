@@ -21,11 +21,12 @@ JSON record under the gitignored `tests/evals/out/adventure_live/` directory. Th
 includes parse errors, unknown components, missing tools, time to first part, total
 time, and the final state for each playthrough.
 
-Final live run: **6/6 full playthroughs**, **27/27 usable turns (100%)**, **0 parse
-failures**, **0 unknown-component failures**, and **0 missing-tool failures**. Median
-time to first rendered object was **1,092 ms**, below the 1.5 s target. The failed-roll
-branch recorded a flee roll of 6 and remained at the keep; the successful escape branch
-returned to the tavern. The detailed report is `tests/evals/out/adventure_live/report.json`.
+Task 34 live rerun (2026-12-09): **2/6 full playthroughs**, **12/14 usable turns
+(85.7%)**, **2 empty renders**, **0 unknown-component failures**, and **0 missing-tool
+failures**. Median time to first rendered object was **1,079 ms**. The strict copy
+check scanned all 14 raw turns for demo-story proper nouns and prompt sentences: **0
+turns with a match** (clean). Live results are model-variable; the detailed report is
+`tests/evals/out/adventure_live/report.json`.
 
 | Failure class | Turns |
 |---|---:|
@@ -33,7 +34,8 @@ returned to the tavern. The detailed report is `tests/evals/out/adventure_live/r
 | Fatal parse error | 0 |
 | Unknown component | 0 |
 | Missing tool wiring | 0 |
-| Empty render | 0 |
+| Empty render | 2 |
+| Demo-story copy match | 0 |
 
 The four visual checks from those live programs are [adv-live-1-map.png](shots/adv-live-1-map.png),
 [adv-live-2-ambush.png](shots/adv-live-2-ambush.png), [adv-live-3-loot.png](shots/adv-live-3-loot.png),
