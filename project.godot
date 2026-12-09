@@ -3,4 +3,5 @@ config_version=5
 
 [application]
 config/name="OpenUI for Godot"
+run/main_scene="res://examples/basic_2d/main.tscn"
 config/features=PackedStringArray("4.7")

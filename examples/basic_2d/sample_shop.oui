@@ -1,0 +1,26 @@
+root = Col([goldText, card1, card2, card3], 2)
+
+gold = 120
+
+goldText = Text(@Join(["Gold:", @Format(gold, "number")], " "), "lg")
+
+item1Name = "Iron Sword"
+item1Price = 50
+title1 = Title(item1Name, "md")
+priceText1 = Text(@Join(["Price:", @Format(item1Price, "number")], " "), "sm")
+buyBtn1 = Button("Buy", @ToAssistant(@Join(["Buy", item1Name], " ")))
+card1 = Card([title1, priceText1, buyBtn1], "soft")
+
+item2Name = "Steel Shield"
+item2Price = 70
+title2 = Title(item2Name, "md")
+priceText2 = Text(@Join(["Price:", @Format(item2Price, "number")], " "), "sm")
+buyBtn2 = Button("Buy", @ToAssistant(@Join(["Buy", item2Name], " ")))
+card2 = Card([title2, priceText2, buyBtn2], "soft")
+
+item3Name = "Warhammer"
+item3Price = 120
+title3 = Title(item3Name, "md")
+priceText3 = Text(@Join(["Price:", @Format(item3Price, "number")], " "), "sm")
+buyBtn3 = Button("Buy", @ToAssistant(@Join(["Buy", item3Name], " ")))
+card3 = Card([title3, priceText3, buyBtn3], "soft")
