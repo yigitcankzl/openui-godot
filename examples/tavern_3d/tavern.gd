@@ -92,10 +92,15 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("17152a")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("8d6d62")
-	environment.ambient_light_energy = 0.72
+	environment.ambient_light_color = Color("86708a")
+	environment.ambient_light_energy = 0.8
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = 1.0
+	environment.tonemap_white = 6.0
+	# Warm candle key against a cooler shadow fill, with a touch more contrast than the flat grade.
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.1
+	environment.adjustment_saturation = 1.0
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.7
 	environment.glow_bloom = 0.12
@@ -167,7 +172,7 @@ func _collider(position_value: Vector3, size: Vector3) -> void:
 func _build_room() -> void:
 	# Painted blocks and beams make the imported KayKit props read as one set.
 	var floor_material := _flat(Color("6f4d3b"), 0.94)
-	var wall_material := _flat(Color("78675b"), 0.98)
+	var wall_material: Material = _material("medieval_wall_01", 0.4, Color("8e8782")) if use_world_shop else _flat(Color("78675b"), 0.98)
 	var wood := _flat(Color("3e2a2c"), 0.92)
 	var trim := _flat(Color("a26c43"), 0.88)
 	_box(Vector3(0, -0.15, 0), Vector3(12, 0.3, 10), floor_material)
@@ -226,19 +231,22 @@ func _model(model_name: String, position_value: Vector3, yaw := 0.0, scale_value
 
 
 func _build_furniture() -> void:
-	var counter_wood := _flat(Color("5a3540"), 0.9)
-	var counter_trim := _flat(Color("c17b45"), 0.86)
+	var counter_wood: Material = _material("oak_wood_planks", 1.4, Color("8a5a48")) if use_world_shop else _flat(Color("5a3540"), 0.9)
+	var counter_trim: Material = _material("oak_wood_planks", 1.6, Color("d19058")) if use_world_shop else _flat(Color("c17b45"), 0.86)
 	# Brom's counter and a dense little display behind him.
 	_box(Vector3(3.0, 0.5, -2.2), Vector3(3.4, 1.0, 0.9), counter_wood)
 	_box(Vector3(3.0, 1.03, -2.2), Vector3(3.6, 0.08, 1.1), counter_trim, false)
 	_model("shelves", Vector3(4.65, 1.05, -4.72), PI, 0.86, Vector3(1.0, 1.7, 0.5))
-	_model("bottle_A_labeled_green", Vector3(4.25, 1.16, -2.08), 0.3, 0.26)
-	_model("bottle_A_brown", Vector3(4.7, 1.18, -2.08), -0.2, 0.26)
-	_model("mug_full", Vector3(2.7, 1.13, -2.08), 0.2, 0.16)
-	_model("mug_full", Vector3(3.15, 1.13, -2.08), -0.4, 0.16)
-	# Weapon rack silhouette behind Brom.
-	_model("sword_shield", Vector3(3.0, 1.15, -4.82), PI, 0.78)
-	_model("sword_shield", Vector3(4.25, 1.15, -4.82), PI, 0.62)
+	if not use_world_shop:
+		_model("bottle_A_labeled_green", Vector3(4.25, 1.16, -2.08), 0.3, 0.26)
+		_model("bottle_A_brown", Vector3(4.7, 1.18, -2.08), -0.2, 0.26)
+		_model("mug_full", Vector3(2.7, 1.13, -2.08), 0.2, 0.16)
+		_model("mug_full", Vector3(3.15, 1.13, -2.08), -0.4, 0.16)
+	# Weapon mounts on the back wall. With the generated wares on the counter they hang
+	# high so they stay a backdrop instead of competing with the real items.
+	var mount_y := 2.75 if use_world_shop else 1.15
+	_model("sword_shield", Vector3(1.9, mount_y, -4.82), PI, 0.78)
+	_model("sword_shield", Vector3(2.9, mount_y, -4.82), PI, 0.62)
 	# The barrow chest is a Game Kit world target (TavernWorld finds it by this position).
 	_model("chest", Vector3(4.7, 0.0, -4.2), 0.2, 0.8, Vector3(0.9, 0.6, 0.6))
 	_model("crates_stacked", Vector3(-5.0, 0.15, -3.9), -0.2, 0.72, Vector3(0.9, 0.9, 0.9))
@@ -453,7 +461,7 @@ func _build_npcs_and_surfaces() -> void:
 		]
 		var counter_anchor := Marker3D.new()
 		counter_anchor.name = "OpenUICounterAnchor"
-		counter_anchor.position = Vector3(3.0, 1.12, -2.02)
+		counter_anchor.position = Vector3(2.7, 1.075, -2.08)
 		add_child(counter_anchor)
 		var shelf_anchor := Marker3D.new()
 		shelf_anchor.name = "OpenUIShelfAnchor"
@@ -493,34 +501,45 @@ func _build_player() -> void:
 
 
 func _build_world_shop_dressing() -> void:
-	# The counter reads as a place where a smith laid out wares: a small rack
-	# catches the weapons, while a candle and a warm backlight separate metal
-	# silhouettes from Brom and the room.
-	var rack := _flat(Color("4b2924"), 0.76)
-	_box(Vector3(2.82, 1.16, -2.39), Vector3(1.92, 0.08, 0.10), rack, false)
-	for x: float in [2.0, 2.82, 3.64]:
-		_box(Vector3(x, 1.36, -2.39), Vector3(0.07, 0.42, 0.07), rack, false)
-		_box(Vector3(x, 1.58, -2.39), Vector3(0.16, 0.06, 0.09), _flat(Color("b77a42"), 0.72), false)
-	_model("candle_lit", Vector3(1.43, 1.17, -1.92), 0.0, 0.27)
+	# A dark red cloth runner gives the wares contrast against the oak, a candle sits at
+	# the left end of the display, and a warm spot plus a cool rim separate the items from Brom.
+	var cloth := _flat(Color("5e1f26"), 0.96)
+	_box(Vector3(2.7, 1.077, -2.0), Vector3(2.55, 0.008, 0.66), cloth, false)
+	var gold_trim := _flat(Color("b98b3c"), 0.6)
+	_box(Vector3(2.7, 1.0805, -1.675), Vector3(2.55, 0.004, 0.018), gold_trim, false)
+	_box(Vector3(2.7, 1.0805, -2.325), Vector3(2.55, 0.004, 0.018), gold_trim, false)
+	_model("candle_lit", Vector3(1.62, 1.077, -2.25), 0.0, 0.3)
 	var lantern_light := OmniLight3D.new()
 	lantern_light.name = "ShopCounterLantern"
-	lantern_light.light_color = Color("ffd18a")
-	lantern_light.light_energy = 2.3
-	lantern_light.omni_range = 3.8
-	lantern_light.omni_attenuation = 1.1
+	lantern_light.light_color = Color("ffc57a")
+	lantern_light.light_energy = 1.8
+	lantern_light.omni_range = 3.2
+	lantern_light.omni_attenuation = 1.2
 	lantern_light.shadow_enabled = true
-	lantern_light.shadow_bias = 0.045
-	lantern_light.shadow_normal_bias = 0.65
-	lantern_light.position = Vector3(1.43, 1.55, -1.92)
+	lantern_light.shadow_bias = 0.03
+	lantern_light.shadow_normal_bias = 0.5
+	lantern_light.position = Vector3(1.62, 1.5, -2.2)
 	add_child(lantern_light)
+	var key := SpotLight3D.new()
+	key.name = "ShopDisplayKey"
+	key.light_color = Color("ffd9a0")
+	key.light_energy = 5.5
+	key.spot_range = 5.0
+	key.spot_angle = 34.0
+	key.spot_angle_attenuation = 0.8
+	key.shadow_enabled = true
+	key.shadow_bias = 0.03
+	key.position = Vector3(2.7, 2.75, -0.9)
+	add_child(key)
+	key.look_at_from_position(key.position, Vector3(2.7, 1.1, -2.05), Vector3.UP)
 	var rim := OmniLight3D.new()
 	rim.name = "ShopItemRim"
-	rim.light_color = Color("a8c5ff")
-	rim.light_energy = 1.15
-	rim.omni_range = 3.0
-	rim.omni_attenuation = 1.6
+	rim.light_color = Color("9fc0ff")
+	rim.light_energy = 1.4
+	rim.omni_range = 2.6
+	rim.omni_attenuation = 1.4
 	rim.shadow_enabled = false
-	rim.position = Vector3(3.0, 1.82, -2.92)
+	rim.position = Vector3(2.7, 1.65, -2.75)
 	add_child(rim)
 
 
