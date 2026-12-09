@@ -86,13 +86,13 @@ $GODOT --headless --path . -s tests/stream_fuzz.gd
 # stream fuzz: 12640 streams, 0 mismatches (1750 recovery cases)
 ```
 
-Benchmark (`tools/bench.gd`, full table in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): 20 / 200 / 2000 statements parse in ~4 / ~25 / ~300 ms and parse + render in ~5 / ~45 / ~700 ms. Each streamed update re-evaluates the whole program (~2 / ~15 / ~200 ms per chunk), so very large streams (thousands of statements) are the known limit.
+Benchmark (`tools/bench.gd`; tables with the pre-change baseline and what is still not incremental in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): streaming cost no longer grows with the program already received. In a 2,000-statement program a 12-character update now costs about 5 ms (about 1.3 ms when the program is a short root of 20-row sections) where it used to cost 150-210 ms, a 64-character chunk through the stream parser takes 0.3 / 0.6 / 4.3 ms at 20 / 200 / 2,000 statements against 1 / 9 / 108 ms for a from-scratch re-parse, and no update after the root statement evaluates more than 3 statements or visits more than 2 nodes. Completed statements are parsed once, only new or changed statements and the statements that depend on them (references, `$state`, Query results) are evaluated again, and `OpenUIView` reconciles only the changed subtrees. Not incremental: a long statement is re-parsed while it is the pending tail (the benchmark's 18 KB root line costs up to 50 ms per update while it streams), re-evaluating a statement costs time proportional to its own child list, and `end_stream()` does one full batch parse and reconcile (about 230 ms at 2,000 statements) so a stream always ends on exactly the batch result. Run the benchmark with `nice -n 10`; the machine is shared, so single numbers vary by about 30%.
 
-The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
+The L1/L2 fixtures come from the OpenUI repository. Incremental evaluation and reconcile are checked against from-scratch parsing and rendering at every push (`tests/incremental_equiv.gd`, `tests/incremental_view.gd`). Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
 
 ## Streaming notes
 
-- Incremental lexer and parser: partial tokens, unclosed brackets and unresolved references are tolerated mid-stream; `end_stream()` finalizes.
+- Incremental lexer, parser and evaluator: partial tokens, unclosed brackets and unresolved references are tolerated mid-stream; completed statements are never parsed or evaluated again unless something they depend on changes; `end_stream()` finalizes with one batch parse.
 - Components are keyed by their statement path. A chunk that changes one value updates that node; siblings keep their node, focus and scroll.
 - Half-streamed props never reach state. Input defaults are captured only when the program is complete.
 - Newly created nodes fade in over ~0.12 s (`reveal_pacing`, off under `reduced_motion`), so cards arrive instead of popping.

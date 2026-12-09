@@ -47,6 +47,18 @@ var _unknown_reported: Dictionary = {}
 var _reconciling := false
 var _animating_patch := false
 var _emitted_completed: Dictionary = {}
+# Incremental reconcile bookkeeping. A node whose component data is the very same Dictionary as last time
+# (the evaluator reuses cached statement values) and its whole subtree are skipped.
+var _applied: Dictionary = {}     # key -> component data last applied to that node
+var _kids: Dictionary = {}        # key -> child keys, in order
+var _child_lists: Dictionary = {} # key -> [prop name, the single flat component array its children came from]
+var _paths: Dictionary = {}       # key -> tree path
+var _hidden: Dictionary = {}      # keys no longer in the tree (freed by the next final reconcile)
+var _tree_valid := false          # bookkeeping above describes the current tree
+var _root_key := ""
+var _abort_incremental := false
+## Number of component nodes visited by the last reconcile (diagnostics, tests, benchmarks).
+var reconciled_count := 0
 
 
 func _ready() -> void:
@@ -89,7 +101,7 @@ func push(chunk: String) -> Dictionary:
 	last_result = _stream.push(chunk)
 	_program = _stream.program()
 	_reconcile(last_result.get("root"))
-	_emit_completed(_stream.completed_ids())
+	_emit_completed(_stream.take_new_completed_ids())
 	return last_result
 
 
@@ -150,6 +162,12 @@ func reset() -> void:
 		if is_instance_valid(control): (control as Control).queue_free()
 	_nodes.clear()
 	_types.clear()
+	_applied.clear()
+	_kids.clear()
+	_child_lists.clear()
+	_paths.clear()
+	_hidden.clear()
+	_tree_valid = false
 	_query_args.clear()
 	_query_tokens.clear()
 	_query_timers.clear()
@@ -210,7 +228,7 @@ func _apply_theme_preset() -> void:
 	_ensure_library()
 	library.ui_theme = OpenUITheme.preset(_theme_preset)
 	theme = library.ui_theme.build()
-	if _program != null: _reconcile(last_result.get("root"), true)
+	if _program != null: _reconcile(last_result.get("root"), true, true)
 
 
 func _ensure_library() -> void:
@@ -222,41 +240,81 @@ func _capture_defaults() -> void:
 	if _state_defaults.is_empty() and _program != null: _state_defaults = _program.state.duplicate(true)
 
 
-func _reconcile(root_value: Variant, final := false) -> void:
+func _reconcile(root_value: Variant, final := false, force := false) -> void:
 	_reconciling = true
-	for control in _nodes.values():
-		if is_instance_valid(control): (control as Control).visible = false
-	var seen := {}
-	if root_value is Dictionary:
-		_reconcile_component(root_value, _mount, "root", "", seen, 0)
+	reconciled_count = 0
+	if force: _applied.clear()
+	var done := false
+	if _tree_valid and not force and root_value is Dictionary and _root_key == _key_of(root_value, "root"):
+		_abort_incremental = false
+		_reconcile_component(root_value, _mount, "root", "", {}, 0, true)
+		done = not _abort_incremental
+	if not done: _reconcile_full(root_value)
 	if final:
-		for key in _nodes.keys().duplicate():
-			if seen.has(key): continue
-			var old: Variant = _nodes[key]
+		for key in _hidden.keys():
+			# Variant, not Control: a freed node cannot be cast.
+			var old: Variant = _nodes.get(key)
 			_nodes.erase(key)
 			_types.erase(key)
+			_applied.erase(key)
+			_kids.erase(key)
+			_child_lists.erase(key)
+			_paths.erase(key)
 			if is_instance_valid(old):
 				if _animating_patch: _animate_removed(old as Control)
 				else: (old as Control).queue_free()
+		_hidden.clear()
 	_reconciling = false
 
 
-func _reconcile_component(data: Dictionary, parent: Control, path: String, form_name: String, seen: Dictionary, order: int) -> void:
+func _key_of(data: Dictionary, fallback: String) -> String:
+	var statement_id := str(data.get("statementId", ""))
+	return statement_id if not statement_id.is_empty() else fallback
+
+
+## Old-style pass over the whole tree: hides everything, re-shows what is reachable, rebuilds the bookkeeping.
+func _reconcile_full(root_value: Variant) -> void:
+	for control in _nodes.values():
+		if is_instance_valid(control): (control as Control).visible = false
+	var seen := {}
+	_abort_incremental = false
+	_hidden.clear() # everything is hidden already; re-shown nodes must not wake their old descendants
+	if root_value is Dictionary:
+		_root_key = _key_of(root_value, "root")
+		_reconcile_component(root_value, _mount, "root", "", seen, 0, false)
+	else:
+		_root_key = ""
+	_hidden.clear()
+	for key in _nodes:
+		if not seen.has(key): _hidden[key] = true
+	_tree_valid = true
+
+
+func _reconcile_component(data: Dictionary, parent: Control, path: String, form_name: String, seen: Dictionary, order: int, incremental: bool) -> String:
 	var type_name := str(data.get("type", ""))
-	if type_name.is_empty(): return
+	if type_name.is_empty(): return ""
 	var statement_id := str(data.get("statementId", ""))
 	var key := statement_id if not statement_id.is_empty() and not seen.has(statement_id) else path
+	# A node kept in a skipped subtree owns its key; seeing the same key at another path means the
+	# first-occurrence assignment may have changed, which only a full walk resolves.
+	if incremental and _nodes.has(key) and _paths.get(key) != path:
+		_abort_incremental = true
+		return key
 	seen[key] = true
+	reconciled_count += 1
 	var control := _nodes.get(key) as Control
 	var existed: bool = control != null and is_instance_valid(control) and _types.get(key) == type_name
 	if control == null or not is_instance_valid(control) or _types.get(key) != type_name:
 		if control != null and is_instance_valid(control):
 			if _animating_patch: _animate_removed(control)
-			else: control.queue_free()
+			else:
+				control.visible = false
+				control.queue_free()
 		control = library.create_component(type_name)
 		control.set_meta("openui_managed", true)
 		_nodes[key] = control
 		_types[key] = type_name
+		_applied.erase(key)
 		parent.add_child(control)
 		_connect_control(control, type_name)
 		if not library.has_renderer(type_name) and not _unknown_reported.has(type_name):
@@ -266,13 +324,22 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 		else: _reveal(control)
 	elif control.get_parent() != parent:
 		control.reparent(parent)
+	_paths[key] = path
 	_place(control, parent, order)
+	if _hidden.has(key): _show_subtree(key)
 	control.visible = true
+	var props: Dictionary = data.get("props", {})
+	if existed and is_same(_applied.get(key), data):
+		# Same evaluated value as last pass: nothing to update. A full walk still has to visit the children.
+		if not incremental:
+			var unchanged_form := str(props.name) if type_name == "Form" and props.has("name") else form_name
+			_reconcile_children(key, props, library.content_host(control, type_name), path, unchanged_form, seen, false)
+		return key
+	_applied[key] = data
 	control.set_meta("openui_key", key)
 	control.set_meta("openui_type", type_name)
 	control.set_meta("openui_statement_id", statement_id)
 	control.set_meta("openui_form_name", form_name)
-	var props: Dictionary = data.get("props", {})
 	var changed: bool = existed and control.get_meta("openui_props", {}) != props
 	control.set_meta("openui_props", props)
 	var display_props := _resolve_bindings(props)
@@ -281,10 +348,81 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 	_set_streaming_disabled(control, type_name, display_props)
 	var next_form := str(props.name) if type_name == "Form" and props.has("name") else form_name
 	var content := library.content_host(control, type_name)
-	var children: Array[Dictionary] = []
-	_collect_components(props, path, children)
-	for i in children.size():
-		_reconcile_component(children[i].value, content, children[i].path, next_form, seen, i)
+	_reconcile_children(key, props, content, path, next_form, seen, incremental)
+	return key
+
+
+func _reconcile_children(key: String, props: Dictionary, content: Control, path: String, form_name: String, seen: Dictionary, incremental: bool) -> void:
+	var old_kids: Array = _kids.get(key, [])
+	var new_kids: Array[String] = []
+	var list_name := _component_list_prop(props)
+	var fast := not list_name.is_empty()
+	var list: Array = props[list_name] if fast else []
+	var shared_prefix := 0
+	if fast:
+		# Common case (Col/Row/Card children): one flat array of components. Entries that are the same
+		# Dictionary as last time keep their node and subtree; only the changed tail is visited.
+		var previous: Array = []
+		if incremental and _child_lists.has(key) and _child_lists[key][0] == list_name: previous = _child_lists[key][1]
+		var limit := mini(mini(previous.size(), list.size()), old_kids.size())
+		while shared_prefix < limit and is_same(previous[shared_prefix], list[shared_prefix]): shared_prefix += 1
+		for i in range(shared_prefix, list.size()):
+			var item: Variant = list[i]
+			if not item is Dictionary or not item.has("type") or not item.has("props"):
+				fast = false
+				break
+	if fast:
+		new_kids.assign(old_kids.slice(0, shared_prefix))
+		for i in range(shared_prefix, list.size()):
+			var child_key := _reconcile_component(list[i], content, "%s/%s/%d" % [path, list_name, i], form_name, seen, i, incremental)
+			if _abort_incremental: return
+			new_kids.append(child_key)
+		_child_lists[key] = [list_name, list]
+	else:
+		_child_lists.erase(key)
+		var children: Array[Dictionary] = []
+		_collect_components(props, path, children)
+		for i in children.size():
+			var child_key := _reconcile_component(children[i].value, content, children[i].path, form_name, seen, i, incremental)
+			if _abort_incremental: return
+			new_kids.append(child_key)
+	if incremental and not old_kids.is_empty(): # a full walk rebuilds _hidden from what it saw
+		var kept := {}
+		for child_key in new_kids: kept[child_key] = true
+		for child_key in old_kids:
+			if not kept.has(child_key): _hide_subtree(child_key, seen)
+	_kids[key] = new_kids
+
+
+## Name of the only prop that can hold components when it is a non-empty Array and every other prop is
+## a scalar; "" otherwise. Items are validated by the caller.
+func _component_list_prop(props: Dictionary) -> String:
+	var found := ""
+	for name in props:
+		var value: Variant = props[name]
+		if value is Dictionary: return ""
+		if value is Array:
+			if not found.is_empty(): return ""
+			found = name
+	if found.is_empty() or props[found].is_empty(): return ""
+	return found
+
+
+func _hide_subtree(key: String, seen: Dictionary) -> void:
+	# A path-derived key may be reused by a node of the new tree; whatever this pass visited stays.
+	if _hidden.has(key) or seen.has(key): return
+	_hidden[key] = true
+	var control := _nodes.get(key) as Control
+	if control != null and is_instance_valid(control): control.visible = false
+	for child_key in _kids.get(key, []): _hide_subtree(child_key, seen)
+
+
+func _show_subtree(key: String) -> void:
+	if not _hidden.has(key): return
+	_hidden.erase(key)
+	var control := _nodes.get(key) as Control
+	if control != null and is_instance_valid(control): control.visible = true
+	for child_key in _kids.get(key, []): _show_subtree(child_key)
 
 
 func _collect_components(value: Variant, path: String, out: Array[Dictionary]) -> void:
@@ -299,11 +437,14 @@ func _collect_components(value: Variant, path: String, out: Array[Dictionary]) -
 
 func _resolve_bindings(value: Variant) -> Variant:
 	if value is Dictionary:
+		# Child components are reconciled as nodes of their own; do not copy their subtrees.
+		if value.has("type") and value.has("props"): return value
 		if value.has("$binding"): return _program.state.get(str(value["$binding"])) if _program != null else null
 		var result := {}
 		for key in value: result[key] = _resolve_bindings(value[key])
 		return result
 	if value is Array:
+		if not value.is_empty() and value[0] is Dictionary and value[0].has("type") and value[0].has("props"): return value
 		var result: Array = []
 		for item in value: result.append(_resolve_bindings(item))
 		return result
@@ -312,9 +453,11 @@ func _resolve_bindings(value: Variant) -> Variant:
 
 func _place(control: Control, parent: Control, order: int) -> void:
 	var base := 0
-	for child in parent.get_children():
-		if not child.has_meta("openui_managed"): base += 1
-	parent.move_child(control, mini(base + order, parent.get_child_count() - 1))
+	var count := parent.get_child_count()
+	while base < count and not parent.get_child(base).has_meta("openui_managed"): base += 1
+	var index := mini(base + order, count - 1)
+	if control.get_parent() == parent and control.get_index() == index: return
+	parent.move_child(control, index)
 
 
 func _connect_control(control: Control, type_name: String) -> void:
@@ -552,7 +695,7 @@ func _form_valid(control: Control) -> bool:
 
 func _rerender() -> void:
 	if _program == null: return
-	last_result = _program.parse(_source)
+	last_result = _program.reevaluate()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
 
