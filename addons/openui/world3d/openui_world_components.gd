@@ -3,6 +3,7 @@ class_name OpenUIWorldComponents
 extends RefCounted
 
 const PARTS := "res://addons/openui/world3d/parts/"
+const WORLD_ASSETS := preload("res://addons/openui/world3d/openui_world_assets.gd")
 const ITEMS := "res://assets/kaykit_adventurers/items/"
 const DUNGEON := "res://assets/kaykit_dungeon/"
 const CHARACTERS := "res://assets/kaykit_adventurers/characters/"
@@ -19,16 +20,32 @@ const BUILT_INS := {
 	"CoinPile": CoinPilePart,
 }
 
+var assets: RefCounted = WORLD_ASSETS.new()
+
 
 func create(type_name: String) -> Node3D:
-	if BUILT_INS.has(type_name): return BUILT_INS[type_name].new()
+	if BUILT_INS.has(type_name):
+		var built_in: Node3D = BUILT_INS[type_name].new()
+		_configure_assets(built_in)
+		return built_in
 	var path := PARTS + type_name.to_snake_case() + ".gd"
 	if ResourceLoader.exists(path):
 		var script := load(path) as GDScript
 		if script != null:
 			var part: Variant = script.new()
-			if part is Node3D: return part
+			if part is Node3D:
+				_configure_assets(part as Node3D)
+				return part
 	return null
+
+
+func register_asset(key: String, resource: Resource) -> void:
+	assets.register_asset(key, resource)
+
+
+func _configure_assets(part: Node3D) -> void:
+	if part.has_method("set_asset_registry"):
+		part.call("set_asset_registry", assets)
 
 
 func supports(type_name: String) -> bool:
@@ -128,10 +145,11 @@ class CounterPart extends ContainerPart:
 		for part in parts:
 			if part.has_method("shop_slot_position"): merchandise += 1
 		var slot := 0
+		var derived_spacing := maxf(0.5, minf(spacing, 1.9 / maxi(merchandise, 1)))
 		for i in parts.size():
 			var part := parts[i]
 			if part.has_method("shop_slot_position"):
-				part.call("shop_slot_position", slot, merchandise, spacing)
+				part.call("shop_slot_position", slot, merchandise, derived_spacing)
 				slot += 1
 			elif part.has_method("shop_coin_position"):
 				part.call("shop_coin_position", merchandise)
@@ -158,6 +176,7 @@ class AreaPart extends ContainerPart:
 class ItemPart extends WorldPart:
 	var _visual := Node3D.new()
 	var _tag: PriceTagPart
+	var asset_registry: RefCounted
 	var _asset_key := ""
 	var _tint_key := "#ffffff"
 	var _lifted := false
@@ -167,7 +186,7 @@ class ItemPart extends WorldPart:
 		set(value):
 			title = value
 			_editor_reconfigure()
-	@export_enum("sword", "shield", "potion", "helmet", "relic", "crate") var model: String = "sword":
+	@export_enum("sword", "axe", "shield", "potion", "helmet", "bow", "staff", "chest", "coin_purse", "scroll", "relic", "crate") var model: String = "sword":
 		set(value):
 			model = value
 			_editor_reconfigure()
@@ -212,6 +231,9 @@ class ItemPart extends WorldPart:
 		body.add_child(shape)
 		add_child(body)
 		configure(props)
+
+	func set_asset_registry(registry: RefCounted) -> void:
+		asset_registry = registry
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
@@ -340,18 +362,19 @@ class ItemPart extends WorldPart:
 
 	func _build_model(key: String) -> void:
 		for child in _visual.get_children(): child.queue_free()
-		var config := _model_config(key)
-		var packed := load(str(config.path)) as PackedScene
+		var resolved: Dictionary = asset_registry.call("resolve", key, "crate") if asset_registry != null else _legacy_model(key)
+		var config: Dictionary = resolved
+		var packed := config.get("resource") as PackedScene
 		if packed == null: return
 		var model := packed.instantiate() as Node3D
-		model.scale = Vector3.ONE * float(config.scale)
-		model.position = config.offset
-		model.rotation = config.rotation
+		model.scale = Vector3.ONE * _item_model_scale(key)
+		model.position = _item_model_offset(key)
+		model.rotation = _item_model_rotation(key)
 		if bool(config.get("helmet", false)):
 			for mesh in model.find_children("*", "MeshInstance3D", true, false):
 				(mesh as MeshInstance3D).visible = mesh.name == "Barbarian_Hat"
 		_visual.add_child(model)
-		if bool(config.get("glow", false)): _make_relic_glow(model)
+		if key == "relic" or key == "sigil": _make_relic_glow(model)
 
 	func _apply_tint(value: String) -> void:
 		var tint_color := Color.from_string(value, Color(1, 1, 1, 1))
@@ -390,18 +413,31 @@ class ItemPart extends WorldPart:
 		bob.tween_property(model, "position:y", 0.08, 1.3)
 		model.create_tween().set_loops().tween_property(model, "rotation:y", TAU, 9.0).as_relative()
 
-	func _model_config(key: String) -> Dictionary:
-		if key.contains("shield"):
-			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.4, "offset": Vector3(0, 0.22, 0.0), "rotation": Vector3(deg_to_rad(-12.0), 0, 0)}
-		if key.contains("relic") or key.contains("sigil"):
-			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO, "glow": true}
-		if key.contains("potion") or key.contains("heal"):
-			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO}
-		if key.contains("helm"):
-			return {"path": CHARACTERS + "Barbarian.glb", "scale": 1.3, "offset": Vector3(0, 0.1, 0), "rotation": Vector3.ZERO, "helmet": true}
-		if key.contains("sword") or key.contains("blade") or key.contains("dagger"):
-			return {"path": ITEMS + "sword_1handed.gltf", "scale": 0.42, "offset": Vector3(0, 0.26, 0), "rotation": Vector3(0, 0, deg_to_rad(-38.0))}
-		return {"path": DUNGEON + "box_small.gltf.glb", "scale": 0.4, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO}
+	func _legacy_model(key: String) -> Dictionary:
+		var path := DUNGEON + "box_small.gltf.glb"
+		if key.contains("shield"): path = ITEMS + "shield_round_color.gltf"
+		elif key.contains("potion") or key.contains("heal"): path = DUNGEON + "bottle_A_labeled_green.gltf.glb"
+		elif key.contains("helm"): path = CHARACTERS + "Barbarian.glb"
+		elif key.contains("sword") or key.contains("blade") or key.contains("dagger"): path = ITEMS + "sword_1handed.gltf"
+		return {"resource": load(path) if ResourceLoader.exists(path) else null}
+
+	func _item_model_scale(key: String) -> float:
+		if key == "helmet": return 1.3
+		if key == "potion": return 0.5
+		if key == "shield": return 0.4
+		if key == "relic" or key == "chest": return 0.46
+		return 0.42
+
+	func _item_model_offset(key: String) -> Vector3:
+		if key == "helmet": return Vector3(0, 0.1, 0)
+		if key == "shield": return Vector3(0, 0.22, 0)
+		if key == "sword" or key == "axe" or key == "bow" or key == "staff": return Vector3(0, 0.26, 0)
+		return Vector3.ZERO
+
+	func _item_model_rotation(key: String) -> Vector3:
+		if key == "shield": return Vector3(deg_to_rad(-12.0), 0, 0)
+		if key == "sword" or key == "axe" or key == "bow" or key == "staff": return Vector3(0, 0, deg_to_rad(-38.0))
+		return Vector3.ZERO
 
 	func _dust() -> void:
 		for i in 5:

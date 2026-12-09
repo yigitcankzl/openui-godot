@@ -146,6 +146,11 @@ func register_anchor(anchor_name: String, node: Node3D) -> void:
 	_reposition_anchors()
 
 
+## Register a model-facing asset key without exposing a res:// path to the model.
+func register_asset(key: String, resource: Resource) -> void:
+	_components.register_asset(key, resource)
+
+
 func register_tool(tool_name: String, implementation: Callable) -> void:
 	_tools[tool_name] = implementation
 	_query_args.clear()
@@ -207,6 +212,7 @@ func _reconcile(root_value: Variant, final := false) -> void:
 			_types.erase(key)
 			_applied.erase(key)
 			if is_instance_valid(old): _remove_part(old as Node3D)
+	_layout_anchor_groups()
 
 
 func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: Dictionary) -> String:
@@ -302,11 +308,9 @@ func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent
 	var anchor := _anchors.get(anchor_name) as Node3D
 	if anchor == null and type_name != "Area" and not _fallback_anchor_name.is_empty():
 		anchor = _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
-	var offset := Vector3(float(props.get("x", 0.0)), float(props.get("y", 0.0)), float(props.get("z", 0.0)))
 	if anchor != null and is_instance_valid(anchor):
 		part.global_transform = anchor.global_transform
-		part.global_position = anchor.global_position + offset
-	elif parent == _mount and type_name != "Area": part.position = offset
+	elif parent == _mount and type_name != "Area": part.position = Vector3.ZERO
 
 
 func _reposition_anchors() -> void:
@@ -315,6 +319,73 @@ func _reposition_anchors() -> void:
 		if not is_instance_valid(value): continue
 		var part := value as Node3D
 		_place_at_anchor(part, str(_types.get(key, "")), part.get_meta("openui_props", {}), part.get_parent() as Node3D)
+	_layout_anchor_groups()
+
+
+func _layout_anchor_groups() -> void:
+	var groups: Dictionary = {}
+	for key in _nodes:
+		var value: Variant = _nodes[key]
+		if not is_instance_valid(value): continue
+		var part := value as Node3D
+		var props: Dictionary = part.get_meta("openui_props", {})
+		var anchor_name := str(props.get("anchor", "")).to_lower()
+		if anchor_name.is_empty(): continue
+		var type_name := str(_types.get(key, ""))
+		var eligible := (anchor_name == "card_row" and type_name == "ChoiceCard") \
+			or (anchor_name == "enemy_floor" and type_name == "Enemy") \
+			or (anchor_name == "counter" and (type_name == "Item" or type_name == "CoinPile")) \
+			or (anchor_name == "loot_spot" and (type_name == "Item" or type_name == "CoinPile"))
+		if not eligible: continue
+		if not groups.has(anchor_name): groups[anchor_name] = []
+		groups[anchor_name].append(part)
+	for anchor_name in groups:
+		var anchor := _anchors.get(anchor_name) as Node3D
+		if anchor == null or not is_instance_valid(anchor): continue
+		var parts: Array = groups[anchor_name]
+		if anchor_name == "card_row": _layout_row(anchor, parts, 0.46, 1.45)
+		elif anchor_name == "enemy_floor": _layout_row(anchor, parts, 0.9, 1.8)
+		elif anchor_name == "counter": _layout_arc(anchor, parts, 0.52, 0.08)
+		elif anchor_name == "loot_spot": _layout_loot(anchor, parts)
+
+
+func _layout_row(anchor: Node3D, parts: Array, minimum_width: float, fill_ratio: float) -> void:
+	var count := parts.size()
+	if count == 0: return
+	var spacing := maxf(minimum_width, minf(1.1 / maxi(count - 1, 1), minimum_width * fill_ratio))
+	if count == 1: spacing = 0.0
+	for i in count:
+		var part := parts[i] as Node3D
+		part.global_position = _anchor_position(anchor, Vector3((i - (count - 1) * 0.5) * spacing, 0, 0))
+
+
+func _layout_arc(anchor: Node3D, parts: Array, minimum_spacing: float, depth: float) -> void:
+	var count := parts.size()
+	if count == 0: return
+	var spacing := maxf(minimum_spacing, minf(0.76, 1.8 / maxi(count, 1)))
+	for i in count:
+		var part := parts[i] as Node3D
+		if part.has_method("shop_slot_position"):
+			part.call("shop_slot_position", i, count, spacing)
+		var x := (i - (count - 1) * 0.5) * spacing
+		var z := depth * (1.0 - absf(i - (count - 1) * 0.5) / maxi((count - 1) * 0.5, 1.0))
+		part.global_position = _anchor_position(anchor, Vector3(x, 0, z))
+
+
+func _layout_loot(anchor: Node3D, parts: Array) -> void:
+	var count := parts.size()
+	if count == 1:
+		(parts[0] as Node3D).global_position = _anchor_position(anchor, Vector3.ZERO)
+		return
+	var spacing := minf(0.36, 0.75 / count)
+	for i in count:
+		var part := parts[i] as Node3D
+		var x := (i - (count - 1) * 0.5) * spacing
+		part.global_position = _anchor_position(anchor, Vector3(x, 0, absf(x) * 0.2))
+
+
+func _anchor_position(anchor: Node3D, offset: Vector3) -> Vector3:
+	return anchor.global_position + anchor.global_basis.orthonormalized() * offset
 
 
 func _remove_part(part: Node3D) -> void:

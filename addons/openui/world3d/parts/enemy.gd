@@ -47,6 +47,8 @@ var _props: Dictionary = {
 	"action": "",
 }
 
+var asset_registry: RefCounted
+
 @export var title: String = "Bandit":
 	set(value):
 		title = value
@@ -145,6 +147,10 @@ func configure(props: Dictionary) -> void:
 		_die()
 	elif _hp < previous_hp and not _dead:
 		_hit_reaction()
+
+
+func set_asset_registry(registry: RefCounted) -> void:
+	asset_registry = registry
 
 
 func appear() -> void:
@@ -400,12 +406,14 @@ func _build_health_bar() -> void:
 
 func _sync_model() -> void:
 	var requested := str(_props.get("model", ""))
-	var model_path := _resolve_model_path(requested)
-	if model_path.is_empty():
+	var resolved := _resolve_model(requested)
+	var identity := str(resolved.get("identity", ""))
+	var packed := resolved.get("resource") as PackedScene
+	if packed == null:
 		return
-	if model_path == _last_model and _model_root.get_child_count() > 0:
+	if identity == _last_model and _model_root.get_child_count() > 0:
 		return
-	_last_model = model_path
+	_last_model = identity
 	for child in _model_root.get_children():
 		_model_root.remove_child(child)
 		if Engine.is_editor_hint():
@@ -415,27 +423,28 @@ func _sync_model() -> void:
 	_mesh_materials.clear()
 	_anim = null
 	_idle_name = ""
-	var packed := load(model_path) as PackedScene
-	if packed == null:
-		return
 	var model := packed.instantiate() as Node3D
 	model.scale = Vector3.ONE * MODEL_SCALE
 	_model_root.add_child(model)
 	_cache_mesh_materials(model)
 	_setup_animation(model)
-	if model_path.contains("kaykit_skeletons"):
+	if bool(resolved.get("equip", false)):
 		_equip(model)
 	if is_inside_tree():
 		_play_idle()
 
 
-func _resolve_model_path(requested: String) -> String:
+func _resolve_model(requested: String) -> Dictionary:
+	if asset_registry != null:
+		var resolved: Dictionary = asset_registry.call("resolve", requested, "skeleton_warrior")
+		var resource := resolved.get("resource") as PackedScene
+		return {"resource": resource, "identity": str(resolved.get("key", requested)), "equip": str(resolved.get("key", "")).begins_with("skeleton_")}
 	if not requested.is_empty() and ResourceLoader.exists(requested):
-		return requested
+		return {"resource": load(requested), "identity": requested, "equip": requested.contains("kaykit_skeletons")}
 	for candidate in FALLBACK_MODELS:
 		if ResourceLoader.exists(candidate):
-			return candidate
-	return ""
+			return {"resource": load(candidate), "identity": candidate, "equip": candidate.contains("kaykit_skeletons")}
+	return {}
 
 
 func _cache_mesh_materials(root: Node3D) -> void:

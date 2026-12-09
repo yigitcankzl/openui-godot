@@ -16,8 +16,8 @@ var last_roll := 0
 var last_damage := 0
 var loot_available := true
 var enemies: Dictionary = {
-	"skeleton_a": {"id": "skeleton_a", "name": "Ashbone", "hp": 8, "max_hp": 8},
-	"skeleton_b": {"id": "skeleton_b", "name": "Graveguard", "hp": 8, "max_hp": 8},
+	"skeleton_a": {"id": "skeleton_a", "name": "Marsh Warden", "hp": 8, "max_hp": 8},
+	"skeleton_b": {"id": "skeleton_b", "name": "Reed Stalker", "hp": 8, "max_hp": 8},
 }
 
 
@@ -86,7 +86,7 @@ func take_loot(id: String) -> Dictionary:
 		return {"ok": false, "reason": "loot unavailable", "gold": gold}
 	loot_available = false
 	gold += 35
-	inventory.append({"id": id, "name": "Moonlit Relic"})
+	inventory.append({"id": id, "name": "Riverglass Relic"})
 	changed.emit()
 	return {"ok": true, "id": id, "gold": gold, "inventory": inventory.duplicate(true)}
 
