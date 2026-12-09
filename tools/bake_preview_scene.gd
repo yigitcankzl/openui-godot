@@ -10,13 +10,30 @@ func _initialize() -> void:
 	if not args.is_empty(): out_path = args[0]
 	var view := OPENUI_VIEW.new()
 	view.reveal_pacing = false
+	view.animate_changes = false
+	view.reduced_motion = true
 	root.add_child(view)
 	view.set_program("""
 $name = "Ada"
-root = Col([title, nameField, apply], 1)
-title = Text("Bake Preview", "lg")
+$sortMode = "Rarity"
+root = Col([title, card, form, table], 2)
+title = Title("Inventory Settings", "xl")
+card = Card([cardTitle, actions], "soft", 1, 2)
+cardTitle = Text("Quick Actions", "sm", "muted")
+actions = Row([equip, split, inspect], 1)
+equip = Button("Equip", Action([@ToAssistant("Equip selected item")]))
+split = Button("Split", Action([@ToAssistant("Split stack")]), "outline")
+inspect = Button("Inspect", Action([@ToAssistant("Inspect selected item")]), "soft")
+form = Col([nameField, modeField], 1)
 nameField = Input($name, "Name")
-apply = Button("Apply", Action([@ToAssistant("Apply profile")]))
+modeField = Input($sortMode, "Sort")
+table = Grid([headerItem, headerQty, rowOneItem, rowOneQty, rowTwoItem, rowTwoQty], 2, 0, 1)
+headerItem = Text("Item", "sm", "muted")
+headerQty = Text("Qty", "sm", "muted")
+rowOneItem = Text("Health Potion")
+rowOneQty = Text("3")
+rowTwoItem = Text("Iron Arrow")
+rowTwoQty = Text("42")
 """)
 	await process_frame
 	await process_frame

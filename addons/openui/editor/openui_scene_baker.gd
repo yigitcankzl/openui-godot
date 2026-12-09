@@ -2,7 +2,7 @@
 class_name OpenUISceneBaker
 extends RefCounted
 
-const SNAPSHOT_DUPLICATE_FLAGS := Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS
+const SNAPSHOT_DUPLICATE_FLAGS := Node.DUPLICATE_GROUPS
 const META_KEYS_TO_DROP := ["openui_key", "openui_form_name", "openui_managed"]
 const LIVE_VIEW_SCRIPT := preload("res://addons/openui/runtime/openui_live_view.gd")
 
@@ -39,15 +39,27 @@ static func _build_live(view: OpenUIView) -> Control:
 
 
 static func _build_snapshot(view: OpenUIView) -> Control:
-	var source_root := _find_render_root(view)
+	var source_root := _find_snapshot_root(view)
 	if source_root == null: return null
 	var baked_root := source_root.duplicate(SNAPSHOT_DUPLICATE_FLAGS) as Control
 	if baked_root == null: return null
+	baked_root = _normalize_layout_tree(source_root, baked_root)
+	_prune_transient_nodes(baked_root)
+	_set_root_full_rect(baked_root)
+	if view.theme != null: baked_root.theme = (view.theme as Theme).duplicate(true)
 	baked_root.set_meta("openui_baked_mode", "snapshot")
 	baked_root.set_meta("openui_baked_program", view.program_text())
 	var used_names := {}
 	_apply_metadata(source_root, baked_root, used_names)
 	return baked_root
+
+
+static func _find_snapshot_root(view: OpenUIView) -> Control:
+	var scroll := view.find_child("OpenUIScroll", true, false)
+	if scroll is Control: return scroll as Control
+	var content := view.find_child("OpenUIContent", true, false)
+	if content is Control: return content as Control
+	return _find_render_root(view)
 
 
 static func _find_render_root(view: OpenUIView) -> Control:
@@ -92,6 +104,95 @@ static func _apply_metadata(source: Control, baked: Control, used_names: Diction
 		var baked_child := baked.get_child(i)
 		if source_child is Control and baked_child is Control:
 			_apply_metadata(source_child as Control, baked_child as Control, used_names)
+
+
+static func _set_root_full_rect(root: Control) -> void:
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.offset_left = 0.0
+	root.offset_top = 0.0
+	root.offset_right = 0.0
+	root.offset_bottom = 0.0
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+
+static func _normalize_layout_tree(source: Control, baked: Control) -> Control:
+	var normalized := _normalize_layout_node(source, baked)
+	var child_count := mini(source.get_child_count(), normalized.get_child_count())
+	for i in child_count:
+		var source_child := source.get_child(i)
+		var baked_child := normalized.get_child(i)
+		if source_child is Control and baked_child is Control:
+			_normalize_layout_tree(source_child as Control, baked_child as Control)
+	return normalized
+
+
+static func _normalize_layout_node(source: Control, baked: Control) -> Control:
+	var openui_type := str(source.get_meta("openui_type", ""))
+	var replacement: Control
+	match openui_type:
+		"Col", "Form", "Stack": replacement = VBoxContainer.new()
+		"Row": replacement = HBoxContainer.new()
+		"Box":
+			var vertical := bool(source.get("vertical")) if _has_property(source, "vertical") else true
+			replacement = VBoxContainer.new() if vertical else HBoxContainer.new()
+		_: return baked
+	var normalized := _replace_control_node(baked, replacement)
+	if normalized is BoxContainer and _has_property(source, "separation"):
+		(normalized as BoxContainer).add_theme_constant_override("separation", int(roundf(float(source.get("separation")))))
+	return normalized
+
+
+static func _replace_control_node(original: Control, replacement: Control) -> Control:
+	_copy_stored_properties(original, replacement)
+	for meta_key in original.get_meta_list():
+		replacement.set_meta(meta_key, original.get_meta(meta_key))
+	while original.get_child_count() > 0:
+		var child := original.get_child(0)
+		child.reparent(replacement)
+	var parent := original.get_parent()
+	if parent != null:
+		var child_index := original.get_index()
+		parent.add_child(replacement)
+		parent.move_child(replacement, child_index)
+	original.free()
+	return replacement
+
+
+static func _copy_stored_properties(source: Object, target: Object) -> void:
+	for entry in source.get_property_list():
+		var usage := int(entry.usage)
+		if usage & PROPERTY_USAGE_STORAGE == 0: continue
+		var property_name := str(entry.name)
+		if property_name == "script": continue
+		if not _has_property(target, property_name): continue
+		target.set(property_name, source.get(property_name))
+
+
+static func _has_property(object: Object, name: String) -> bool:
+	for entry in object.get_property_list():
+		if str(entry.name) == name: return true
+	return false
+
+
+static func _prune_transient_nodes(node: Node) -> void:
+	for index in range(node.get_child_count() - 1, -1, -1):
+		var child := node.get_child(index)
+		_prune_transient_nodes(child)
+		if _should_drop_node(child): child.free()
+
+
+static func _should_drop_node(node: Node) -> bool:
+	if str(node.name).begins_with("QueryRefresh_"): return true
+	if node is Timer: return true
+	if node is CanvasItem:
+		var canvas := node as CanvasItem
+		if canvas.visible: return false
+		if node.has_meta("openui_statement_id"): return false
+		if node.has_meta("openui_type"): return false
+		if node.get_child_count() > 0: return false
+		return true
+	return false
 
 
 static func _unique_name(raw_name: String, used_names: Dictionary) -> String:

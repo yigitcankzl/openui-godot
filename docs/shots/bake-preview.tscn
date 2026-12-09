@@ -1,0 +1,979 @@
+[gd_scene format=3]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mbdqp"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.1810196, 0.20266667, 0.22792158, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f1jkc"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.88705885, 0.7684706, 0.52847064, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5hg5q"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ja6at"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.74196076, 0.5970196, 0.3036863, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_36p7s"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14541176, 0.16800001, 0.19435295, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5n7m3"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14541176, 0.16800001, 0.19435295, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.44313726, 0.4862745, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s7mqn"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14541176, 0.16800001, 0.19435295, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_amfvx"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14541176, 0.16800001, 0.19435295, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.44313726, 0.4862745, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_061cg"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14541176, 0.16800001, 0.19435295, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ya5op"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14541176, 0.16800001, 0.19435295, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.44313726, 0.4862745, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="Theme" id="Theme_f51i3"]
+Button/colors/font_color = Color(0.08627451, 0.09803922, 0.11372549, 1)
+Button/colors/font_disabled_color = Color(0.4, 0.44313726, 0.4862745, 1)
+Button/font_sizes/font_size = 16
+Button/styles/disabled = SubResource("StyleBoxFlat_mbdqp")
+Button/styles/hover = SubResource("StyleBoxFlat_f1jkc")
+Button/styles/normal = SubResource("StyleBoxFlat_5hg5q")
+Button/styles/pressed = SubResource("StyleBoxFlat_ja6at")
+CheckBox/colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+HBoxContainer/constants/separation = 8
+Label/colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+Label/font_sizes/font_size = 16
+LineEdit/colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+LineEdit/colors/font_placeholder_color = Color(0.4, 0.44313726, 0.4862745, 1)
+LineEdit/styles/focus = SubResource("StyleBoxFlat_36p7s")
+LineEdit/styles/normal = SubResource("StyleBoxFlat_5n7m3")
+LinkButton/colors/font_color = Color(0.2901961, 0.65882355, 0.84705883, 1)
+OptionButton/colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+OptionButton/styles/focus = SubResource("StyleBoxFlat_s7mqn")
+OptionButton/styles/normal = SubResource("StyleBoxFlat_amfvx")
+TextEdit/colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+TextEdit/colors/font_placeholder_color = Color(0.4, 0.44313726, 0.4862745, 1)
+TextEdit/styles/focus = SubResource("StyleBoxFlat_061cg")
+TextEdit/styles/normal = SubResource("StyleBoxFlat_ya5op")
+VBoxContainer/constants/separation = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_e1jiw"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.1587647, 0.18100001, 0.20694119, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.34, 0.3766667, 0.41333336, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rtylf"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4a8aq"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.7166667, 0.5766667, 0.29333335, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rj76o"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.8682353, 0.72988236, 0.44988236, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_r6pv0"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 1, 1, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a186e"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.7166667, 0.5766667, 0.29333335, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_srtst"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.8682353, 0.72988236, 0.44988236, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t3ksi"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.84313726, 0.6784314, 0.34509805, 0.2)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cjdpi"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.7166667, 0.5766667, 0.29333335, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ynxgb"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.8682353, 0.72988236, 0.44988236, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84313726, 0.6784314, 0.34509805, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="OpenUIContent" type="VBoxContainer" unique_id=1546945035]
+anchor_right = 1.0
+anchor_bottom = 1.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme = SubResource("Theme_f51i3")
+metadata/openui_baked_mode = "snapshot"
+metadata/openui_baked_program = "
+$name = \"Ada\"
+$sortMode = \"Rarity\"
+root = Col([title, card, form, table], 2)
+title = Title(\"Inventory Settings\", \"xl\")
+card = Card([cardTitle, actions], \"soft\", 1, 2)
+cardTitle = Text(\"Quick Actions\", \"sm\", \"muted\")
+actions = Row([equip, split, inspect], 1)
+equip = Button(\"Equip\", Action([@ToAssistant(\"Equip selected item\")]))
+split = Button(\"Split\", Action([@ToAssistant(\"Split stack\")]), \"outline\")
+inspect = Button(\"Inspect\", Action([@ToAssistant(\"Inspect selected item\")]), \"soft\")
+form = Col([nameField, modeField], 1)
+nameField = Input($name, \"Name\")
+modeField = Input($sortMode, \"Sort\")
+table = Grid([headerItem, headerQty, rowOneItem, rowOneQty, rowTwoItem, rowTwoQty], 2, 0, 1)
+headerItem = Text(\"Item\", \"sm\", \"muted\")
+headerQty = Text(\"Qty\", \"sm\", \"muted\")
+rowOneItem = Text(\"Health Potion\")
+rowOneQty = Text(\"3\")
+rowTwoItem = Text(\"Iron Arrow\")
+rowTwoQty = Text(\"42\")
+"
+
+[node name="root" type="VBoxContainer" parent="." unique_id=285521587]
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/openui_type = "Col"
+metadata/openui_statement_id = "root"
+metadata/openui_props = {
+"children": [{
+"props": {
+"size": "xl",
+"text": "Inventory Settings"
+},
+"statementId": "title",
+"type": "Title"
+}, {
+"props": {
+"children": [{
+"props": {
+"color": "muted",
+"size": "sm",
+"text": "Quick Actions"
+},
+"statementId": "cardTitle",
+"type": "Text"
+}, {
+"props": {
+"children": [{
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Equip selected item"]
+}]
+},
+"label": "Equip"
+},
+"statementId": "equip",
+"type": "Button"
+}, {
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Split stack"]
+}]
+},
+"label": "Split",
+"variant": "outline"
+},
+"statementId": "split",
+"type": "Button"
+}, {
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Inspect selected item"]
+}]
+},
+"label": "Inspect",
+"variant": "soft"
+},
+"statementId": "inspect",
+"type": "Button"
+}],
+"gap": 1
+},
+"statementId": "actions",
+"type": "Row"
+}],
+"gap": 1,
+"padding": 2,
+"variant": "soft"
+},
+"statementId": "card",
+"type": "Card"
+}, {
+"props": {
+"children": [{
+"props": {
+"label": "Name",
+"value": {
+"$binding": "$name"
+}
+},
+"statementId": "nameField",
+"type": "Input"
+}, {
+"props": {
+"label": "Sort",
+"value": {
+"$binding": "$sortMode"
+}
+},
+"statementId": "modeField",
+"type": "Input"
+}],
+"gap": 1
+},
+"statementId": "form",
+"type": "Col"
+}, {
+"props": {
+"children": [{
+"props": {
+"color": "muted",
+"size": "sm",
+"text": "Item"
+},
+"statementId": "headerItem",
+"type": "Text"
+}, {
+"props": {
+"color": "muted",
+"size": "sm",
+"text": "Qty"
+},
+"statementId": "headerQty",
+"type": "Text"
+}, {
+"props": {
+"text": "Health Potion"
+},
+"statementId": "rowOneItem",
+"type": "Text"
+}, {
+"props": {
+"text": "3"
+},
+"statementId": "rowOneQty",
+"type": "Text"
+}, {
+"props": {
+"text": "Iron Arrow"
+},
+"statementId": "rowTwoItem",
+"type": "Text"
+}, {
+"props": {
+"text": "42"
+},
+"statementId": "rowTwoQty",
+"type": "Text"
+}],
+"columns": 2,
+"gap": 1,
+"minChildWidth": 0
+},
+"statementId": "table",
+"type": "Grid"
+}],
+"gap": 2
+}
+metadata/openui_baked_statement_id = "root"
+metadata/openui_baked_key = "root"
+metadata/openui_baked_type = "Col"
+metadata/openui_baked_bindings = ["$name", "$sortMode"]
+
+[node name="title" type="Label" parent="root" unique_id=131795169]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+theme_override_font_sizes/font_size = 28
+text = "Inventory Settings"
+autowrap_mode = 3
+metadata/openui_type = "Title"
+metadata/openui_statement_id = "title"
+metadata/openui_props = {
+"size": "xl",
+"text": "Inventory Settings"
+}
+metadata/openui_baked_statement_id = "title"
+metadata/openui_baked_key = "title"
+metadata/openui_baked_type = "Title"
+
+[node name="card" type="PanelContainer" parent="root" unique_id=491830905]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_e1jiw")
+metadata/openui_type = "Card"
+metadata/openui_statement_id = "card"
+metadata/openui_props = {
+"children": [{
+"props": {
+"color": "muted",
+"size": "sm",
+"text": "Quick Actions"
+},
+"statementId": "cardTitle",
+"type": "Text"
+}, {
+"props": {
+"children": [{
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Equip selected item"]
+}]
+},
+"label": "Equip"
+},
+"statementId": "equip",
+"type": "Button"
+}, {
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Split stack"]
+}]
+},
+"label": "Split",
+"variant": "outline"
+},
+"statementId": "split",
+"type": "Button"
+}, {
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Inspect selected item"]
+}]
+},
+"label": "Inspect",
+"variant": "soft"
+},
+"statementId": "inspect",
+"type": "Button"
+}],
+"gap": 1
+},
+"statementId": "actions",
+"type": "Row"
+}],
+"gap": 1,
+"padding": 2,
+"variant": "soft"
+}
+metadata/openui_baked_statement_id = "card"
+metadata/openui_baked_key = "card"
+metadata/openui_baked_type = "Card"
+
+[node name="Content" type="VBoxContainer" parent="root/card" unique_id=1392824738]
+layout_mode = 2
+
+[node name="cardTitle" type="Label" parent="root/card/Content" unique_id=1948199896]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65882355, 0.6901961, 0.72156864, 1)
+theme_override_font_sizes/font_size = 14
+text = "Quick Actions"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "cardTitle"
+metadata/openui_props = {
+"color": "muted",
+"size": "sm",
+"text": "Quick Actions"
+}
+metadata/openui_baked_statement_id = "cardTitle"
+metadata/openui_baked_key = "cardTitle"
+metadata/openui_baked_type = "Text"
+
+[node name="actions" type="HBoxContainer" parent="root/card/Content" unique_id=1172245331]
+layout_mode = 2
+theme_override_constants/separation = 4
+metadata/openui_type = "Row"
+metadata/openui_statement_id = "actions"
+metadata/openui_props = {
+"children": [{
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Equip selected item"]
+}]
+},
+"label": "Equip"
+},
+"statementId": "equip",
+"type": "Button"
+}, {
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Split stack"]
+}]
+},
+"label": "Split",
+"variant": "outline"
+},
+"statementId": "split",
+"type": "Button"
+}, {
+"props": {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Inspect selected item"]
+}]
+},
+"label": "Inspect",
+"variant": "soft"
+},
+"statementId": "inspect",
+"type": "Button"
+}],
+"gap": 1
+}
+metadata/openui_baked_statement_id = "actions"
+metadata/openui_baked_key = "actions"
+metadata/openui_baked_type = "Row"
+
+[node name="equip" type="Button" parent="root/card/Content/actions" unique_id=2095017983]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_rtylf")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_4a8aq")
+theme_override_styles/hover = SubResource("StyleBoxFlat_rj76o")
+text = "Equip"
+metadata/openui_type = "Button"
+metadata/openui_statement_id = "equip"
+metadata/openui_props = {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Equip selected item"]
+}]
+},
+"label": "Equip"
+}
+metadata/openui_baked_statement_id = "equip"
+metadata/openui_baked_key = "equip"
+metadata/openui_baked_type = "Button"
+metadata/openui_baked_action = {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Equip selected item"]
+}]
+}
+
+[node name="split" type="Button" parent="root/card/Content/actions" unique_id=1493892571]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_r6pv0")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_a186e")
+theme_override_styles/hover = SubResource("StyleBoxFlat_srtst")
+text = "Split"
+metadata/openui_type = "Button"
+metadata/openui_statement_id = "split"
+metadata/openui_props = {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Split stack"]
+}]
+},
+"label": "Split",
+"variant": "outline"
+}
+metadata/openui_baked_statement_id = "split"
+metadata/openui_baked_key = "split"
+metadata/openui_baked_type = "Button"
+metadata/openui_baked_action = {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Split stack"]
+}]
+}
+
+[node name="inspect" type="Button" parent="root/card/Content/actions" unique_id=2043781774]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_colors/font_color = Color(0.9490196, 0.92156863, 0.8666667, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_t3ksi")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_cjdpi")
+theme_override_styles/hover = SubResource("StyleBoxFlat_ynxgb")
+text = "Inspect"
+metadata/openui_type = "Button"
+metadata/openui_statement_id = "inspect"
+metadata/openui_props = {
+"action": {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Inspect selected item"]
+}]
+},
+"label": "Inspect",
+"variant": "soft"
+}
+metadata/openui_baked_statement_id = "inspect"
+metadata/openui_baked_key = "inspect"
+metadata/openui_baked_type = "Button"
+metadata/openui_baked_action = {
+"actions": [{
+"action": "ToAssistant",
+"args": ["Inspect selected item"]
+}]
+}
+
+[node name="form" type="VBoxContainer" parent="root" unique_id=1605392480]
+layout_mode = 2
+theme_override_constants/separation = 4
+metadata/openui_type = "Col"
+metadata/openui_statement_id = "form"
+metadata/openui_props = {
+"children": [{
+"props": {
+"label": "Name",
+"value": {
+"$binding": "$name"
+}
+},
+"statementId": "nameField",
+"type": "Input"
+}, {
+"props": {
+"label": "Sort",
+"value": {
+"$binding": "$sortMode"
+}
+},
+"statementId": "modeField",
+"type": "Input"
+}],
+"gap": 1
+}
+metadata/openui_baked_statement_id = "form"
+metadata/openui_baked_key = "form"
+metadata/openui_baked_type = "Col"
+metadata/openui_baked_bindings = ["$name", "$sortMode"]
+
+[node name="nameField" type="VBoxContainer" parent="root/form" unique_id=579144246]
+layout_mode = 2
+metadata/openui_type = "Input"
+metadata/openui_statement_id = "nameField"
+metadata/openui_props = {
+"label": "Name",
+"value": {
+"$binding": "$name"
+}
+}
+metadata/openui_baked_statement_id = "nameField"
+metadata/openui_baked_key = "nameField"
+metadata/openui_baked_type = "Input"
+metadata/openui_baked_bindings = ["$name"]
+
+[node name="Label" type="Label" parent="root/form/nameField" unique_id=1727204264]
+layout_mode = 2
+text = "Name"
+
+[node name="Field" type="LineEdit" parent="root/form/nameField" unique_id=503938538]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ada"
+
+[node name="modeField" type="VBoxContainer" parent="root/form" unique_id=937701728]
+layout_mode = 2
+metadata/openui_type = "Input"
+metadata/openui_statement_id = "modeField"
+metadata/openui_props = {
+"label": "Sort",
+"value": {
+"$binding": "$sortMode"
+}
+}
+metadata/openui_baked_statement_id = "modeField"
+metadata/openui_baked_key = "modeField"
+metadata/openui_baked_type = "Input"
+metadata/openui_baked_bindings = ["$sortMode"]
+
+[node name="Label" type="Label" parent="root/form/modeField" unique_id=935626289]
+layout_mode = 2
+text = "Sort"
+
+[node name="Field" type="LineEdit" parent="root/form/modeField" unique_id=1792371586]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rarity"
+
+[node name="table" type="GridContainer" parent="root" unique_id=908167224]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 2
+metadata/openui_type = "Grid"
+metadata/openui_statement_id = "table"
+metadata/openui_props = {
+"children": [{
+"props": {
+"color": "muted",
+"size": "sm",
+"text": "Item"
+},
+"statementId": "headerItem",
+"type": "Text"
+}, {
+"props": {
+"color": "muted",
+"size": "sm",
+"text": "Qty"
+},
+"statementId": "headerQty",
+"type": "Text"
+}, {
+"props": {
+"text": "Health Potion"
+},
+"statementId": "rowOneItem",
+"type": "Text"
+}, {
+"props": {
+"text": "3"
+},
+"statementId": "rowOneQty",
+"type": "Text"
+}, {
+"props": {
+"text": "Iron Arrow"
+},
+"statementId": "rowTwoItem",
+"type": "Text"
+}, {
+"props": {
+"text": "42"
+},
+"statementId": "rowTwoQty",
+"type": "Text"
+}],
+"columns": 2,
+"gap": 1,
+"minChildWidth": 0
+}
+metadata/openui_baked_statement_id = "table"
+metadata/openui_baked_key = "table"
+metadata/openui_baked_type = "Grid"
+
+[node name="headerItem" type="Label" parent="root/table" unique_id=1955783459]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.65882355, 0.6901961, 0.72156864, 1)
+theme_override_font_sizes/font_size = 14
+text = "Item"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "headerItem"
+metadata/openui_props = {
+"color": "muted",
+"size": "sm",
+"text": "Item"
+}
+metadata/openui_baked_statement_id = "headerItem"
+metadata/openui_baked_key = "headerItem"
+metadata/openui_baked_type = "Text"
+
+[node name="headerQty" type="Label" parent="root/table" unique_id=124763247]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.65882355, 0.6901961, 0.72156864, 1)
+theme_override_font_sizes/font_size = 14
+text = "Qty"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "headerQty"
+metadata/openui_props = {
+"color": "muted",
+"size": "sm",
+"text": "Qty"
+}
+metadata/openui_baked_statement_id = "headerQty"
+metadata/openui_baked_key = "headerQty"
+metadata/openui_baked_type = "Text"
+
+[node name="rowOneItem" type="Label" parent="root/table" unique_id=1754395193]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Health Potion"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "rowOneItem"
+metadata/openui_props = {
+"text": "Health Potion"
+}
+metadata/openui_baked_statement_id = "rowOneItem"
+metadata/openui_baked_key = "rowOneItem"
+metadata/openui_baked_type = "Text"
+
+[node name="rowOneQty" type="Label" parent="root/table" unique_id=1556037437]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "3"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "rowOneQty"
+metadata/openui_props = {
+"text": "3"
+}
+metadata/openui_baked_statement_id = "rowOneQty"
+metadata/openui_baked_key = "rowOneQty"
+metadata/openui_baked_type = "Text"
+
+[node name="rowTwoItem" type="Label" parent="root/table" unique_id=1584200094]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Iron Arrow"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "rowTwoItem"
+metadata/openui_props = {
+"text": "Iron Arrow"
+}
+metadata/openui_baked_statement_id = "rowTwoItem"
+metadata/openui_baked_key = "rowTwoItem"
+metadata/openui_baked_type = "Text"
+
+[node name="rowTwoQty" type="Label" parent="root/table" unique_id=1374372620]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "42"
+text_overrun_behavior = 3
+max_lines_visible = 0
+metadata/openui_type = "Text"
+metadata/openui_statement_id = "rowTwoQty"
+metadata/openui_props = {
+"text": "42"
+}
+metadata/openui_baked_statement_id = "rowTwoQty"
+metadata/openui_baked_key = "rowTwoQty"
+metadata/openui_baked_type = "Text"
