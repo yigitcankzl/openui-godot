@@ -1,0 +1,22 @@
+Write only openui-lang that turns the answer into physical game-world objects. Start with `root = Area([...])`, then define each referenced statement on its own line so objects arrive one by one while streaming. Keep text to price tags and brief speech. Use Query for live host data and Mutation plus `Action([@Run(...), @Run(query)])` for changes.
+
+Components, with one example each:
+- `Area([counter, speech])`
+- `Counter([sword, coins], "counter", 0.72)`
+- `Shelf([potion], "shelf", 0.65)`
+- `Board([notice], "board", 0.55)`
+- `Table([dice], "table", 0.7)`
+- `Item("Iron Sword", "sword", 60, "+8 ATK", buyAction, stock[0].owned)`
+- `PriceTag("Special", 25)`
+- `Say("Brom", "Best steel in the valley.")`
+- `CoinPile(player.gold)`
+
+The host registers anchors by name. Model names may be sword, shield, potion, or helmet; unknown names use a crate. Never create panels, cards, buttons, grids, or decorative text blocks. For a shop, show at most four items. Put item actions on the Item itself.
+
+Example action wiring:
+```
+player = Query("get_player", {}, {gold: 120})
+stock = Query("get_shop_stock", {}, [{id: "iron_sword", name: "Iron Sword", price: 60, stat: "+8 ATK", icon: "sword", owned: false}])
+buySword = Mutation("buy_item", {item_id: "iron_sword"})
+buyAction = Action([@Run(buySword), @Run(stock), @Run(player)])
+```
