@@ -5,9 +5,29 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST_ROOT="/home/kizil/Desktop/hackathon/burnthechat/games"
 NAME="${1:-}"
 
-if [[ "$NAME" != "tps-demo" ]]; then
-	printf 'usage: %s tps-demo\n' "$0" >&2
+if [[ "$NAME" != "tps-demo" && "$NAME" != "godot-open-rpg" ]]; then
+	printf 'usage: %s {tps-demo|godot-open-rpg}\n' "$0" >&2
 	exit 2
+fi
+
+if [[ "$NAME" == "godot-open-rpg" ]]; then
+	DEST="$DEST_ROOT/godot-open-rpg"
+	if [[ ! -d "$DEST/.git" ]]; then
+		git clone https://github.com/GDQuest/godot-open-rpg.git "$DEST"
+	fi
+	git -C "$DEST" fetch --quiet origin main
+	git -C "$DEST" checkout --quiet d59f2f71bc046ac53239a4e590861269e7100a36
+	git -C "$DEST" restore --source=d59f2f71bc046ac53239a4e590861269e7100a36 --staged --worktree .
+	mkdir -p "$DEST/addons"
+	rm -rf "$DEST/addons/openui"
+	cp -R "$ROOT/addons/openui" "$DEST/addons/openui"
+	mkdir -p "$DEST/examples/integrations/godot-open-rpg"
+	cp "$ROOT/examples/integrations/godot-open-rpg/integration.gd" "$DEST/examples/integrations/godot-open-rpg/integration.gd"
+	cp "$ROOT/examples/integrations/godot-open-rpg/main.tscn" "$DEST/examples/integrations/godot-open-rpg/main.tscn"
+	cp "$ROOT/examples/integrations/godot-open-rpg/smith_shop.oui" "$DEST/examples/integrations/godot-open-rpg/smith_shop.oui"
+	git -C "$DEST" apply "$ROOT/examples/integrations/godot-open-rpg/upstream.patch"
+	printf 'Ready: %s\n' "$DEST"
+	exit 0
 fi
 
 DEST="$DEST_ROOT/tps-demo"
