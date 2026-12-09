@@ -1,0 +1,7 @@
+root = Area([map, old_keep, river, mist_cave, storyteller])
+game = Query("state", {}, {hp: 20, max_hp: 20, gold: 0, location: "tavern", enemies: []})
+map = MapTable([{id: "tavern", name: "Gilded Mug", x: 0, y: 0, kind: "city"}, {id: "old_keep", name: "Old Keep", x: 2.2, y: 0.8, kind: "tower"}, {id: "mist_cave", name: "Mist Cave", x: 3.5, y: 0.1, kind: "cave"}], [["tavern", "old_keep"], ["old_keep", "mist_cave"]], game.location, {kind: "travel", node: "old_keep"}, "table")
+old_keep = ChoiceCard("Old Keep", "A ruined road. Something waits inside.", "moon", {kind: "travel", node: "old_keep"}, "card_row", -0.62, 0, 0)
+river = ChoiceCard("River Road", "Safe water, slow miles, quiet campfires.", "sun", {kind: "travel", node: "river"}, "card_row", 0, 0, 0.02)
+mist_cave = ChoiceCard("Mist Cave", "A shortcut through the dark.", "eye", {kind: "travel", node: "mist_cave"}, "card_row", 0.62, 0, 0)
+storyteller = Say("Storyteller", "Three roads wait beneath your hand. Which one calls?", "storyteller")

@@ -1,0 +1,6 @@
+root = Area([ashbone, graveguard, dice, storyteller])
+game = Query("state", {}, {hp: 20, max_hp: 20, gold: 0, location: "old_keep", enemies: [{id: "skeleton_a", hp: 4, max_hp: 8}, {id: "skeleton_b", hp: 8, max_hp: 8}]})
+ashbone = Enemy("Ashbone", "res://assets/kaykit_skeletons/Skeleton_Warrior.glb", game.enemies[0].hp, game.enemies[0].max_hp, {kind: "attack", target: "skeleton_a"}, "enemy_floor", -0.48, 0, 0)
+graveguard = Enemy("Graveguard", "res://assets/kaykit_skeletons/Skeleton_Minion.glb", game.enemies[1].hp, game.enemies[1].max_hp, {kind: "attack", target: "skeleton_b"}, "enemy_floor", 0.48, 0, 0)
+dice = Dice("d20", 1, {kind: "attack", target: "skeleton_a"}, 77, "table", 0.0, 0.04, 0.34)
+storyteller = Say("Storyteller", "Steel finds the gap in Ashbone's ribs. One more throw.", "storyteller")
