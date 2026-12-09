@@ -7,6 +7,7 @@ signal focused(part: Node3D)
 
 var _focused: Node3D
 var _prompt := Label3D.new()
+var _prompt_lift := 0.7
 
 
 func _ready() -> void:
@@ -47,6 +48,7 @@ func focus_part(part: Node3D) -> void:
 		return
 	if is_instance_valid(_focused) and _focused.has_method("set_focused"): _focused.call("set_focused", false)
 	_focused = part if is_instance_valid(part) else null
+	_prompt_lift = _lift_above(_focused)
 	if _focused != null and _focused.has_method("set_focused"):
 		_focused.call("set_focused", true)
 		_prompt.text = str(_focused.call("interaction_label")) if _focused.has_method("interaction_label") else "[E] Interact"
@@ -67,7 +69,19 @@ func activate_focused() -> void:
 
 func _place_prompt() -> void:
 	if not is_instance_valid(_focused): return
-	_prompt.global_position = _focused.global_position + Vector3(0, 0.7, 0)
+	_prompt.global_position = _focused.global_position + Vector3(0, _prompt_lift, 0)
+
+
+## Height of the part's visible top above its origin, plus a margin, so the prompt floats clear of the object.
+func _lift_above(part: Node3D) -> float:
+	if part == null: return 0.7
+	var top := 0.0
+	for mesh in part.find_children("*", "MeshInstance3D", true, false):
+		var instance := mesh as MeshInstance3D
+		if instance.mesh == null or not instance.is_visible_in_tree() or instance.get_parent() is Label3D: continue
+		var box := instance.global_transform * instance.get_aabb()
+		top = maxf(top, box.end.y - part.global_position.y)
+	return clampf(top, 0.3, 1.6) + 0.14
 
 
 func _input(event: InputEvent) -> void:

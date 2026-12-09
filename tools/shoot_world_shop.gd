@@ -43,6 +43,8 @@ func _run() -> void:
 	await create_timer(0.56).timeout
 	if sword != null: _shop.view.interactor.focus_part(sword)
 	await _snap("world-shop-bought.png")
+	await create_timer(1.4).timeout
+	await _snap("world-shop-owned.png")
 	quit()
 
 

@@ -261,7 +261,11 @@ class ItemPart extends WorldPart:
 			_visual.scale = Vector3.ONE * 0.55
 			_visual.visible = false
 			return
-		# Only the wares leave the counter. The tag stays behind with its SOLD stamp.
+		# Shop wares leave the counter and the tag stays behind with its SOLD stamp; loot takes its tag along.
+		if _tag != null and _is_loot():
+			var tag_tween := _tag.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tag_tween.tween_property(_tag, "scale", Vector3.ONE * 0.05, 0.3)
+			tag_tween.chain().tween_callback(func() -> void: _tag.visible = false)
 		var start := _visual.global_position
 		var finish := hand.global_position
 		var control := start.lerp(finish, 0.45) + Vector3(0, 0.55, 0)
@@ -279,15 +283,19 @@ class ItemPart extends WorldPart:
 		if Engine.is_editor_hint():
 			_visual.position.y = 0.0
 			return
-		_visual.position.y = 1.0
+		_visual.position.y = 0.42 # a short drop that stays inside the camera frame
 		_visual.rotation.y += 0.35
 		var tween := create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		tween.tween_property(_visual, "position:y", 0.0, 0.48)
 		tween.parallel().tween_property(_visual, "rotation:y", _visual.rotation.y - 0.35, 0.48)
 		tween.tween_callback(_dust)
 
+	func _is_loot() -> bool:
+		var plan: Variant = props.get("action")
+		return plan is Dictionary and str(plan.get("kind", "")) == "take_loot"
+
 	func interaction_label() -> String:
-		if bool(props.get("owned", false)): return ""
+		if _lifted or bool(props.get("owned", false)): return ""
 		var plan: Variant = props.get("action")
 		if plan is Dictionary and str(plan.get("kind", "")) == "take_loot": return "[E] Take %s" % str(props.get("name", "Item"))
 		var item_name := str(props.get("name", "Item")).to_lower()
@@ -753,6 +761,7 @@ void fragment() {
 	var _bubble := MeshInstance3D.new()
 	var _name_label := Label3D.new()
 	var _label := Label3D.new()
+	var _extent := Vector2(1.3, 0.6)
 	var _material := ShaderMaterial.new()
 	var _ready_done := false
 	var offset_right := 0.95
@@ -819,6 +828,7 @@ void fragment() {
 		_material.set_shader_parameter("box", box)
 		var quad := _bubble.mesh as QuadMesh
 		quad.size = box + Vector2(0.0, 0.16)
+		_extent = quad.size
 		# Bubble centre sits at local origin; text is laid out inside the rounded box.
 		_bubble.position = Vector3.ZERO
 		var box_center_y := 0.08
@@ -840,7 +850,24 @@ void fragment() {
 			right.y = 0.0
 			right = right.normalized()
 			spot = head - right * offset_right + Vector3(0, offset_up, 0)
+			spot = _keep_in_view(camera, spot)
 		_rig.global_position = spot
+
+	## Slides the bubble along the camera plane until its whole box is inside the frame (some camera poses push it off the top).
+	func _keep_in_view(camera: Camera3D, spot: Vector3) -> Vector3:
+		if camera.is_position_behind(spot): return spot
+		var size := get_viewport().get_visible_rect().size
+		var margin := 14.0
+		for _i in 2:
+			var centre := camera.unproject_position(spot)
+			var px_up := absf(centre.y - camera.unproject_position(spot + camera.global_basis.y).y)
+			var px_right := absf(camera.unproject_position(spot + camera.global_basis.x).x - centre.x)
+			if px_up < 1.0 or px_right < 1.0: return spot
+			var half := Vector2(_extent.x * 0.5 * px_right, _extent.y * 0.5 * px_up)
+			var dx := maxf(margin + half.x - centre.x, 0.0) - maxf(centre.x + half.x - (size.x - margin), 0.0)
+			var dy := maxf(margin + half.y - centre.y, 0.0) - maxf(centre.y + half.y - (size.y - margin), 0.0)
+			spot += camera.global_basis.x * (dx / px_right) - camera.global_basis.y * (dy / px_up)
+		return spot
 
 	func _editor_reconfigure() -> void:
 		if not Engine.is_editor_hint() or _syncing_exports:

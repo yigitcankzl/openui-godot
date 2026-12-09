@@ -26,6 +26,7 @@ var _xray: OpenUIXRay
 func _ready() -> void:
 	_style_shell()
 	_xray = OpenUIXRay.new()
+	_xray.debug_chip = true # this demo is about the X-ray, so keep its hint visible
 	_xray.attach(view, self)
 	if OS.get_cmdline_user_args().has("xray"): _xray.set_active(true)
 	input.text_submitted.connect(_submit)

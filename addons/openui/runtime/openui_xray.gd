@@ -33,6 +33,8 @@ var _blink := true
 var _blink_timer := 0.0
 var _flash_timer: Timer
 var _panel_on_right := false
+## The [X] hint chip is debug UI: hidden until X-ray is toggled, unless this is set or `-- debug` / OPENUI_DEBUG is present.
+var debug_chip := OS.get_cmdline_user_args().has("debug") or OS.get_environment("OPENUI_DEBUG") != ""
 
 
 func attach(target_view: OpenUIView, host: Node) -> OpenUIXRay:
@@ -78,6 +80,7 @@ func set_active(enabled: bool) -> void:
 	_chip.text = "X-ray  ON" if active else "X-ray  [X]"
 	_chip.modulate = Color("ffe0a0") if active else Color("b8c7d1")
 	_panel.visible = active
+	_chip.visible = active or debug_chip
 	if active:
 		_panel.position.x = _panel_hidden_x()
 		var tween := create_tween()
@@ -132,6 +135,7 @@ func _build_ui() -> void:
 	_chip.custom_minimum_size = Vector2(112, 32)
 	_chip.add_theme_font_size_override("font_size", 14)
 	_chip.pressed.connect(toggle)
+	_chip.visible = debug_chip
 	add_child(_chip)
 
 	_panel.name = "XRayPanel"

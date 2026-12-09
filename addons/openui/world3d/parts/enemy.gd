@@ -109,10 +109,20 @@ func _ready() -> void:
 	set_process_unhandled_input(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		_bar.global_basis = cam.global_basis
+		_face_camera(cam, delta)
+
+
+## Skeletons always turn to the player, whatever way their anchor points.
+func _face_camera(cam: Camera3D, delta: float) -> void:
+	if Engine.is_editor_hint() or _dead: return
+	var local := to_local(cam.global_position)
+	if Vector2(local.x, local.z).length() < 0.05: return
+	var yaw := atan2(local.x, local.z)
+	_model_root.rotation.y = lerp_angle(_model_root.rotation.y, yaw, 1.0 - exp(-delta * 8.0))
 
 
 func configure(props: Dictionary) -> void:
@@ -153,10 +163,12 @@ func appear() -> void:
 	_dead = false
 	_wounded = false
 	_set_alpha(1.0)
+	_set_bar_alpha(1.0)
 	_actor_root.position = Vector3.ZERO
 	_actor_root.rotation = Vector3.ZERO
 	_actor_root.scale = Vector3.ONE * _base_scale
 	_bar.scale = Vector3.ZERO
+	_bar.visible = true
 	_smoke.restart()
 	_smoke.emitting = true
 	_rune_material.set_shader_parameter("strength", 1.0)
@@ -488,6 +500,7 @@ func _on_anim_finished(anim_name: StringName) -> void:
 
 func _sync_health() -> void:
 	_name_text.text = str(_props.get("name", "Enemy")).substr(0, 24)
+	_fit_label(_name_text, 64, BAR_WIDTH * 1.5)
 	_hp_text.text = "%d / %d" % [_hp, _max_hp]
 	var ratio := clampf(float(_hp) / float(_max_hp), 0.0, 1.0)
 	var width := BAR_WIDTH * ratio
@@ -495,6 +508,14 @@ func _sync_health() -> void:
 	_bar_fill.position = Vector3(-BAR_WIDTH * 0.5 + width * 0.5, 0, 0)
 	_bar_fill_mat.albedo_color = Color("cb473f").lerp(Color("62c56f"), ratio)
 	_set_wounded(ratio <= 0.5 and _hp > 0)
+
+
+## Shrinks a nameplate until its whole text fits, so a name is never clipped or abbreviated.
+func _fit_label(label: Label3D, max_size: int, max_width: float) -> void:
+	var font := label.font if label.font != null else ThemeDB.fallback_font
+	var fit := max_size
+	while fit > 24 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x * label.pixel_size > max_width: fit -= 4
+	label.font_size = fit
 
 
 ## Badly hurt skeletons hunch forward, so a half-dead enemy reads at a glance.
@@ -532,6 +553,10 @@ func _die() -> void:
 	sfx.emit("enemy_die")
 	_hit.input_ray_pickable = false
 	_hit.monitoring = false
+	# Nameplate and bar leave with the death, not after it.
+	var bar_out := create_tween()
+	bar_out.tween_method(func(alpha: float) -> void: _set_bar_alpha(alpha), 1.0, 0.0, 0.35)
+	bar_out.tween_callback(func() -> void: _bar.visible = false)
 	var fall := create_tween()
 	if _anim != null and _anim.has_animation("Death_A"):
 		_anim.play("Death_A")
@@ -547,6 +572,16 @@ func _die() -> void:
 	, 1.0, 0.0, 0.6)
 
 
+func _set_bar_alpha(alpha: float) -> void:
+	for mat in _bar_mats:
+		var c2 := mat.albedo_color
+		c2.a = alpha
+		mat.albedo_color = c2
+	for label in [_name_text, _hp_text]:
+		label.modulate.a = alpha
+		label.outline_modulate.a = alpha * 0.95
+
+
 func _set_alpha(alpha: float) -> void:
 	for mat in _mesh_materials:
 		var c := mat.albedo_color
@@ -554,12 +589,6 @@ func _set_alpha(alpha: float) -> void:
 		mat.albedo_color = c
 		if alpha >= 1.0:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	for mat in _bar_mats:
-		var c2 := mat.albedo_color
-		c2.a = alpha
-		mat.albedo_color = c2
-	_name_text.modulate.a = alpha
-	_hp_text.modulate.a = alpha
 	_rune_material.set_shader_parameter("strength", 0.28 * alpha)
 
 
