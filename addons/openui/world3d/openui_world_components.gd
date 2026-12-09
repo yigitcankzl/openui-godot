@@ -80,6 +80,7 @@ class WorldPart extends Node3D:
 	signal activated(event: Dictionary)
 
 	var props: Dictionary = {}
+	var world_theme: OpenUIWorldTheme
 	var _outline := StandardMaterial3D.new()
 
 	func _init() -> void:
@@ -94,6 +95,9 @@ class WorldPart extends Node3D:
 
 	func configure(next: Dictionary) -> void:
 		props = next
+
+	func set_world_theme(next: OpenUIWorldTheme) -> void:
+		world_theme = next
 
 	func appear() -> void:
 		if not is_inside_tree(): return
@@ -259,6 +263,12 @@ class ItemPart extends WorldPart:
 	func set_asset_registry(registry: RefCounted) -> void:
 		asset_registry = registry
 
+	func set_world_theme(next: OpenUIWorldTheme) -> void:
+		world_theme = next
+		if is_node_ready() and not _asset_key.is_empty():
+			_build_model(_asset_key)
+			_apply_tint(_tint_key if not _tint_key.is_empty() else "#ffffff")
+
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
 		_sync_exports_from_props()
@@ -386,10 +396,17 @@ class ItemPart extends WorldPart:
 
 	func _build_model(key: String) -> void:
 		for child in _visual.get_children(): child.queue_free()
-		var resolved: Dictionary = asset_registry.call("resolve", key, "crate") if asset_registry != null else _legacy_model(key)
+		var resolved: Dictionary
+		if world_theme != null:
+			var themed := world_theme.visual("Item", key)
+			resolved = {"resource": themed, "key": key} if themed != null else {"resource": null, "key": key, "unknown": true}
+		else:
+			resolved = asset_registry.call("resolve", key, "crate") if asset_registry != null else _legacy_model(key)
 		var config: Dictionary = resolved
 		var packed := config.get("resource") as PackedScene
-		if packed == null: return
+		if packed == null:
+			_build_item_fallback(key)
+			return
 		var model := packed.instantiate() as Node3D
 		model.scale = Vector3.ONE * _item_model_scale(key)
 		model.position = _item_model_offset(key)
@@ -399,6 +416,34 @@ class ItemPart extends WorldPart:
 				(mesh as MeshInstance3D).visible = mesh.name == "Barbarian_Hat"
 		_visual.add_child(model)
 		if key == "relic" or key == "sigil": _make_relic_glow(model)
+
+	func _build_item_fallback(key: String) -> void:
+		var accent := world_theme.color("accent", Color("d79a3d")) if world_theme != null else Color("d79a3d")
+		var ink := world_theme.color("ink", Color("f2e9d4")) if world_theme != null else Color("f2e9d4")
+		var stand := MeshInstance3D.new()
+		var stand_mesh := BoxMesh.new()
+		stand_mesh.size = Vector3(0.34, 0.42, 0.12)
+		stand.mesh = stand_mesh
+		stand.position = Vector3(0, 0.21, 0)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = accent.darkened(0.28)
+		material.roughness = 0.6
+		stand.material_override = material
+		_visual.add_child(stand)
+		var mark := MeshInstance3D.new()
+		var mark_mesh := CylinderMesh.new()
+		mark_mesh.top_radius = 0.075
+		mark_mesh.bottom_radius = 0.075
+		mark_mesh.height = 0.012
+		mark.mesh = mark_mesh
+		mark.position = Vector3(0, 0.43, 0)
+		var mark_mat := StandardMaterial3D.new()
+		mark_mat.albedo_color = ink
+		mark_mat.emission_enabled = true
+		mark_mat.emission = accent
+		mark_mat.emission_energy_multiplier = 0.4
+		mark.material_override = mark_mat
+		_visual.add_child(mark)
 
 	func _apply_tint(value: String) -> void:
 		var tint_color := Color.from_string(value, Color(1, 1, 1, 1))

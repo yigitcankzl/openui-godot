@@ -10,6 +10,13 @@ var _prompt := Label3D.new()
 var _prompt_lift := 0.7
 
 
+func set_world_theme(theme: OpenUIWorldTheme) -> void:
+	if theme == null: return
+	_prompt.font = theme.font()
+	_prompt.modulate = theme.color("accent", Color("d79a3d"))
+	_prompt.outline_modulate = theme.color("bg", Color("10151b"))
+
+
 func _ready() -> void:
 	_prompt.name = "InteractionPrompt"
 	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED

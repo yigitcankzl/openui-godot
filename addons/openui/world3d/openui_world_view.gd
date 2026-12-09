@@ -8,13 +8,20 @@ signal unknown_component(name: String, props: Dictionary)
 signal chunk_pushed(text: String)
 signal statement_completed(id: String)
 signal source_changed(text: String)
+signal theme_changed(theme: OpenUIWorldTheme)
+signal part_edited(statement_id: String, statement: String, changes: Dictionary)
 
 const WORLD_SPEC := "res://addons/openui/library/world.spec.json"
 const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
 const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
+const WORLD_THEME_SCRIPT := preload("res://addons/openui/world3d/openui_world_theme.gd")
+const DUNGEON_THEME := preload("res://addons/openui/world3d/themes/dungeon/theme.tres")
+const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
+@export var theme: OpenUIWorldTheme = DUNGEON_THEME
+@export var theme_switcher_enabled := true
 
 var last_result: Dictionary = {}
 var reconciled_count := 0
@@ -41,6 +48,13 @@ var _emitted_completed: Dictionary = {}
 var _appeared: Dictionary = {}
 var _fallback_anchor_name := "table"
 var _base_library_spec: Dictionary = {}
+var _theme_picker: CanvasLayer
+var _theme_button: Button
+var _theme_paths: Array[String] = []
+var _theme_index := 0
+var _theme_environment: WorldEnvironment
+var _theme_key_light: DirectionalLight3D
+var _theme_fill_light: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -59,6 +73,10 @@ func _ensure_ready() -> void:
 	interactor.name = "OpenUIWorldInteract"
 	interactor.process_mode = Node.PROCESS_MODE_INHERIT if interaction_enabled else Node.PROCESS_MODE_DISABLED
 	add_child(interactor)
+	if theme == null: theme = DUNGEON_THEME
+	_apply_theme_rig()
+	_set_theme_picker()
+	set_process_unhandled_input(theme_switcher_enabled)
 
 
 func push(chunk: String) -> Dictionary:
@@ -194,6 +212,121 @@ func statement_node(statement_id: String) -> Node3D:
 	return value as Node3D if is_instance_valid(value) else null
 
 
+## Re-skins the mounted scene in place. No program parse or state reset happens here.
+## A theme can be a Resource or a theme id found below world3d/themes/.
+func set_theme(next: Variant, animate := true) -> bool:
+	var resolved: OpenUIWorldTheme = _resolve_theme(next)
+	if resolved == null: return false
+	theme = resolved
+	_apply_theme_rig()
+	for key in _nodes:
+		var value: Variant = _nodes[key]
+		if not is_instance_valid(value): continue
+		var part := value as Node3D
+		part.set_meta("openui_theme", theme)
+		if part.has_method("set_world_theme"): part.call("set_world_theme", theme)
+		if part.has_method("configure"):
+			part.call("configure", part.get_meta("openui_props", {}).duplicate(true))
+		_set_theme_labels(part)
+		if animate and is_inside_tree() and not Engine.is_editor_hint():
+			var original_scale := part.scale
+			part.scale = original_scale * Vector3(0.94, 0.94, 0.94)
+			part.rotation.y += 0.045
+			var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tween.tween_property(part, "scale", original_scale, 0.22)
+			tween.parallel().tween_property(part, "rotation:y", part.rotation.y - 0.045, 0.22)
+	_update_theme_picker()
+	theme_changed.emit(theme)
+	return true
+
+
+func current_theme() -> OpenUIWorldTheme:
+	return theme
+
+
+func _apply_theme_rig() -> void:
+	if theme == null: return
+	if theme.environment != null:
+		if _theme_environment == null:
+			_theme_environment = WorldEnvironment.new()
+			_theme_environment.name = "OpenUIThemeEnvironment"
+			add_child(_theme_environment)
+		_theme_environment.environment = theme.environment
+	if _theme_key_light == null:
+		_theme_key_light = DirectionalLight3D.new()
+		_theme_key_light.name = "OpenUIThemeKeyLight"
+		_theme_key_light.rotation_degrees = Vector3(-48, -28, 0)
+		_theme_key_light.shadow_enabled = true
+		add_child(_theme_key_light)
+	if _theme_fill_light == null:
+		_theme_fill_light = DirectionalLight3D.new()
+		_theme_fill_light.name = "OpenUIThemeFillLight"
+		_theme_fill_light.rotation_degrees = Vector3(-32, 148, 0)
+		_theme_fill_light.shadow_enabled = false
+		add_child(_theme_fill_light)
+	_theme_key_light.light_color = theme.key_light_color
+	_theme_key_light.light_energy = theme.key_light_energy
+	_theme_fill_light.light_color = theme.fill_light_color
+	_theme_fill_light.light_energy = theme.fill_light_energy
+
+
+func statement_text(statement_id: String) -> String:
+	for statement in OpenUIParser.parse(_source).statements:
+		if str(statement.id) == statement_id: return str(statement.raw)
+	return ""
+
+
+## Edit a generated part while keeping OpenUI Lang as the source of truth.
+## Friendly aliases are accepted: colour/color -> tint, size -> scale, variant -> model.
+func edit_part(statement_id: String, changes: Dictionary) -> Dictionary:
+	var part := statement_node(statement_id)
+	if part == null: return {"status": "missing", "statement": ""}
+	var props: Dictionary = part.get_meta("openui_props", {}).duplicate(true)
+	var normalized := _normalize_edit_changes(str(part.get_meta("openui_type", "")), changes)
+	for key in normalized: props[key] = normalized[key]
+	var statement := _serialize_part_statement(statement_id, str(part.get_meta("openui_type", "")), props)
+	if statement.is_empty(): return {"status": "unsupported", "statement": ""}
+	var result := apply_patch(statement)
+	if result.get("errors", []).is_empty():
+		_apply_edit_transform(part, props)
+		part_edited.emit(statement_id, statement, normalized)
+	return {"status": "ok" if result.get("errors", []).is_empty() else "error", "statement": statement, "changes": normalized, "result": result}
+
+
+func bake_to_path(path: String, context: Array = []) -> Dictionary:
+	return WORLD_BAKER.save_view_to_path(self, path, context)
+
+
+func duplicate_part(statement_id: String, new_statement_id := "") -> Dictionary:
+	var raw := statement_text(statement_id)
+	if raw.is_empty(): return {"status": "missing"}
+	var id := new_statement_id.strip_edges()
+	if id.is_empty(): id = "%s_copy" % statement_id
+	if statement_node(id) != null: return {"status": "exists"}
+	var equals := raw.find("=")
+	if equals < 0: return {"status": "invalid"}
+	var renamed := id + " " + raw.substr(equals)
+	var root_raw := statement_text("root")
+	var close := root_raw.rfind("]")
+	if close < 0: return {"status": "root_not_list"}
+	var prefix := root_raw.substr(0, close).strip_edges()
+	var separator := "" if prefix.ends_with("[") else ", "
+	var next_root := root_raw.substr(0, close) + separator + id + root_raw.substr(close)
+	return {"status": "ok" if apply_patch("%s\n%s" % [next_root, renamed]).get("errors", []).is_empty() else "error", "id": id}
+
+
+func delete_part(statement_id: String) -> Dictionary:
+	var root_raw := statement_text("root")
+	if root_raw.is_empty() or statement_node(statement_id) == null: return {"status": "missing"}
+	var next_root := root_raw
+	for needle in ["[%s, " % statement_id, ", %s]" % statement_id, "[%s]" % statement_id]:
+		if next_root.contains(needle):
+			next_root = next_root.replace(needle, "[" if needle.begins_with("[%s," % statement_id) else "]" if needle.begins_with(",") else "[]")
+			break
+	var result := apply_patch("%s\n%s = null" % [next_root, statement_id])
+	return {"status": "ok" if result.get("errors", []).is_empty() else "error", "result": result}
+
+
 func rendered_node_count() -> int:
 	return _nodes.size()
 
@@ -273,6 +406,7 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 		part.set_meta("openui_key", key)
 		part.set_meta("openui_type", type_name)
 		part.set_meta("openui_statement_id", statement_id)
+		part.set_meta("openui_theme", theme)
 		_nodes[key] = part
 		_types[key] = type_name
 		parent.add_child(part)
@@ -316,7 +450,11 @@ func _apply_part(part: Node3D, data: Dictionary) -> void:
 	var resolved_props: Variant = _resolve_bindings(data.get("props", {}))
 	var props: Dictionary = resolved_props if resolved_props is Dictionary else {}
 	part.set_meta("openui_props", props)
+	part.set_meta("openui_theme", theme)
+	if part.has_method("set_world_theme"): part.call("set_world_theme", theme)
 	if part.has_method("configure"): part.call("configure", props)
+	_apply_edit_transform(part, props)
+	_set_theme_labels(part)
 	if part.has_method("lift_to_hand"):
 		var owned := bool(props.get("owned", false))
 		var was_owned := bool(part.get_meta("openui_owned_seen", false))
@@ -358,6 +496,7 @@ func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent
 	if anchor != null and is_instance_valid(anchor):
 		part.global_transform = anchor.global_transform
 	elif parent == _mount and type_name != "Area": part.position = Vector3.ZERO
+	_apply_edit_transform(part, props, true)
 
 
 func _reposition_anchors() -> void:
@@ -612,3 +751,148 @@ func _call_tool(tool_name: String, args: Dictionary, callback: Callable) -> bool
 		if value is Signal: (value as Signal).connect(once, CONNECT_ONE_SHOT)
 		else: once.call(value)
 	return true
+
+
+func _resolve_theme(value: Variant) -> OpenUIWorldTheme:
+	if value is OpenUIWorldTheme: return value as OpenUIWorldTheme
+	var id := str(value).strip_edges().to_lower()
+	if id.is_empty(): return null
+	var path := "res://addons/openui/world3d/themes/%s/theme.tres" % id
+	return load(path) as OpenUIWorldTheme if ResourceLoader.exists(path) else null
+
+
+func _set_theme_labels(part: Node3D) -> void:
+	if theme == null: return
+	theme.apply_to_node(part)
+	# The theme is also applied to the interaction prompt, which is a sibling of parts.
+	if interactor != null and interactor.has_method("set_world_theme"):
+		interactor.call("set_world_theme", theme)
+
+
+func _set_theme_picker() -> void:
+	if not theme_switcher_enabled or _theme_picker != null: return
+	_theme_paths.clear()
+	var dir := DirAccess.open("res://addons/openui/world3d/themes")
+	if dir != null:
+		dir.list_dir_begin()
+		var entry := dir.get_next()
+		while not entry.is_empty():
+			if dir.current_is_dir() and ResourceLoader.exists("res://addons/openui/world3d/themes/%s/theme.tres" % entry):
+				_theme_paths.append(entry.to_lower())
+			entry = dir.get_next()
+		dir.list_dir_end()
+	_theme_paths.sort()
+	_theme_index = maxi(0, _theme_paths.find(theme.id))
+	_theme_picker = CanvasLayer.new()
+	_theme_picker.name = "OpenUIWorldThemePicker"
+	_theme_picker.layer = 40
+	add_child(_theme_picker)
+	_theme_button = Button.new()
+	_theme_button.name = "ThemeButton"
+	_theme_button.anchor_left = 1.0
+	_theme_button.anchor_right = 1.0
+	_theme_button.offset_left = -240.0
+	_theme_button.offset_right = -16.0
+	_theme_button.offset_top = 18.0
+	_theme_button.offset_bottom = 56.0
+	_theme_button.focus_mode = Control.FOCUS_NONE
+	_theme_button.pressed.connect(_cycle_theme)
+	_theme_picker.add_child(_theme_button)
+	_update_theme_picker()
+
+
+func _update_theme_picker() -> void:
+	if _theme_button == null: return
+	_theme_button.text = "WORLD  ·  %s  [Y]" % (theme.display_name.to_upper() if theme != null else "THEME")
+	if theme != null:
+		_theme_button.add_theme_font_override("font", theme.font())
+		_theme_button.add_theme_font_size_override("font_size", 14)
+		_theme_button.add_theme_color_override("font_color", theme.color("ink"))
+		var box := StyleBoxFlat.new()
+		box.bg_color = theme.color("surface")
+		box.border_color = theme.color("accent")
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(5)
+		box.set_content_margin_all(8)
+		_theme_button.add_theme_stylebox_override("normal", box)
+		_theme_button.add_theme_stylebox_override("hover", box.duplicate())
+
+
+func _cycle_theme() -> void:
+	if _theme_paths.is_empty(): return
+	_theme_index = posmod(_theme_index + 1, _theme_paths.size())
+	set_theme(_theme_paths[_theme_index], true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not theme_switcher_enabled: return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Y:
+		_cycle_theme()
+		get_viewport().set_input_as_handled()
+
+
+func _normalize_edit_changes(type_name: String, changes: Dictionary) -> Dictionary:
+	var normalized := {}
+	for raw_key in changes:
+		var key := str(raw_key)
+		match key.to_lower():
+			"name": normalized["name"] = changes[raw_key]
+			"title": normalized["name"] = changes[raw_key]
+			"colour", "color", "tint": normalized["tint"] = str(changes[raw_key])
+			"variant": normalized["model"] = changes[raw_key]
+			"size": normalized["scale"] = float(changes[raw_key])
+			"hp", "max_hp", "model", "sides", "count", "price", "rarity", "text", "body", "reward", "difficulty", "label", "hint", "icon", "amount", "owned", "desc", "speaker", "current", "nodes", "paths", "action", "anchor", "scale": normalized[key] = changes[raw_key]
+			"position", "rotation": normalized[key] = changes[raw_key]
+			_: normalized[key] = changes[raw_key]
+	return normalized
+
+
+func _apply_edit_transform(part: Node3D, props: Dictionary, preserve_anchor := false) -> void:
+	var offset: Variant = props.get("position", null)
+	if offset is Dictionary:
+		part.position += Vector3(float(offset.get("x", 0.0)), float(offset.get("y", 0.0)), float(offset.get("z", 0.0))) if not preserve_anchor else Vector3.ZERO
+	var rot: Variant = props.get("rotation", null)
+	if rot is Dictionary:
+		part.rotation = Vector3(float(rot.get("x", part.rotation.x)), float(rot.get("y", part.rotation.y)), float(rot.get("z", part.rotation.z)))
+
+
+func _serialize_part_statement(statement_id: String, type_name: String, props: Dictionary) -> String:
+	var order: Array[String] = []
+	match type_name:
+		"Enemy": order = ["name", "model", "hp", "max_hp", "action", "anchor", "scale"]
+		"Dice": order = ["sides", "count", "action", "seed", "anchor"]
+		"Item": order = ["name", "model", "price", "desc", "action", "owned", "anchor", "tint"]
+		"Note": order = ["title", "body", "reward", "difficulty", "action", "anchor"]
+		"MapTable": order = ["nodes", "paths", "current", "action", "anchor"]
+		"ChoiceCard": order = ["label", "hint", "icon", "action", "anchor"]
+		"PriceTag": order = ["text", "price"]
+		"Say": order = ["speaker", "text", "anchor"]
+		"CoinPile": order = ["amount", "anchor"]
+		_: return ""
+	var values: Array[String] = []
+	var last := -1
+	for i in order.size():
+		var key := order[i]
+		if props.has(key) and props[key] != null and not (props[key] is String and str(props[key]).is_empty() and key in ["action", "anchor"]): last = i
+	for i in last + 1:
+		var key := order[i]
+		values.append(_literal(props.get(key, null)))
+	return "%s = %s(%s)" % [statement_id, type_name, ", ".join(values)]
+
+
+func _literal(value: Variant) -> String:
+	if value == null: return "null"
+	match typeof(value):
+		TYPE_STRING: return JSON.stringify(str(value))
+		TYPE_BOOL: return "true" if bool(value) else "false"
+		TYPE_INT, TYPE_FLOAT: return str(value)
+		TYPE_ARRAY:
+			var items: Array[String] = []
+			for item in value: items.append(_literal(item))
+			return "[%s]" % ", ".join(items)
+		TYPE_DICTIONARY:
+			var fields: Array[String] = []
+			for key in value:
+				fields.append("%s: %s" % [str(key), _literal(value[key])])
+			return "{%s}" % ", ".join(fields)
+	return "null"

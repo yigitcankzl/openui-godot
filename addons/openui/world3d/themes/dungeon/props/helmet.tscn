@@ -1,0 +1,38 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_helmet"]
+albedo_color = Color(0.23, 0.27, 0.3, 1)
+metallic = 0.82
+roughness = 0.26
+
+[sub_resource type="SphereMesh" id="Mesh_helmet_dome"]
+radius = 0.16
+height = 0.22
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="Mesh_helmet_visor"]
+size = Vector3(0.25, 0.055, 0.06)
+
+[sub_resource type="CylinderMesh" id="Mesh_helmet_band"]
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.035
+radial_segments = 12
+
+[node name="SteelHelmet" type="Node3D"]
+
+[node name="Dome" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_helmet_dome")
+material_override = SubResource("Material_helmet")
+position = Vector3(0, 0.16, 0)
+
+[node name="Visor" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_helmet_visor")
+material_override = SubResource("Material_helmet")
+position = Vector3(0, 0.13, 0.12)
+
+[node name="Band" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_helmet_band")
+material_override = SubResource("Material_helmet")
+position = Vector3(0, 0.08, 0)

@@ -1,0 +1,44 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_relic_stone"]
+albedo_color = Color(0.19, 0.27, 0.35, 1)
+metallic = 0.35
+roughness = 0.28
+emission_enabled = true
+emission = Color(0.12, 0.43, 0.62, 1)
+emission_energy_multiplier = 0.8
+
+[sub_resource type="CylinderMesh" id="Mesh_relic_body"]
+top_radius = 0.09
+bottom_radius = 0.14
+height = 0.34
+radial_segments = 6
+
+[sub_resource type="SphereMesh" id="Mesh_relic_rune"]
+radius = 0.07
+height = 0.14
+radial_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="Material_relic_rune"]
+albedo_color = Color(0.28, 0.83, 0.93, 1)
+emission_enabled = true
+emission = Color(0.17, 0.75, 0.95, 1)
+emission_energy_multiplier = 2.2
+
+[node name="RelicObelisk" type="Node3D"]
+
+[node name="Stone" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_relic_body")
+material_override = SubResource("Material_relic_stone")
+position = Vector3(0, 0.17, 0)
+
+[node name="Rune" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_relic_rune")
+material_override = SubResource("Material_relic_rune")
+position = Vector3(0, 0.39, 0)
+
+[node name="Light" type="OmniLight3D" parent="."]
+light_color = Color(0.17, 0.75, 0.95, 1)
+light_energy = 0.7
+omni_range = 0.7
+position = Vector3(0, 0.32, 0)

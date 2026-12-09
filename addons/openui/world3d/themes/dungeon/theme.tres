@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://addons/openui/world3d/openui_world_theme.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Warrior.glb" id="2_warrior"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Minion.glb" id="3_minion"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Rogue.glb" id="4_rogue"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Mage.glb" id="5_mage"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/sword_1handed.gltf" id="6_sword"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/axe_1handed.gltf" id="7_axe"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/shield_round_color.gltf" id="8_shield"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_dungeon/bottle_A_labeled_green.gltf.glb" id="9_potion"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/crossbow_1handed.gltf" id="10_bow"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/staff.gltf" id="11_staff"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/spellbook_closed.gltf" id="12_scroll"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_dungeon/chest.gltf.glb" id="13_chest"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/relic.tscn" id="14_relic"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/helmet.tscn" id="15_helmet"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf" id="16_display"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf" id="17_body"]
+
+[sub_resource type="Environment" id="Environment_dungeon"]
+background_mode = 1
+background_color = Color(0.039, 0.055, 0.071, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.33, 0.38, 0.49, 1)
+ambient_light_energy = 0.38
+reflected_light_source = 2
+fog_enabled = true
+fog_light_color = Color(0.14, 0.17, 0.21, 1)
+fog_light_energy = 0.45
+fog_density = 0.012
+fog_sky_affect = 0.35
+tonemap_mode = 2
+
+[resource]
+script = ExtResource("1_theme")
+id = "dungeon"
+display_name = "Dungeon · Lantern & Iron"
+part_visuals = {
+"Enemy": {"skeleton_warrior": ExtResource("2_warrior"), "skeleton_minion": ExtResource("3_minion"), "skeleton_rogue": ExtResource("4_rogue"), "skeleton_mage": ExtResource("5_mage")},
+"Item": {"sword": ExtResource("6_sword"), "axe": ExtResource("7_axe"), "shield": ExtResource("8_shield"), "potion": ExtResource("9_potion"), "bow": ExtResource("10_bow"), "staff": ExtResource("11_staff"), "scroll": ExtResource("12_scroll"), "chest": ExtResource("13_chest"), "relic": ExtResource("14_relic"), "helmet": ExtResource("15_helmet")},
+}
+part_fallbacks = {"Enemy": "enemy_standee", "Item": "item_standee", "Dice": "dice_generic", "Note": "note_generic", "MapTable": "map_generic", "ChoiceCard": "choice_generic", "PriceTag": "tag_generic", "Say": "say_generic", "CoinPile": "coin_generic"}
+palette = {"bg": Color(0.063, 0.082, 0.106, 1), "surface": Color(0.125, 0.165, 0.192, 1), "ink": Color(0.949, 0.914, 0.831, 1), "muted": Color(0.663, 0.631, 0.561, 1), "accent": Color(0.843, 0.604, 0.239, 1), "danger": Color(0.788, 0.337, 0.271, 1), "success": Color(0.459, 0.651, 0.42, 1), "outline": Color(0.255, 0.227, 0.196, 1)}
+display_font = ExtResource("16_display")
+ui_font = ExtResource("17_body")
+environment = SubResource("Environment_dungeon")
+key_light_color = Color(1, 0.851, 0.631, 1)
+fill_light_color = Color(0.51, 0.58, 0.71, 1)
+key_light_energy = 0.72
+fill_light_energy = 0.18

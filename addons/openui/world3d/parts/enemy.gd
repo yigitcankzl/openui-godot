@@ -48,6 +48,7 @@ var _props: Dictionary = {
 }
 
 var asset_registry: RefCounted
+var world_theme: OpenUIWorldTheme
 
 @export var title: String = "Bandit":
 	set(value):
@@ -85,6 +86,7 @@ var _max_hp := 14
 var _last_model := ""
 var _anim: AnimationPlayer
 var _idle_name := ""
+var _fallback_requested := ""
 
 var _actor_root := Node3D.new()
 var _model_root := Node3D.new()
@@ -151,6 +153,14 @@ func configure(props: Dictionary) -> void:
 
 func set_asset_registry(registry: RefCounted) -> void:
 	asset_registry = registry
+
+
+func set_world_theme(next: OpenUIWorldTheme) -> void:
+	world_theme = next
+	if is_node_ready():
+		_last_model = ""
+		_sync_model()
+		_sync_health()
 
 
 func appear() -> void:
@@ -410,10 +420,18 @@ func _sync_model() -> void:
 	var identity := str(resolved.get("identity", ""))
 	var packed := resolved.get("resource") as PackedScene
 	if packed == null:
+		if bool(resolved.get("fallback", false)):
+			if identity == _last_model and _model_root.get_child_count() > 0: return
+			_last_model = identity
+			for child in _model_root.get_children(): child.queue_free()
+			_mesh_materials.clear()
+			_build_fallback_model(requested)
+			return
 		return
 	if identity == _last_model and _model_root.get_child_count() > 0:
 		return
 	_last_model = identity
+	_fallback_requested = ""
 	for child in _model_root.get_children():
 		_model_root.remove_child(child)
 		if Engine.is_editor_hint():
@@ -435,6 +453,11 @@ func _sync_model() -> void:
 
 
 func _resolve_model(requested: String) -> Dictionary:
+	if world_theme != null:
+		var themed := world_theme.visual("Enemy", requested)
+		if themed is PackedScene:
+			return {"resource": themed, "identity": "%s:%s" % [world_theme.id, requested], "equip": requested.begins_with("skeleton_")}
+		return {"resource": null, "identity": "%s:fallback:%s" % [world_theme.id, requested], "fallback": true}
 	if asset_registry != null:
 		var resolved: Dictionary = asset_registry.call("resolve", requested, "skeleton_warrior")
 		var resource := resolved.get("resource") as PackedScene
@@ -445,6 +468,47 @@ func _resolve_model(requested: String) -> Dictionary:
 		if ResourceLoader.exists(candidate):
 			return {"resource": load(candidate), "identity": candidate, "equip": candidate.contains("kaykit_skeletons")}
 	return {}
+
+
+func _build_fallback_model(requested: String) -> void:
+	var accent := world_theme.color("accent", Color("d79a3d")) if world_theme != null else Color("d79a3d")
+	var danger := world_theme.color("danger", Color("c95645")) if world_theme != null else Color("c95645")
+	var base := MeshInstance3D.new()
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 0.18
+	base_mesh.bottom_radius = 0.22
+	base_mesh.height = 0.07
+	base.mesh = base_mesh
+	base.position.y = 0.035
+	var base_mat := StandardMaterial3D.new()
+	base_mat.albedo_color = accent.darkened(0.42)
+	base_mat.metallic = 0.35
+	base_mat.roughness = 0.42
+	base.material_override = base_mat
+	_model_root.add_child(base)
+	var body := MeshInstance3D.new()
+	var body_mesh := CylinderMesh.new()
+	body_mesh.top_radius = 0.07
+	body_mesh.bottom_radius = 0.14
+	body_mesh.height = 0.42
+	body.mesh = body_mesh
+	body.position.y = 0.28
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = danger.darkened(0.25)
+	body_mat.emission_enabled = true
+	body_mat.emission = danger
+	body_mat.emission_energy_multiplier = 0.22
+	body.material_override = body_mat
+	_model_root.add_child(body)
+	var crest := MeshInstance3D.new()
+	var crest_mesh := BoxMesh.new()
+	crest_mesh.size = Vector3(0.035, 0.22, 0.22)
+	crest.mesh = crest_mesh
+	crest.position = Vector3(0, 0.52, 0)
+	crest.material_override = body_mat
+	_model_root.add_child(crest)
+	# The nameplate remains the honest fallback label: requested asset is visible, not silently substituted.
+	_fallback_requested = requested
 
 
 func _cache_mesh_materials(root: Node3D) -> void:
@@ -508,7 +572,9 @@ func _on_anim_finished(anim_name: StringName) -> void:
 
 
 func _sync_health() -> void:
-	_name_text.text = str(_props.get("name", "Enemy")).substr(0, 24)
+	var display_name := str(_props.get("name", "Enemy"))
+	if not _fallback_requested.is_empty(): display_name += "\n[unknown: %s]" % _fallback_requested
+	_name_text.text = display_name.substr(0, 42)
 	_fit_label(_name_text, 64, BAR_WIDTH * 1.5)
 	_hp_text.text = "%d / %d" % [_hp, _max_hp]
 	var ratio := clampf(float(_hp) / float(_max_hp), 0.0, 1.0)

@@ -1,11 +1,10 @@
-# OpenUI world runtime assets
+# World3D asset credits
 
-This folder contains the minimum runtime assets needed by `OpenUIWorldView` in a blank project addon install.
+The bundled dungeon theme uses only CC0 assets already shipped with this repository:
 
-- `kaykit_skeletons/` from KayKit Character Pack Skeletons (CC0 1.0), license text in `kaykit_skeletons/LICENSE.txt`.
-- `kaykit_adventurers/items/` and `kaykit_adventurers/characters/` from KayKit Character Pack Adventurers (CC0 1.0), license text in `kaykit_adventurers/LICENSE.txt`.
-- `kaykit_dungeon/` from KayKit Dungeon Remastered (CC0 1.0), license text in `kaykit_dungeon/LICENSE.txt`.
-- `fonts/im_fell_english/`, `fonts/im_fell_english_sc/`, `fonts/caveat/`, `fonts/cabin_sketch/` from Google Fonts, SIL Open Font License 1.1 (see each `OFL.txt`).
+- KayKit Dungeon Remastered 1.0 by Kay Lousberg — CC0 1.0, license in `kaykit_dungeon/LICENSE.txt`.
+- KayKit Character Pack: Adventurers 1.0 by Kay Lousberg — CC0 1.0, license in `kaykit_adventurers/LICENSE.txt`.
+- KayKit skeleton models — CC0 1.0, license in `assets/kaykit_skeletons/LICENSE.txt`.
+- IM FELL English / IM FELL English SC fonts — SIL Open Font License 1.1, license beside `assets/fonts/im_fell_english*`.
 
-At runtime, world scripts still accept legacy `res://assets/...` paths for existing demos.
-When those paths are missing, `OpenUIWorldAssetBundle` mirrors this bundle into `res://assets` so world parts continue to load unchanged.
+The small relic obelisk and steel helmet are primitive Godot meshes authored in `themes/dungeon/props/`; they contain no third-party geometry. No new external download is required for the dungeon theme.
