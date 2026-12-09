@@ -1,0 +1,11 @@
+root = Col([
+  Row([Title("Brom's Forge", "lg"), Coin(player.gold)], 16, "center"),
+  StatBar("HP", player.hp, player.max_hp, "danger"),
+  DialogueLine("Brom", "Aye. These are within reach of your purse."),
+  Grid([
+    ItemSlot(stock[1].id, stock[1].name, stock[1].price, stock[1].stat, stock[1].icon, Action([@Run(buyShield), @Run(stock), @Run(player)]), stock[1].owned),
+    ItemSlot(stock[2].id, stock[2].name, stock[2].price, stock[2].stat, stock[2].icon, Action([@Run(buyPotion), @Run(stock), @Run(player)]), stock[2].owned)
+  ], 2, 240, 16)
+])
+buyShield = Mutation("buy_item", {item_id: "oak_shield"})
+buyPotion = Mutation("buy_item", {item_id: "healing_potion"})

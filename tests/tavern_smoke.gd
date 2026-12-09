@@ -44,6 +44,8 @@ func _run() -> void:
 	_check(state.gold < before, "gold did not drop")
 	_check(state.inventory.size() == 2, "item not in inventory")
 	_check(_find_button(shop, "Owned") != null, "UI did not show Owned")
+	_check(scene.player.camera.get_node_or_null("HeldItem") != null, "bought item not held")
+	_check(scene.feedback.find_child("CoinBurst", true, false) != null, "coin burst missing")
 	_check(shop.session.history.size() == history_before and not requests_before and not shop.client.is_active(), "buy should not call the model")
 	# Accept a quest: marker spawns.
 	var board: TavernSurface = scene.mara.surface
@@ -57,6 +59,8 @@ func _run() -> void:
 	_check(state.active_quests.size() == 1, "quest not active")
 	_check(scene.markers.size() == 1, "marker not spawned")
 	_check(_find_button(board, "Accepted") != null, "UI did not show Accepted")
+	_check(scene.feedback.find_child("QuestTear", true, false) != null, "quest tear missing")
+	_check(scene.feedback._quest_list.get_child_count() == 1, "journal quest missing")
 	if _failure.is_empty():
 		print("tavern: OK (gold %d, owned %d, markers %d)" % [state.gold, state.inventory.size(), scene.markers.size()])
 		quit()

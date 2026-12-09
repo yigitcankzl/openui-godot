@@ -1,0 +1,5 @@
+root = Col([
+  Title("Quest Board · Easy Work", "xl"),
+  DialogueLine("Mara", "Start with the cellar. Small teeth, fair coin, and close to the ale."),
+  QuestCard(quests[0].title, quests[0].giver, quests[0].reward, quests[0].difficulty, quests[0].description, Action([@Run(acceptRats), @Run(quests)]), quests[0].accepted)
+])

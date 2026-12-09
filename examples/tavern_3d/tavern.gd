@@ -3,6 +3,7 @@ extends Node3D
 ## The tavern: a small 3D room whose quest board and shop sign are live OpenUI surfaces.
 
 const POLY := "res://assets/polyhaven/"
+const WorldFeedback := preload("res://examples/tavern_3d/world_feedback.gd")
 const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?"]
 const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?"]
 const WELCOME := """root = Col([title, hint], 3)
@@ -21,6 +22,7 @@ var mara: TavernNPC
 var brom: TavernNPC
 var board: TavernSurface
 var shop: TavernSurface
+var feedback: Node3D
 var markers: Array[Node3D] = []
 
 var _materials: Dictionary = {}
@@ -49,6 +51,9 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	state.quest_accepted.connect(_spawn_marker)
+	feedback = WorldFeedback.new()
+	add_child(feedback)
+	feedback.setup(self, state, player, board)
 	player.capture_mouse()
 
 
@@ -229,7 +234,7 @@ func _build_npcs_and_surfaces() -> void:
 	board.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/mara_quests.oui"},
 		{"match": ["danger", "pays", "hard", "best"], "file": "res://examples/tavern_3d/recordings/mara_dangerous.oui"},
-		{"match": ["easy", "quick", "simple", "safe"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui"},
+		{"match": ["easy", "quick", "simple", "safe"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui", "patch": "res://examples/tavern_3d/recordings/mara_followup_easier.oui"},
 	]
 	mara = TavernNPC.make("Mara", "Innkeeper", "mara")
 	mara.position = Vector3(-1.5, 0.0, -3.3)
@@ -247,7 +252,7 @@ func _build_npcs_and_surfaces() -> void:
 	shop.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/brom_shop.oui"},
 		{"match": ["weapon", "sword", "best", "attack"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
-		{"match": ["afford", "gold", "cheap", "budget"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui"},
+		{"match": ["afford", "gold", "cheap", "budget"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui", "patch": "res://examples/tavern_3d/recordings/brom_followup_afford.oui"},
 	]
 	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _material("medieval_wood", 0.8, Color("7a5a3a")), false)
 	frame.rotation.x = deg_to_rad(-14.0)
@@ -331,7 +336,7 @@ func begin_talk(npc: TavernNPC) -> void:
 	player.release_mouse()
 	_talk_title.text = "Talking to %s - Esc to cancel" % npc.npc_name
 	_talk_input.text = ""
-	_talk_input.placeholder_text = "Ask %s anything..." % npc.npc_name
+	_talk_input.placeholder_text = ("Ask %s to change it..." if not npc.surface.session.current_program.is_empty() else "Ask %s anything...") % npc.npc_name
 	var questions := MARA_QUESTIONS if npc == mara else BROM_QUESTIONS
 	for i in _talk_buttons.get_child_count():
 		(_talk_buttons.get_child(i) as Button).text = questions[i]
@@ -392,6 +397,7 @@ func _spawn_marker(quest: Dictionary) -> void:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker.add_child(beam)
 	var light := OmniLight3D.new()
+	light.name = "Light"
 	light.light_color = Color("ffbf40")
 	light.light_energy = 2.5
 	light.omni_range = 4.0

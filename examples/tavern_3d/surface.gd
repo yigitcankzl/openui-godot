@@ -48,6 +48,7 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	view = OpenUIView.new()
 	view.library = OpenUIComponentRegistry.from_file(GAME_SPEC)
 	view.theme_preset = "parchment"
+	view.animate_changes = true
 	view.name = "View"
 	margin.add_child(view)
 	client.name = "Client"
@@ -108,7 +109,7 @@ func _pick(message: String) -> void:
 		for keyword in entry.match:
 			if lower.contains(str(keyword)): matched = true
 		if matched:
-			file = str(entry.file)
+			file = str(entry.get("patch", entry.file)) if not session.current_program.is_empty() else str(entry.file)
 			break
 	replay.program = FileAccess.get_file_as_string(file)
 
