@@ -23,17 +23,9 @@ A pure-GDScript renderer for [OpenUI Lang](https://github.com/thesysdev/openui):
 ## Quick start
 
 ```gdscript
-extends Control
-
-func _ready() -> void:
-	var view := OpenUIView.new()
-	add_child(view)
-	view.register_tool("get_gold", func(_args: Dictionary) -> Variant: return {"gold": 120})
-	view.action.connect(func(event: Dictionary) -> void: print(event))
-	# Chunks can arrive in any split; here they are fed by hand instead of a model.
-	view.push('root = Col([title, coins])\ntitle = Title("Shop", "xl")\n')
-	view.push('coins = Text("Gold: " + gold.gold)\ngold = Query("get_gold", {}, {gold: 0})\n')
-	view.end_stream()
+var view := preload("res://addons/openui/runtime/openui_view.gd").new()
+add_child(view)
+view.set_program('root = Text("Hello from OpenUI")')
 ```
 
 For a model-driven screen add `OpenUILLMClient` + `OpenUISession`: `session.bind(view, client)`, `session.register_tool(...)`, then `session.ask("a blacksmith shop")`. The session builds the system prompt, streams chunks into the view with `push`, and sends `@ToAssistant` button actions back as follow-up questions.
