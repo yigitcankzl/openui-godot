@@ -65,14 +65,32 @@ class CoinIcon:
 
 class CoinControl:
 	extends HBoxContainer
+	signal feedback(kind: String)
 	var icon := CoinIcon.new()
 	var label := Label.new()
+	var amount_value := 0.0
+	var amount_initialized := false
+	var roll_tween: Tween
 	func _init() -> void:
 		add_theme_constant_override("separation", 5)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(icon)
 		label.name = "Amount"
 		add_child(label)
+	func set_amount(value: float, animate: bool) -> void:
+		if animate and amount_initialized and is_equal_approx(amount_value, value): return
+		if roll_tween != null and roll_tween.is_valid(): roll_tween.kill()
+		if not animate or not amount_initialized:
+			label.text = str(int(value))
+			amount_value = value
+			amount_initialized = true
+			return
+		var previous := amount_value
+		amount_value = value
+		roll_tween = create_tween()
+		roll_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		roll_tween.tween_method(func(current: float) -> void: label.text = str(roundi(current)), previous, value, 0.4)
+		roll_tween.tween_callback(func() -> void: feedback.emit("coin"))
 
 
 class BarFill:
@@ -109,9 +127,23 @@ class StatBarControl:
 		add_child(amount)
 
 
+class NotePin:
+	extends Control
+	var shown := false
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		if not shown: return
+		var center := Vector2(size.x * 0.5, 5.0)
+		draw_circle(center + Vector2(1.5, 2.0), 6.0, Color("00000055"))
+		draw_circle(center, 5.5, Color("342a24"))
+		draw_circle(center - Vector2(1.5, 1.5), 1.7, Color("9a9187"))
+
+
 class CardControl:
 	extends PanelContainer
 	signal activated
+	signal feedback(kind: String)
 	var body := HBoxContainer.new()
 	var icon := IconControl.new()
 	var column := VBoxContainer.new()
@@ -121,6 +153,11 @@ class CardControl:
 	var side := VBoxContainer.new()
 	var coin := CoinControl.new()
 	var button := Button.new()
+	var stamp := Label.new()
+	var pin := NotePin.new()
+	var introduced := false
+	var done_initialized := false
+	var was_done := false
 	func _init(with_icon: bool) -> void:
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_theme_constant_override("separation", 10)
@@ -140,9 +177,61 @@ class CardControl:
 		side.add_child(coin)
 		button.pressed.connect(func() -> void: activated.emit())
 		side.add_child(button)
+		stamp.visible = false
+		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		stamp.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		stamp.add_theme_constant_override("outline_size", 2)
+		add_child(stamp)
+		add_child(pin)
 	func set_actions_disabled(value: bool) -> void:
 		button.set_meta("stream_locked", value)
 		button.disabled = value or bool(button.get_meta("done", false))
+	func introduce(style_name: String, key: String) -> void:
+		if introduced or not style_name.begins_with("tavern_"): return
+		introduced = true
+		if style_name == "tavern_board":
+			pin.shown = true
+			pin.queue_redraw()
+			feedback.emit("paper")
+			call_deferred("_pin_in", float(posmod(key.hash(), 7) - 3) * 0.35)
+	func _pin_in(rest_degrees: float) -> void:
+		pivot_offset = size * 0.5
+		scale = Vector2.ONE * 1.12
+		rotation = deg_to_rad(6.0)
+		var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(self, "scale", Vector2.ONE, 0.22)
+		tween.tween_property(self, "rotation", deg_to_rad(rest_degrees), 0.22)
+	func set_done(value: bool, word: String, palette: OpenUITheme) -> void:
+		var changed := done_initialized and value and not was_done
+		was_done = value
+		done_initialized = true
+		if not changed or not palette.preset_name.begins_with("tavern_"): return
+		stamp.text = word
+		stamp.visible = true
+		stamp.add_theme_font_size_override("font_size", palette.font_size(20))
+		stamp.add_theme_color_override("font_color", palette.danger)
+		if palette.display_font != null: stamp.add_theme_font_override("font", palette.display_font)
+		stamp.pivot_offset = stamp.size * Vector2(0.8, 0.8)
+		stamp.scale = Vector2.ONE * 2.4
+		stamp.rotation = deg_to_rad(-14.0)
+		stamp.modulate.a = 0.25
+		var tween := stamp.create_tween().set_parallel(true).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		tween.tween_property(stamp, "scale", Vector2.ONE, 0.12)
+		tween.tween_property(stamp, "rotation", deg_to_rad(-6.0), 0.12)
+		tween.tween_property(stamp, "modulate:a", 0.88, 0.08)
+		feedback.emit("stamp" if word == "ACCEPTED" else "coin_flip")
+		if word == "SOLD": _flip_coin_out()
+	func _flip_coin_out() -> void:
+		coin.icon.pivot_offset = coin.icon.size * 0.5
+		var tween := coin.icon.create_tween()
+		tween.tween_property(coin.icon, "scale:x", 0.08, 0.12)
+		tween.tween_property(coin.icon, "scale:x", 1.0, 0.12)
+		tween.parallel().tween_property(coin.icon, "position:y", -18.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_callback(func() -> void:
+			coin.visible = false
+			coin.icon.position.y = 0.0
+		)
 
 
 class GridControl:
@@ -201,22 +290,27 @@ static func _state() -> Node:
 static func _update_quest(card: CardControl, props: Dictionary, palette: OpenUITheme) -> void:
 	var title := str(props.get("title", ""))
 	var difficulty := str(props.get("difficulty", ""))
-	card.add_theme_stylebox_override("panel", palette.panel(true))
-	card.title.text = title
-	card.title.add_theme_font_size_override("font_size", 19)
+	var note := palette.panel(true)
+	if palette.preset_name == "tavern_board": note.bg_color = palette.surface.lightened(float(posmod(title.hash(), 5) - 2) * 0.018)
+	card.add_theme_stylebox_override("panel", note)
+	_set_ink(card.title, title, card, palette)
+	card.title.add_theme_font_size_override("font_size", palette.font_size(19))
+	if palette.display_font != null: card.title.add_theme_font_override("font", palette.display_font)
 	card.title.add_theme_color_override("font_color", palette.ink)
-	card.subtitle.text = ("Posted by %s" % props.get("giver", "")) + ("   -   " + difficulty.to_upper() if not difficulty.is_empty() else "")
-	card.subtitle.add_theme_font_size_override("font_size", 13)
+	_set_ink(card.subtitle, ("Posted by %s" % props.get("giver", "")) + ("   -   " + difficulty.to_upper() if not difficulty.is_empty() else ""), card, palette)
+	card.subtitle.add_theme_font_size_override("font_size", palette.font_size(13))
 	card.subtitle.add_theme_color_override("font_color", {"easy": palette.success, "medium": palette.warning, "hard": palette.danger}.get(difficulty, palette.muted))
-	card.detail.text = str(props.get("description", ""))
+	_set_ink(card.detail, str(props.get("description", "")), card, palette)
 	card.detail.visible = not card.detail.text.is_empty()
-	card.detail.add_theme_font_size_override("font_size", 14)
+	card.detail.add_theme_font_size_override("font_size", palette.font_size(15))
 	card.detail.add_theme_color_override("font_color", palette.muted)
 	_update_coin(card.coin, float(props.get("reward", 0)), palette, 17)
 	var accepted := bool(props.get("accepted", false))
 	var state := _state()
 	if not props.has("accepted") and state != null and state.has_method("is_quest_active_title"): accepted = bool(state.call("is_quest_active_title", title))
 	_set_button(card, "Accepted" if accepted else "Accept", accepted)
+	card.introduce(palette.preset_name, title)
+	card.set_done(accepted, "ACCEPTED", palette)
 
 
 static func _update_item(card: CardControl, props: Dictionary, palette: OpenUITheme) -> void:
@@ -224,20 +318,25 @@ static func _update_item(card: CardControl, props: Dictionary, palette: OpenUITh
 	card.icon.icon_name = str(props.get("icon", ""))
 	card.icon.color = palette.ink
 	card.icon.queue_redraw()
-	card.title.text = str(props.get("name", ""))
-	card.title.add_theme_font_size_override("font_size", 18)
+	var title := str(props.get("name", ""))
+	_set_ink(card.title, title, card, palette)
+	card.title.add_theme_font_size_override("font_size", palette.font_size(18))
+	if palette.display_font != null: card.title.add_theme_font_override("font", palette.display_font)
 	card.title.add_theme_color_override("font_color", palette.ink)
-	card.subtitle.text = str(props.get("stat", ""))
+	_set_ink(card.subtitle, str(props.get("stat", "")), card, palette)
 	card.subtitle.visible = not card.subtitle.text.is_empty()
-	card.subtitle.add_theme_font_size_override("font_size", 14)
+	card.subtitle.add_theme_font_size_override("font_size", palette.font_size(14))
 	card.subtitle.add_theme_color_override("font_color", palette.info)
 	card.detail.visible = false
 	_update_coin(card.coin, float(props.get("price", 0)), palette, 17)
 	var owned := bool(props.get("owned", false))
 	var state := _state()
 	if not props.has("owned") and state != null and state.has_method("owns"): owned = bool(state.call("owns", str(props.get("item_id", ""))))
-	card.coin.visible = not owned
+	var became_owned := card.done_initialized and owned and not card.was_done
+	card.coin.visible = not owned or became_owned
 	_set_button(card, "Owned" if owned else "Buy", owned)
+	card.introduce(palette.preset_name, title)
+	card.set_done(owned, "SOLD", palette)
 
 
 static func _set_button(card: CardControl, text: String, done: bool) -> void:
@@ -270,7 +369,7 @@ static func _update_inventory(control: GridControl, props: Dictionary, palette: 
 			var label := Label.new()
 			label.text = str(entry.get("name", entry.get("id", "")))
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			label.add_theme_font_size_override("font_size", 12)
+			label.add_theme_font_size_override("font_size", palette.font_size(12))
 			label.add_theme_color_override("font_color", palette.muted)
 			column.add_child(label)
 			control.grid.add_child(cell)
@@ -284,28 +383,48 @@ static func _update_stat(control: StatBarControl, props: Dictionary, palette: Op
 	var maximum := maxf(1.0, float(props.get("max", 100)))
 	var value := clampf(float(props.get("value", 0)), 0.0, maximum)
 	control.label.text = str(props.get("label", ""))
-	control.label.add_theme_font_size_override("font_size", 15)
+	control.label.add_theme_font_size_override("font_size", palette.font_size(15))
 	control.label.add_theme_color_override("font_color", palette.ink)
 	control.bar.ratio = value / maximum
 	control.bar.fill = palette.color(props.get("color", "success"), palette.success)
 	control.bar.back = palette.ink
 	control.bar.queue_redraw()
 	control.amount.text = "%d/%d" % [int(value), int(maximum)]
-	control.amount.add_theme_font_size_override("font_size", 14)
+	control.amount.add_theme_font_size_override("font_size", palette.font_size(14))
 	control.amount.add_theme_color_override("font_color", palette.muted)
 
 
 static func _update_coin(control: CoinControl, amount: float, palette: OpenUITheme, font_size: int) -> void:
-	control.label.text = str(int(amount))
-	control.label.add_theme_font_size_override("font_size", font_size)
-	control.label.add_theme_color_override("font_color", palette.warning.darkened(0.15))
+	control.set_amount(amount, palette.preset_name == "tavern_shop")
+	control.label.add_theme_font_size_override("font_size", palette.font_size(font_size))
+	control.label.add_theme_color_override("font_color", palette.warning if palette.preset_name == "tavern_shop" else palette.warning.darkened(0.15))
+	control.icon.gold = palette.warning
+	control.icon.rim = Color("72551f") if palette.preset_name == "tavern_shop" else palette.warning.darkened(0.45)
+	control.icon.queue_redraw()
 
 
 static func _update_dialogue(control: DialogueControl, props: Dictionary, palette: OpenUITheme) -> void:
 	control.add_theme_stylebox_override("panel", palette.panel(true))
 	control.speaker.text = str(props.get("speaker", ""))
-	control.speaker.add_theme_font_size_override("font_size", 15)
+	control.speaker.add_theme_font_size_override("font_size", palette.font_size(15))
+	if palette.display_font != null: control.speaker.add_theme_font_override("font", palette.display_font)
 	control.speaker.add_theme_color_override("font_color", palette.warning.darkened(0.1))
-	control.text.text = str(props.get("text", ""))
-	control.text.add_theme_font_size_override("font_size", 16)
+	_set_ink(control.text, str(props.get("text", "")), null, palette)
+	control.text.add_theme_font_size_override("font_size", palette.font_size(16))
 	control.text.add_theme_color_override("font_color", palette.ink)
+
+
+static func _set_ink(label: Label, value: String, card: CardControl, palette: OpenUITheme) -> void:
+	var previous := label.text
+	label.text = value
+	if palette.writes_in and value == previous: return
+	if not palette.writes_in or not label.is_inside_tree() or value.length() <= previous.length():
+		label.visible_characters = -1
+		return
+	var old_tween: Variant = label.get_meta("ink_tween") if label.has_meta("ink_tween") else null
+	if old_tween is Tween and old_tween.is_valid(): old_tween.kill()
+	label.visible_characters = previous.length()
+	var tween := label.create_tween()
+	label.set_meta("ink_tween", tween)
+	tween.tween_property(label, "visible_characters", value.length(), clampf((value.length() - previous.length()) * 0.018, 0.08, 0.38))
+	if card != null: card.feedback.emit("quill")

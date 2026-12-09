@@ -2,7 +2,7 @@
 
 A pure-GDScript renderer for [OpenUI Lang](https://github.com/thesysdev/openui): stream a model's UI program into native Godot `Control` nodes, even onto a quad inside a 3D world.
 
-![A live quest board in the 3D tavern](docs/shots/tavern-board.png)
+![A live quest board in the 3D tavern](docs/shots/tavern-style-board.png)
 
 **59/59** L1 conformance · **12/12** L2 conformance · **50** Intelligent UI components · **59** functions · no GDExtension, no C#, no web view. Godot 4.7.
 
@@ -42,7 +42,7 @@ Set up the shell once: `source tools/env.sh` (puts Godot at `$GODOT` and keeps u
 
 | Example | Run | What it shows |
 |---|---|---|
-| Tavern (3D) | `$GODOT --path .` (main scene) | Walk with WASD, `E` to talk to Mara (quests) or Brom (shop), click the board and sign. Accept sets a marker at the cellar hatch; Buy changes gold and inventory through registered tools. Add `-- replay` to force recorded answers. |
+| Tavern (3D) | `$GODOT --path .` (main scene) | Walk with WASD, `E` to talk to Mara (quests) or Brom (shop), click the board and sign, and press `M` to mute. Accept sets a marker at the cellar hatch; Buy changes gold and inventory through registered tools. Add `-- replay` to force recorded answers. |
 | Live 2D | `$GODOT --path . res://examples/live_2d/main.tscn` | Prompt box, no chat transcript: every answer becomes the canvas. |
 | Gallery | `$GODOT --path . res://examples/gallery/gallery.tscn` | Static programs for every component group: text, layout, inputs, media, play, SVG drawing. |
 | Editor dock | open `examples/editor_demo/editor_demo.tscn` in the editor, open the **OpenUI** dock, select the enemies, ask for a tuning panel | The model answers with a panel; edits are written to the selected nodes through `EditorUndoRedoManager`. |
@@ -121,3 +121,5 @@ MIT, Copyright (c) 2026 Yigitcan Kizil (see [LICENSE](LICENSE)).
 - OpenUI Lang specification and conformance fixtures: MIT, from the OpenUI project (`tests/fixtures/LICENSE.openui`).
 - 3D models and textures in `assets/polyhaven/`: [Poly Haven](https://polyhaven.com), CC0.
 - Icons in `addons/openui/icons/`: [Lucide](https://lucide.dev), ISC.
+- Tavern fonts in `assets/fonts/`: IM FELL English, IM FELL English SC, Cabin Sketch, and Caveat from [Google Fonts](https://fonts.google.com), SIL Open Font License 1.1 (license files beside each family).
+- Tavern audio in `assets/audio/`: [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) and [Crowded Pub](https://opengameart.org/content/crowded-pub), CC0 1.0 (details in `assets/audio/CREDITS.md`).

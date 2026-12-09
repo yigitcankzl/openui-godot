@@ -4,6 +4,7 @@ extends Node3D
 
 const POLY := "res://assets/polyhaven/"
 const WorldFeedback := preload("res://examples/tavern_3d/world_feedback.gd")
+const TAVERN_UI_AUDIO := preload("res://examples/tavern_3d/tavern_ui_audio.gd")
 const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?"]
 const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?"]
 const WELCOME := """root = Col([title, hint], 3)
@@ -24,6 +25,7 @@ var board: TavernSurface
 var shop: TavernSurface
 var feedback: Node3D
 var markers: Array[Node3D] = []
+var ui_audio: Node3D = TAVERN_UI_AUDIO.new()
 
 var _materials: Dictionary = {}
 var _hover_surface: TavernSurface
@@ -45,6 +47,7 @@ var _light_noise := FastNoiseLite.new()
 func _ready() -> void:
 	state = get_node("/root/GameState") as TavernGameState
 	state.reset()
+	add_child(ui_audio)
 	force_replay = force_replay or OS.get_cmdline_user_args().has("replay")
 	_build_environment()
 	_build_room()
@@ -322,7 +325,7 @@ func _build_npcs_and_surfaces() -> void:
 	board = TavernSurface.new()
 	board.name = "QuestBoard"
 	add_child(board)
-	board.setup(Vector2(width, height), Vector2i(470, int(470.0 * height / width)), TavernTools.MARA_PERSONA, state, force_replay)
+	board.setup(Vector2(width, height), Vector2i(720, int(720.0 * height / width)), TavernTools.MARA_PERSONA, state, force_replay, "tavern_board")
 	board.transform = chalk.transform * Transform3D(Basis(across, up, normal), center)
 	_collider(Vector3(-3.0, 0.8, -3.7), Vector3(1.3, 1.6, 0.9))
 	board.show_program(WELCOME % ["Quest Board", "Ask Mara what work is posted. Press E next to her."])
@@ -341,7 +344,7 @@ func _build_npcs_and_surfaces() -> void:
 	shop = TavernSurface.new()
 	shop.name = "ShopSign"
 	add_child(shop)
-	shop.setup(Vector2(1.5, 1.05), Vector2i(720, 504), TavernTools.BROM_PERSONA, state, force_replay)
+	shop.setup(Vector2(1.5, 1.05), Vector2i(960, 672), TavernTools.BROM_PERSONA, state, force_replay, "tavern_shop")
 	shop.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(3.0, 1.62, -2.42))
 	shop.show_program(WELCOME % ["Brom's Forge", "Ask Brom what he has for sale. Press E next to him."])
 	shop.recordings = [

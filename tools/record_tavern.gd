@@ -38,7 +38,7 @@ func _run() -> void:
 			state.reset()
 			var surface := TavernSurface.new()
 			root.add_child(surface)
-			surface.setup(Vector2(1, 1), Vector2i(640, 940), TavernTools.MARA_PERSONA if request.npc == "mara" else TavernTools.BROM_PERSONA, state, false)
+			surface.setup(Vector2(1, 1), Vector2i(640, 940), TavernTools.MARA_PERSONA if request.npc == "mara" else TavernTools.BROM_PERSONA, state, false, "tavern_board" if request.npc == "mara" else "tavern_shop")
 			surface.client.done.connect(func(text: String) -> void: _answer = text; _finished = true)
 			surface.client.failed.connect(func(message: String) -> void: _error = message; _finished = true)
 			_finished = false

@@ -23,34 +23,43 @@ var recordings: Array[Dictionary] = []
 var busy := false
 var _last_pixel := Vector2(-1000, -1000)
 var _hovered := false
+var _next_quill_ms := 0
 
 
-func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: TavernGameState, force_replay := false) -> void:
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if busy and now >= _next_quill_ms:
+		_next_quill_ms = now + 190
+		_feedback("quill")
+
+
+func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: TavernGameState, force_replay := false, style_preset := "tavern_board") -> void:
 	size_m = quad_size
 	pixels = pixel_size
 	viewport.size = pixels
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.transparent_bg = false
 	add_child(viewport)
-	var paper := Panel.new()
-	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var backing := Panel.new()
+	backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("dcc79b")
-	box.set_border_width_all(10)
-	box.border_color = Color("5a3d22")
-	box.set_corner_radius_all(6)
-	paper.add_theme_stylebox_override("panel", box)
-	viewport.add_child(paper)
+	box.bg_color = Color("3b2414") if style_preset == "tavern_board" else Color("23272a")
+	box.set_border_width_all(14)
+	box.border_color = Color("24150d") if style_preset == "tavern_board" else Color("b08a3e")
+	box.set_corner_radius_all(3)
+	backing.add_theme_stylebox_override("panel", box)
+	viewport.add_child(backing)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 20)
+	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 28)
 	viewport.add_child(margin)
 	view = OpenUIView.new()
 	view.library = OpenUIComponentRegistry.from_file(GAME_SPEC)
-	view.theme_preset = "parchment"
+	view.theme_preset = style_preset
 	view.animate_changes = true
 	view.name = "View"
 	margin.add_child(view)
+	view.component_feedback.connect(_feedback)
 	client.name = "Client"
 	add_child(client)
 	session.name = "Session"
@@ -76,8 +85,8 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	material.albedo_texture = viewport.get_texture()
 	material.emission_enabled = true
 	material.emission_texture = viewport.get_texture()
-	material.emission_energy_multiplier = 0.55
-	material.roughness = 0.9
+	material.emission_energy_multiplier = 0.08
+	material.roughness = 0.96
 	quad.material_override = material
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(quad)
@@ -116,6 +125,10 @@ func _pick(message: String) -> void:
 
 func _state_changed() -> void:
 	view.refresh_queries.call_deferred()
+
+
+func _feedback(kind: String) -> void:
+	get_tree().call_group("tavern_ui_audio", "play_sfx", kind, global_position)
 
 
 ## Returns {"hit": bool, "distance": float, "pixel": Vector2} for a world-space ray.
