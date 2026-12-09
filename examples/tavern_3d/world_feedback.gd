@@ -16,6 +16,10 @@ var _quest_list := VBoxContainer.new()
 var _time := 0.0
 var _shown_gold := 0
 
+const KAYKIT_ITEMS := "res://assets/kaykit_adventurers/items/"
+const KAYKIT_DUNGEON := "res://assets/kaykit_dungeon/"
+const KAYKIT_CHARACTERS := "res://assets/kaykit_adventurers/characters/"
+
 
 func setup(tavern: Node3D, state: TavernGameState, player: TavernPlayer, board: TavernSurface) -> void:
 	_tavern = tavern
@@ -59,24 +63,43 @@ func _build_shop_props() -> void:
 
 func _make_item(item_id: String) -> Node3D:
 	var item := Node3D.new()
-	var steel := _material(Color("aeb6bd"), 0.55)
-	var dark := _material(Color("382b20"), 0.9)
+	var path := ""
+	var item_scale := 1.0
+	var item_rotation := Vector3.ZERO
+	var item_offset := Vector3.ZERO
 	match item_id:
 		"iron_sword", "rusty_dagger":
-			_add_mesh(item, BoxMesh.new(), Vector3(0, 0.16, 0), Vector3(0.055, 0.55, 0.035), steel)
-			_add_mesh(item, BoxMesh.new(), Vector3(0, -0.16, 0), Vector3(0.18, 0.035, 0.045), dark)
-			_add_mesh(item, CylinderMesh.new(), Vector3(0, -0.28, 0), Vector3(0.04, 0.12, 0.04), dark)
+			path = KAYKIT_ITEMS + "sword_1handed.gltf"
+			item_scale = 0.42
+			item_rotation = Vector3(0, 0, deg_to_rad(-38.0))
+			item_offset = Vector3(0, 0.3, 0)
 		"oak_shield":
-			_add_mesh(item, CylinderMesh.new(), Vector3.ZERO, Vector3(0.2, 0.045, 0.28), _material(Color("744b2c"), 0.85), Vector3(PI * 0.5, 0, 0))
-			_add_mesh(item, BoxMesh.new(), Vector3.ZERO, Vector3(0.035, 0.065, 0.58), steel)
+			path = KAYKIT_ITEMS + "shield_round_color.gltf"
+			item_scale = 0.38
+			item_rotation = Vector3(PI * 0.5, 0, 0)
+			item_offset = Vector3(0, 0.2, 0)
 		"healing_potion":
-			_add_mesh(item, SphereMesh.new(), Vector3(0, 0.02, 0), Vector3(0.13, 0.16, 0.13), _material(Color("9d2639"), 0.25, true))
-			_add_mesh(item, CylinderMesh.new(), Vector3(0, 0.18, 0), Vector3(0.07, 0.08, 0.07), dark)
+			path = KAYKIT_DUNGEON + "bottle_A_labeled_green.gltf.glb"
+			item_scale = 0.38
+			item_offset = Vector3(0, 0.12, 0)
 		"steel_helm":
-			_add_mesh(item, SphereMesh.new(), Vector3.ZERO, Vector3(0.19, 0.16, 0.17), steel)
-			_add_mesh(item, BoxMesh.new(), Vector3(0, -0.11, 0.12), Vector3(0.055, 0.2, 0.14), steel)
+			# The Barbarian's actual KayKit hat mesh is used as the compact helm prop.
+			path = KAYKIT_CHARACTERS + "Barbarian.glb"
+			item_scale = 1.05
+			item_offset = Vector3(0, 0.1, 0)
 		_:
-			_add_mesh(item, BoxMesh.new(), Vector3.ZERO, Vector3.ONE * 0.16, steel)
+			path = KAYKIT_DUNGEON + "box_small.gltf.glb"
+			item_scale = 0.35
+	var packed := load(path) as PackedScene
+	if packed == null: return item
+	var imported := packed.instantiate() as Node3D
+	if item_id == "steel_helm":
+		for mesh in imported.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).visible = (mesh.name == "Barbarian_Hat")
+	imported.position = item_offset
+	imported.rotation = item_rotation
+	imported.scale = Vector3.ONE * item_scale
+	item.add_child(imported)
 	return item
 
 
@@ -196,21 +219,20 @@ func _show_view_item(item_id: String) -> void:
 	_player.camera.add_child(_view_item)
 	_view_item.position = Vector3(0.56, -0.43, -1.0)
 	_view_item.rotation = Vector3(0.05, -0.35, -0.22)
-	_view_item.scale = Vector3.ONE * 1.15
+	_view_item.scale = Vector3.ONE * 0.72
 
 
 func _spawn_coins() -> void:
 	var start := Vector3(3.0, 1.35, -2.05)
 	var target := _player.camera.global_position - _player.camera.global_basis.z * 0.45
 	for i in 7:
-		var coin := MeshInstance3D.new()
+		var coin := Node3D.new()
 		coin.name = "CoinBurst"
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.055
-		mesh.bottom_radius = 0.055
-		mesh.height = 0.018
-		coin.mesh = mesh
-		coin.material_override = _material(Color("e0ad31"), 0.35)
+		var packed := load(KAYKIT_DUNGEON + "coin.gltf.glb") as PackedScene
+		if packed == null: continue
+		var coin_model := packed.instantiate() as Node3D
+		coin_model.scale = Vector3.ONE * 0.22
+		coin.add_child(coin_model)
 		coin.position = start + Vector3((i - 3) * 0.035, (i % 3) * 0.035, 0)
 		coin.rotation = Vector3(PI * 0.5, i * 0.6, 0)
 		add_child(coin)

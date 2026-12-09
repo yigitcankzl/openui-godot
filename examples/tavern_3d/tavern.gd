@@ -3,6 +3,8 @@ extends Node3D
 ## The tavern: a small 3D room whose quest board and shop sign are live OpenUI surfaces.
 
 const POLY := "res://assets/polyhaven/"
+const KAYKIT_DUNGEON := "res://assets/kaykit_dungeon/"
+const KAYKIT_ITEMS := "res://assets/kaykit_adventurers/items/"
 const WorldFeedback := preload("res://examples/tavern_3d/world_feedback.gd")
 const TAVERN_UI_AUDIO := preload("res://examples/tavern_3d/tavern_ui_audio.gd")
 const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?"]
@@ -83,12 +85,12 @@ func _process(delta: float) -> void:
 func _build_environment() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("120c08")
+	environment.background_color = Color("17152a")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("a8744a")
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_color = Color("8d6d62")
+	environment.ambient_light_energy = 0.72
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
-	environment.tonemap_exposure = 1.1
+	environment.tonemap_exposure = 1.0
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.7
 	environment.glow_bloom = 0.12
@@ -158,23 +160,25 @@ func _collider(position_value: Vector3, size: Vector3) -> void:
 
 
 func _build_room() -> void:
-	var floor_material := _material("oak_wood_planks", 0.8, Color("b09a84"))
-	var wall_material := _material("medieval_wall_01", 0.5, Color("b8a48a"))
-	var wood := _material("medieval_wood", 0.6, Color("9a7a58"))
+	# Painted blocks and beams make the imported KayKit props read as one set.
+	var floor_material := _flat(Color("6f4d3b"), 0.94)
+	var wall_material := _flat(Color("78675b"), 0.98)
+	var wood := _flat(Color("3e2a2c"), 0.92)
+	var trim := _flat(Color("a26c43"), 0.88)
 	_box(Vector3(0, -0.15, 0), Vector3(12, 0.3, 10), floor_material)
 	_box(Vector3(0, 3.55, 0), Vector3(12, 0.3, 10), wood)
 	_box(Vector3(0, 1.7, -5.15), Vector3(12.6, 3.4, 0.3), wall_material)
 	_box(Vector3(0, 1.7, 5.15), Vector3(12.6, 3.4, 0.3), wall_material)
 	_box(Vector3(-6.15, 1.7, 0), Vector3(0.3, 3.4, 10), wall_material)
 	_box(Vector3(6.15, 1.7, 0), Vector3(0.3, 3.4, 10), wall_material)
-	for z: float in [-3.6, -1.2, 1.2, 3.6]: _box(Vector3(0, 3.28, z), Vector3(11.9, 0.28, 0.3), wood, false)
+	for z: float in [-3.6, -1.2, 1.2, 3.6]: _box(Vector3(0, 3.28, z), Vector3(11.9, 0.28, 0.3), trim, false)
 	for x: float in [-5.9, 5.9]:
-		for z: float in [-4.9, 4.9]: _box(Vector3(x, 1.7, z), Vector3(0.3, 3.4, 0.3), wood, false)
-	_box(Vector3(0, 0.12, -4.97), Vector3(11.9, 0.24, 0.06), wood, false)
+		for z: float in [-4.9, 4.9]: _box(Vector3(x, 1.7, z), Vector3(0.3, 3.4, 0.3), trim, false)
+	_box(Vector3(0, 0.12, -4.97), Vector3(11.9, 0.24, 0.06), trim, false)
 	# Door in the south wall and cellar hatch in the floor, both targets of quest markers.
-	_box(Vector3(3.5, 1.1, 4.98), Vector3(1.3, 2.2, 0.08), _material("medieval_wood", 0.9, Color("6a4a2c")), false)
-	_box(Vector3(3.5, 2.28, 4.96), Vector3(1.5, 0.16, 0.12), wood, false)
-	_box(Vector3(-4.0, 0.02, -2.6), Vector3(1.0, 0.04, 1.0), _material("medieval_wood", 0.9, Color("5a3d24")), false)
+	_box(Vector3(3.5, 1.1, 4.98), Vector3(1.3, 2.2, 0.08), _flat(Color("51313a"), 0.9), false)
+	_box(Vector3(3.5, 2.28, 4.96), Vector3(1.5, 0.16, 0.12), trim, false)
+	_box(Vector3(-4.0, 0.02, -2.6), Vector3(1.0, 0.04, 1.0), _flat(Color("51313a"), 0.9), false)
 	var rug := _box(Vector3(0, 0.012, 0.3), Vector3(3.4, 0.02, 4.2), _flat(Color("6e2a2a"), 0.95), false)
 	rug.name = "Rug"
 
@@ -186,8 +190,19 @@ func _flat(color: Color, rough := 0.8) -> StandardMaterial3D:
 	return material
 
 
+func _paint_model(root: Node3D, color: Color) -> void:
+	for mesh in root.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).material_override = _flat(color, 0.92)
+
+
 func _model(model_name: String, position_value: Vector3, yaw := 0.0, scale_value := 1.0, solid_size := Vector3.ZERO) -> Node3D:
-	var scene: PackedScene = load(POLY + model_name + "/" + model_name + "_1k.gltf")
+	var path := KAYKIT_DUNGEON + model_name + ".gltf.glb"
+	if not ResourceLoader.exists(path): path = KAYKIT_ITEMS + model_name + ".gltf"
+	if not ResourceLoader.exists(path): path = POLY + model_name + "/" + model_name + "_1k.gltf"
+	var scene: PackedScene = load(path)
+	if scene == null:
+		push_error("Tavern prop missing: " + model_name)
+		return Node3D.new()
 	var node := scene.instantiate() as Node3D
 	node.position = position_value
 	node.rotation.y = yaw
@@ -198,24 +213,41 @@ func _model(model_name: String, position_value: Vector3, yaw := 0.0, scale_value
 
 
 func _build_furniture() -> void:
-	var counter_wood := _material("medieval_wood", 0.7, Color("8a6a48"))
-	# Brom's counter, shield wall and chest (east side).
+	var counter_wood := _flat(Color("5a3540"), 0.9)
+	var counter_trim := _flat(Color("c17b45"), 0.86)
+	# Brom's counter and a dense little display behind him.
 	_box(Vector3(3.0, 0.5, -2.2), Vector3(3.4, 1.0, 0.9), counter_wood)
-	_box(Vector3(3.0, 1.03, -2.2), Vector3(3.6, 0.08, 1.1), _material("oak_wood_planks", 0.9, Color("c8aa80")), false)
-	_model("kite_shield", Vector3(2.6, 2.0, -4.97), PI, 1.1)
-	_model("kite_shield", Vector3(4.1, 1.9, -4.97), PI, 0.8)
-	_model("treasure_chest", Vector3(4.7, 0.0, -4.2), 0.0, 1.3, Vector3(1.2, 0.8, 0.7))
-	# Tavern floor.
-	for table_position: Vector3 in [Vector3(-1.8, 0, 1.2), Vector3(1.6, 0, 1.8), Vector3(-3.6, 0, 3.0)]:
-		_model("round_wooden_table_01", table_position, randf() * TAU, 1.0, Vector3(1.4, 1.0, 1.4))
-		for k in 3:
-			var angle := k * TAU / 3.0 + table_position.x
-			_model("painted_wooden_stool", table_position + Vector3(cos(angle), 0, sin(angle)) * 1.05, angle + PI * 0.5, 1.0, Vector3(0.4, 0.58, 0.4))
-	# Barrels.
+	_box(Vector3(3.0, 1.03, -2.2), Vector3(3.6, 0.08, 1.1), counter_trim, false)
+	_model("shelves", Vector3(4.65, 1.05, -4.72), PI, 0.86, Vector3(1.0, 1.7, 0.5))
+	_model("bottle_A_labeled_green", Vector3(4.25, 1.16, -2.08), 0.3, 0.26)
+	_model("bottle_A_brown", Vector3(4.7, 1.18, -2.08), -0.2, 0.26)
+	_model("mug_full", Vector3(2.7, 1.13, -2.08), 0.2, 0.16)
+	_model("mug_full", Vector3(3.15, 1.13, -2.08), -0.4, 0.16)
+	# Weapon rack silhouette behind Brom.
+	_model("sword_shield", Vector3(3.0, 1.15, -4.82), PI, 0.78)
+	_model("sword_shield", Vector3(4.25, 1.15, -4.82), PI, 0.62)
+	_model("box_small", Vector3(5.05, 0.2, -4.35), 0.2, 0.7, Vector3(0.8, 0.5, 0.7))
+	_model("crates_stacked", Vector3(-5.0, 0.15, -3.9), -0.2, 0.72, Vector3(0.9, 0.9, 0.9))
+	# Dining tables, candles, mugs and benches.
+	for table_position: Vector3 in [Vector3(-1.8, 0, 1.2), Vector3(1.5, 0, 1.75), Vector3(-3.7, 0, 2.95)]:
+		_model("table_medium_tablecloth_decorated_B", table_position, 0.08, 1.0, Vector3(1.5, 1.0, 1.2))
+		_model("candle_lit", table_position + Vector3(-0.16, 0.95, -0.08), 0.0, 0.32)
+		_model("mug_full", table_position + Vector3(0.26, 0.96, 0.08), 0.6, 0.15)
+		for k in 2:
+			var side := -1.0 if k == 0 else 1.0
+			_model("chair", table_position + Vector3(side * 1.0, 0, 0.05), side * PI * 0.5, 0.85, Vector3(0.55, 0.8, 0.55))
+	# Barrels and a keg cluster the corners.
 	for p: Vector3 in [Vector3(-5.4, 0, 4.2), Vector3(-4.6, 0, 4.4), Vector3(-5.5, 0, 3.3), Vector3(5.4, 0, 3.8), Vector3(5.5, 0, 2.9)]:
-		_model("barrel_03", p, randf() * TAU, 1.0, Vector3(0.65, 0.93, 0.65))
+		_model("barrel_large", p, randf() * TAU, 0.82, Vector3(0.75, 0.95, 0.75))
 	for p: Vector3 in [Vector3(-5.4, 0, -1.4), Vector3(-5.4, 0, -0.5), Vector3(5.4, 0, 0.3)]:
-		_model("wine_barrel_01", p, randf() * TAU, 1.0, Vector3(0.75, 0.87, 0.75))
+		_model("keg", p, randf() * TAU, 0.8, Vector3(0.75, 0.87, 0.75))
+	# A low-poly fireplace anchors the warmest part of the room.
+	var stone := _flat(Color("8b7770"), 0.95)
+	var soot := _flat(Color("241c27"), 1.0)
+	_box(Vector3(-4.55, 0.68, -4.72), Vector3(2.2, 1.45, 0.42), stone, false)
+	_box(Vector3(-4.55, 1.0, -4.5), Vector3(1.18, 1.0, 0.08), soot, false)
+	_box(Vector3(-4.55, 0.22, -4.38), Vector3(1.1, 0.16, 0.34), _flat(Color("613641"), 0.9), false)
+	_model("torch_mounted", Vector3(-4.55, 1.0, -4.36), PI, 0.72)
 
 
 func _build_lights() -> void:
@@ -223,12 +255,13 @@ func _build_lights() -> void:
 	_light_noise.frequency = 0.55
 	var light_index := 0
 	for p: Vector3 in [Vector3(-2.0, 0, 0.8), Vector3(2.4, 0, 1.2), Vector3(0.0, 0, -2.4), Vector3(-3.6, 0, -2.0)]:
-		var hanging := _model("lantern_chandelier_01", Vector3(p.x, 3.42, p.z), 0.0, 1.0)
-		hanging.name = "Chandelier"
+		_box(Vector3(p.x, 3.28, p.z), Vector3(0.08, 0.35, 0.08), _flat(Color("a26c43"), 0.9), false)
+		var hanging := _model("candle_lit", Vector3(p.x, 2.98, p.z), 0.0, 0.42)
+		hanging.name = "HangingCandle"
 		var light := OmniLight3D.new()
-		light.light_color = Color("ffb867")
-		light.light_energy = 2.2
-		light.omni_range = 7.0
+		light.light_color = Color("ffc36a")
+		light.light_energy = 1.65
+		light.omni_range = 6.0
 		light.omni_attenuation = 1.4
 		light.position = Vector3(p.x, 2.7, p.z)
 		light.shadow_enabled = light_index < 2
@@ -315,6 +348,7 @@ func _add_vignette() -> void:
 func _build_npcs_and_surfaces() -> void:
 	# Quest board: the chalkboard's front face is replaced by a live viewport quad.
 	var chalk := _model("standing_chalkboard_01", Vector3(-3.0, 0.0, -3.7), 0.18, 1.5)
+	_paint_model(chalk, Color("704451"))
 	var bottom_left := Vector3(-0.371, 0.3257, 0.2981)
 	var top_right := Vector3(0.398, 1.4357, 0.0622)
 	var up := (top_right - Vector3(0.398, 0.3257, 0.2981)).normalized()
@@ -340,7 +374,7 @@ func _build_npcs_and_surfaces() -> void:
 	mara.rotation.y = 0.4
 	mara.surface = board
 	add_child(mara)
-	_collider(mara.position + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
+	_collider(mara.position + Vector3(0, 0.9, 0), Vector3(0.7, 1.8, 0.7))
 	# Shop sign standing on the counter in front of Brom.
 	shop = TavernSurface.new()
 	shop.name = "ShopSign"
@@ -353,13 +387,14 @@ func _build_npcs_and_surfaces() -> void:
 		{"match": ["weapon", "sword", "best", "attack", "axe", "blade", "dagger", "bow", "armor", "shield", "fight"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
 		{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin", "much"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui", "patch": "res://examples/tavern_3d/recordings/brom_followup_afford.oui"},
 	]
-	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _material("medieval_wood", 0.8, Color("7a5a3a")), false)
+	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _flat(Color("5a3540"), 0.9), false)
 	frame.rotation.x = deg_to_rad(-14.0)
-	_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _material("medieval_wood", 0.8, Color("6a4a2c")), false)
+	_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _flat(Color("a26c43"), 0.9), false)
 	brom = TavernNPC.make("Brom", "Blacksmith", "brom")
-	brom.position = Vector3(3.0, 0.0, -3.45)
+	brom.position = Vector3(4.45, 0.0, -3.45)
 	brom.surface = shop
 	add_child(brom)
+	_collider(brom.position + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8))
 	_surfaces = [board, shop]
 	_xray = OpenUIXRay.new()
 	_xray.attach(board.view, self)

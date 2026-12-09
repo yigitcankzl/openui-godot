@@ -143,6 +143,8 @@ MIT, Copyright (c) 2026 Yigitcan Kizil (see [LICENSE](LICENSE)).
 
 - OpenUI Lang specification and conformance fixtures: MIT, from the OpenUI project (`tests/fixtures/LICENSE.openui`).
 - 3D models and textures in `assets/polyhaven/`: [Poly Haven](https://polyhaven.com), CC0.
+- Stylized tavern models in `assets/kaykit_adventurers/`: [KayKit Character Pack: Adventurers 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) by Kay Lousberg, CC0 1.0 (exact license text in `assets/kaykit_adventurers/LICENSE.txt`).
+- Stylized tavern props in `assets/kaykit_dungeon/`: [KayKit Dungeon Remastered 1.0](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0) by Kay Lousberg, CC0 1.0 (exact license text in `assets/kaykit_dungeon/LICENSE.txt`).
 - Icons in `addons/openui/icons/`: [Lucide](https://lucide.dev), ISC.
 - Tavern fonts in `assets/fonts/`: IM FELL English, IM FELL English SC, Cabin Sketch, and Caveat from [Google Fonts](https://fonts.google.com), SIL Open Font License 1.1 (license files beside each family).
 - Tavern audio in `assets/audio/`: [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) and [Crowded Pub](https://opengameart.org/content/crowded-pub), CC0 1.0 (details in `assets/audio/CREDITS.md`).

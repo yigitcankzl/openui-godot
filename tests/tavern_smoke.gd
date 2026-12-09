@@ -18,6 +18,12 @@ func _run() -> void:
 	root.add_child(scene)
 	for i in 5: await process_frame
 	_check(scene.mara != null and scene.brom != null, "npcs missing")
+	_check(scene.mara.character != null and scene.brom.character != null, "KayKit characters missing")
+	_check(scene.mara.animator != null and scene.brom.animator != null, "character animations missing")
+	_check(scene.mara.animator.has_animation("Idle") and scene.mara.animator.has_animation("Interact"), "Mara animation clips missing")
+	_check(scene.brom.animator.has_animation("Idle") and scene.brom.animator.has_animation("Interact"), "Brom animation clips missing")
+	_check(scene.feedback.find_child("ShopProp_iron_sword", true, false) != null, "real sword prop missing")
+	_check(scene.feedback.find_child("ShopProp_oak_shield", true, false) != null, "real shield prop missing")
 	_check(state.gold == 120, "start gold")
 	# Every recording renders without parse errors and shows a game component.
 	for pair in [[scene.mara, "What work do you have for me?", "QuestCard"], [scene.mara, "Anything dangerous that pays well?", "QuestCard"], [scene.mara, "Something easy and quick?", "QuestCard"], [scene.brom, "What do you have for sale?", "ItemSlot"], [scene.brom, "Show me your best weapons.", "ItemSlot"], [scene.brom, "What can I afford with my gold?", "ItemSlot"]]:
