@@ -1,0 +1,8 @@
+root = Col([heading, row, grid, carousel, popover, divider, spacer], 3)
+heading = Title("Layout", "xl")
+row = Row([Card([Text("Row + Card")], "soft"), Box([Text("Box")], "col", 1, 2, "surface", "md", true)], 2)
+grid = Grid([Card([Text("Grid one")]), Card([Text("Grid two")]), Card([Text("Grid three")])], 3, 120, 2)
+carousel = Carousel([Card([Text("Carousel A")]), Card([Text("Carousel B")]), Card([Text("Carousel C")])], 180, 2)
+popover = Popover("Open popover", [Text("Native collapsible popover content")])
+divider = Divider()
+spacer = Spacer()

@@ -1,0 +1,4 @@
+root = Col([heading, flashcard, celebration], 3)
+heading = Title("Play", "xl")
+flashcard = Flashcard("What engine is this?", "Godot 4.7", "Tap the card")
+celebration = Celebration(true)
