@@ -99,7 +99,7 @@ func _ready() -> void:
 	view.interaction_enabled = true
 	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 0.4), 1.12))
 	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 1.0), 0.46))
-	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.92, TABLE_HEIGHT + 0.02, 0.72), 0.5))
+	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.92, TABLE_HEIGHT + 0.02, 0.72)))
 	# One scale for the whole world: every part is a miniature standing on the table.
 	view.register_anchor("enemy_floor", _anchor("EnemyFloorAnchor", Vector3(0.2, TABLE_HEIGHT + 0.02, 0.3), 0.34))
 	view.register_anchor("board", _anchor("BoardAnchor", Vector3(0, 1.30, -2.28)))
@@ -270,7 +270,8 @@ func _show_prompt_note(message: String) -> void:
 ## Called by the CameraFocus world part. Glances toward a named pose or an anchor.
 func focus_on(target: String, props: Dictionary = {}) -> void:
 	_focus_target = target
-	_focus_props = props
+	_focus_props = props.duplicate()
+	_focus_props.erase("glide")
 	var pose: Dictionary
 	var themed: Variant = view.theme.call("camera_pose", target) if view.theme != null and view.theme.has_method("camera_pose") else null
 	if themed is Dictionary:
@@ -289,7 +290,7 @@ func focus_on(target: String, props: Dictionary = {}) -> void:
 		create_tween().tween_property(_board_light, "light_energy", 3.2 if target == "board" else 0.0, 1.0)
 	_focus_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	for key in ["target", "dist", "pitch", "yaw", "fov"]:
-		_focus_tween.tween_property(self, "cam_" + key, pose[key], 1.25)
+		_focus_tween.tween_property(self, "cam_" + key, pose[key], float(props.get("glide", 1.25)))
 
 
 func _apply_pose(pose: Dictionary, with_look := false) -> void:
@@ -617,7 +618,11 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 	if _xray != null: _xray.header_font = theme.bold_font()
 	_stage_theme = theme
 	if theme.has_method("dress_stage"): theme.call("dress_stage", self)
-	if not _focus_target.is_empty(): focus_on(_focus_target, _focus_props)
+	# a new theme may frame the scene differently; glide there quickly, under the part transition
+	if not _focus_target.is_empty():
+		var props := _focus_props.duplicate()
+		props["glide"] = 0.7
+		focus_on(_focus_target, props)
 
 
 func _style_label(label: Label, font: Font, size: int, color: Color, shadow: Color) -> void:
