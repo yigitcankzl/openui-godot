@@ -1,0 +1,555 @@
+{
+  "chunks": [
+    {
+      "t_ms": 720,
+      "text": "root"
+    },
+    {
+      "t_ms": 767,
+      "text": " ="
+    },
+    {
+      "t_ms": 807,
+      "text": " Area"
+    },
+    {
+      "t_ms": 846,
+      "text": "(["
+    },
+    {
+      "t_ms": 885,
+      "text": "focus"
+    },
+    {
+      "t_ms": 928,
+      "text": ","
+    },
+    {
+      "t_ms": 967,
+      "text": " dragon"
+    },
+    {
+      "t_ms": 1007,
+      "text": ","
+    },
+    {
+      "t_ms": 1047,
+      "text": " dice"
+    },
+    {
+      "t_ms": 1087,
+      "text": ","
+    },
+    {
+      "t_ms": 1128,
+      "text": " say"
+    },
+    {
+      "t_ms": 1168,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1229,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1267,
+      "text": " ="
+    },
+    {
+      "t_ms": 1304,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 1341,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 1377,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1412,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 1447,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 1483,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1522,
+      "text": "state"
+    },
+    {
+      "t_ms": 1561,
+      "text": " ="
+    },
+    {
+      "t_ms": 1598,
+      "text": " Query"
+    },
+    {
+      "t_ms": 1650,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1694,
+      "text": "state"
+    },
+    {
+      "t_ms": 1738,
+      "text": "\","
+    },
+    {
+      "t_ms": 1782,
+      "text": " {},"
+    },
+    {
+      "t_ms": 1826,
+      "text": " {"
+    },
+    {
+      "t_ms": 1869,
+      "text": "en"
+    },
+    {
+      "t_ms": 1913,
+      "text": "emies"
+    },
+    {
+      "t_ms": 1967,
+      "text": ":"
+    },
+    {
+      "t_ms": 2012,
+      "text": " []"
+    },
+    {
+      "t_ms": 2060,
+      "text": "})\n"
+    },
+    {
+      "t_ms": 2108,
+      "text": "f"
+    },
+    {
+      "t_ms": 2149,
+      "text": "lee"
+    },
+    {
+      "t_ms": 2188,
+      "text": "Action"
+    },
+    {
+      "t_ms": 2229,
+      "text": " ="
+    },
+    {
+      "t_ms": 2275,
+      "text": " Action"
+    },
+    {
+      "t_ms": 2315,
+      "text": "(["
+    },
+    {
+      "t_ms": 2354,
+      "text": "@"
+    },
+    {
+      "t_ms": 2393,
+      "text": "Run"
+    },
+    {
+      "t_ms": 2435,
+      "text": "(f"
+    },
+    {
+      "t_ms": 2476,
+      "text": "lee"
+    },
+    {
+      "t_ms": 2529,
+      "text": "),"
+    },
+    {
+      "t_ms": 2574,
+      "text": " @"
+    },
+    {
+      "t_ms": 2619,
+      "text": "Run"
+    },
+    {
+      "t_ms": 2664,
+      "text": "(state"
+    },
+    {
+      "t_ms": 2711,
+      "text": "),"
+    },
+    {
+      "t_ms": 2758,
+      "text": " @"
+    },
+    {
+      "t_ms": 2805,
+      "text": "To"
+    },
+    {
+      "t_ms": 2852,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 2907,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2952,
+      "text": "I"
+    },
+    {
+      "t_ms": 3000,
+      "text": " roll"
+    },
+    {
+      "t_ms": 3041,
+      "text": " the"
+    },
+    {
+      "t_ms": 3081,
+      "text": " dice"
+    },
+    {
+      "t_ms": 3121,
+      "text": " and"
+    },
+    {
+      "t_ms": 3161,
+      "text": " run"
+    },
+    {
+      "t_ms": 3200,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 3241,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 3283,
+      "text": "dragon"
+    },
+    {
+      "t_ms": 3326,
+      "text": " ="
+    },
+    {
+      "t_ms": 3366,
+      "text": " Enemy"
+    },
+    {
+      "t_ms": 3500,
+      "text": "(\""
+    },
+    {
+      "t_ms": 3554,
+      "text": "M"
+    },
+    {
+      "t_ms": 3606,
+      "text": "oss"
+    },
+    {
+      "t_ms": 3656,
+      "text": " Dragon"
+    },
+    {
+      "t_ms": 3706,
+      "text": "\","
+    },
+    {
+      "t_ms": 3757,
+      "text": " \""
+    },
+    {
+      "t_ms": 3809,
+      "text": "dragon"
+    },
+    {
+      "t_ms": 3862,
+      "text": "_m"
+    },
+    {
+      "t_ms": 3906,
+      "text": "oss"
+    },
+    {
+      "t_ms": 3951,
+      "text": "\","
+    },
+    {
+      "t_ms": 3995,
+      "text": " "
+    },
+    {
+      "t_ms": 4049,
+      "text": "1"
+    },
+    {
+      "t_ms": 4094,
+      "text": "5"
+    },
+    {
+      "t_ms": 4139,
+      "text": ","
+    },
+    {
+      "t_ms": 4182,
+      "text": " "
+    },
+    {
+      "t_ms": 4228,
+      "text": "1"
+    },
+    {
+      "t_ms": 4273,
+      "text": "5"
+    },
+    {
+      "t_ms": 4336,
+      "text": ","
+    },
+    {
+      "t_ms": 4387,
+      "text": " flee"
+    },
+    {
+      "t_ms": 4439,
+      "text": "Action"
+    },
+    {
+      "t_ms": 4489,
+      "text": ","
+    },
+    {
+      "t_ms": 4542,
+      "text": " \""
+    },
+    {
+      "t_ms": 4594,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 4646,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 4697,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 4776,
+      "text": "dice"
+    },
+    {
+      "t_ms": 4826,
+      "text": " ="
+    },
+    {
+      "t_ms": 4870,
+      "text": " Dice"
+    },
+    {
+      "t_ms": 5123,
+      "text": "(\""
+    },
+    {
+      "t_ms": 5200,
+      "text": "d"
+    },
+    {
+      "t_ms": 5250,
+      "text": "2"
+    },
+    {
+      "t_ms": 5300,
+      "text": "0"
+    },
+    {
+      "t_ms": 5375,
+      "text": "\","
+    },
+    {
+      "t_ms": 5428,
+      "text": " "
+    },
+    {
+      "t_ms": 5483,
+      "text": "2"
+    },
+    {
+      "t_ms": 5548,
+      "text": ","
+    },
+    {
+      "t_ms": 5600,
+      "text": " flee"
+    },
+    {
+      "t_ms": 5657,
+      "text": "Action"
+    },
+    {
+      "t_ms": 5710,
+      "text": ","
+    },
+    {
+      "t_ms": 5766,
+      "text": " "
+    },
+    {
+      "t_ms": 5823,
+      "text": "1"
+    },
+    {
+      "t_ms": 5872,
+      "text": "9"
+    },
+    {
+      "t_ms": 5920,
+      "text": ","
+    },
+    {
+      "t_ms": 5968,
+      "text": " \""
+    },
+    {
+      "t_ms": 6020,
+      "text": "dice"
+    },
+    {
+      "t_ms": 6070,
+      "text": "_tr"
+    },
+    {
+      "t_ms": 6120,
+      "text": "ay"
+    },
+    {
+      "t_ms": 6168,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 6240,
+      "text": "say"
+    },
+    {
+      "t_ms": 6315,
+      "text": " ="
+    },
+    {
+      "t_ms": 6369,
+      "text": " Say"
+    },
+    {
+      "t_ms": 6425,
+      "text": "(\""
+    },
+    {
+      "t_ms": 6481,
+      "text": "Story"
+    },
+    {
+      "t_ms": 6539,
+      "text": "t"
+    },
+    {
+      "t_ms": 6593,
+      "text": "eller"
+    },
+    {
+      "t_ms": 6648,
+      "text": "\","
+    },
+    {
+      "t_ms": 6708,
+      "text": " \""
+    },
+    {
+      "t_ms": 6754,
+      "text": "The"
+    },
+    {
+      "t_ms": 6804,
+      "text": " moss"
+    },
+    {
+      "t_ms": 6853,
+      "text": " dragon"
+    },
+    {
+      "t_ms": 6907,
+      "text": " blocks"
+    },
+    {
+      "t_ms": 6955,
+      "text": " the"
+    },
+    {
+      "t_ms": 7015,
+      "text": " glass"
+    },
+    {
+      "t_ms": 7063,
+      "text": " bridge"
+    },
+    {
+      "t_ms": 7113,
+      "text": "."
+    },
+    {
+      "t_ms": 7182,
+      "text": " Roll"
+    },
+    {
+      "t_ms": 7238,
+      "text": " to"
+    },
+    {
+      "t_ms": 7294,
+      "text": " flee"
+    },
+    {
+      "t_ms": 7351,
+      "text": ".\","
+    },
+    {
+      "t_ms": 7407,
+      "text": " \""
+    },
+    {
+      "t_ms": 7462,
+      "text": "story"
+    },
+    {
+      "t_ms": 7522,
+      "text": "t"
+    },
+    {
+      "t_ms": 7579,
+      "text": "eller"
+    },
+    {
+      "t_ms": 7640,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-09T21:18:29",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "A moss dragon guards a glass bridge with two dice for an escape."
+}

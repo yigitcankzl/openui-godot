@@ -5,9 +5,11 @@ signal beat_rendered(number: int)
 signal failed(message: String)
 signal model_turn_started(number: int, message: String)
 signal model_turn_finished(number: int, program: String)
+signal recording_loaded(metadata: Dictionary)
 
 const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
 const RECORDINGS := "res://examples/adventure/recordings/"
+const LIVE_RECORDINGS := RECORDINGS + "live/"
 
 var view: OpenUIWorldView
 var state: AdventureState
@@ -19,9 +21,15 @@ var _request_count := 0
 var _flying := false
 var _prefer_flee := false
 var _prefer_riddle := false
+var current_recording_metadata: Dictionary = {}
+var _record_live := true
+var _record_started_ms := 0
+var _record_prompt := ""
+var _record_label := ""
+var _record_chunks: Array[Dictionary] = []
 
 
-func setup(world_view: OpenUIWorldView, adventure_state: AdventureState, force_replay := false) -> void:
+func setup(world_view: OpenUIWorldView, adventure_state: AdventureState, force_replay := false, record_live_session := true) -> void:
 	view = world_view
 	state = adventure_state
 	client.name = "AdventureLLMClient"
@@ -45,6 +53,8 @@ the player has moved on; render the next moment only."""
 	state.changed.connect(view.refresh_queries.call_deferred)
 	session.response_done.connect(_on_response_done)
 	session.failed.connect(func(message: String) -> void: failed.emit(message))
+	client.chunk.connect(_on_record_chunk)
+	_record_live = record_live_session
 	# The default session handler has no knowledge of world-event payloads. Keep the
 	# same follow-up path, but route through the adventure state first.
 	# OpenUISession.bind() installs its generic action handler. Remove every
@@ -69,6 +79,20 @@ func begin(message := "The table is ready. Unroll the map and offer three destin
 	return _ask_beat(message)
 
 
+func free_prompt(message: String) -> bool:
+	var clean := message.strip_edges()
+	if clean.is_empty(): return false
+	if replay != null:
+		var path := _closest_recording(clean)
+		if path.is_empty():
+			failed.emit("No close recorded scene found — a live model is needed for that request.")
+			return false
+		if not _load_replay(path): return false
+	else:
+		_record_label = "free-" + _slug(clean)
+	return _start_turn(clean)
+
+
 func is_replay() -> bool:
 	return replay != null
 
@@ -84,16 +108,17 @@ func _register_tools() -> void:
 
 
 func _on_response_done(_program: String) -> void:
+	_save_recording()
 	beat_rendered.emit(beat)
 	model_turn_finished.emit(_request_count, _program)
 
 
 func _on_world_action(event: Dictionary) -> void:
 	if str(event.get("type", "")) != "continue_conversation": return
-	if replay == null:
+	var world_event: Dictionary = event.get("world_event", {})
+	if replay == null or world_event.has("tool") or bool(world_event.get("via_tool", false)):
 		_on_live_world_action(event)
 		return
-	var world_event: Dictionary = event.get("world_event", {})
 	var action: Variant = world_event.get("action")
 	if not action is Dictionary: return
 	var kind := str(action.get("kind", ""))
@@ -142,12 +167,15 @@ func _on_live_world_action(event: Dictionary) -> void:
 	var action: Variant = world_event.get("action")
 	var kind := tool_name
 	if kind.is_empty() and action is Dictionary: kind = str(action.get("kind", ""))
+	# The clicked map node is authoritative even when a model reuses one travel action.
+	if world_event.has("node") and (kind.is_empty() or kind == "mutation"): kind = "travel"
 	if kind.is_empty(): return
 	var via_tool := bool(world_event.get("via_tool", false))
 	var message := str(event.get("humanFriendlyMessage", kind))
 	match kind:
 		"travel":
 			var node := str(tool_args.get("node", action.get("node", "")) if action is Dictionary else tool_args.get("node", ""))
+			if world_event.has("node"): node = str(world_event.node)
 			var clicked_label := str(world_event.get("label", "")).to_lower()
 			# A card's printed label is the player's intent even if the model reused
 			# one Action definition for several cards.
@@ -173,6 +201,8 @@ func _on_live_world_action(event: Dictionary) -> void:
 				next_message = "The strike buys one breath. Show exactly one Dice scene with a flee Mutation; the physical roll may fail."
 			elif not enemy.is_empty() and int(enemy.get("hp", 1)) <= 0:
 				next_message = "The target falls. Show one tangible loot scene now: an Item and CoinPile with a take_loot Mutation."
+			elif not enemy.is_empty():
+				next_message = "The target still stands. Show one Dice attack scene for the second strike, using the attack Mutation."
 			_queue_live_beat(next_message)
 		"flee":
 			var flee_roll := int(world_event.get("roll", state.last_roll))
@@ -209,29 +239,121 @@ func _deferred_live_beat(message: String) -> void:
 
 func _ask_beat(message: String) -> bool:
 	if replay != null:
-		var path := RECORDINGS + "beat-%d.oui" % beat
+		var path := _newest_beat_recording(beat)
+		if path.is_empty(): path = RECORDINGS + "beat-%d.oui" % beat
 		if not FileAccess.file_exists(path):
 			failed.emit("missing adventure recording: " + path)
 			return false
-		replay.program = FileAccess.get_file_as_string(path)
-	else:
-		# Each live turn is a complete physical scene. OpenUISession normally enters
-		# patch mode after its first answer, which would make the model echo the old
-		# scene instead of replacing it with the next moment.
-		session.current_program = ""
-		# State is sent as structured context below; stale assistant programs make
-		# compatible gateways over-prefer repeating the previous physical scene.
-		session.history.clear()
+		if not _load_replay(path): return false
+	else: _record_label = "beat-%d" % beat
+	return _start_turn(message)
+
+
+func _start_turn(message: String) -> bool:
+	# Every adventure turn replaces the physical scene and must stream through push(),
+	# including timed replays; patch mode buffers chunks until the end.
+	session.current_program = ""
+	session.history.clear()
+	if replay == null:
 		if _request_count > 0:
-			# Recreate the transport between live turns. Some OpenAI-compatible
-			# gateways close a streaming HTTP connection one frame after DONE.
 			client.cancel()
 			client.set_transport(null)
 	_request_count += 1
 	model_turn_started.emit(_request_count, message)
+	_record_prompt = message
+	_record_chunks.clear()
+	_record_started_ms = Time.get_ticks_msec() if replay == null and _record_live else 0
 	var accepted := session.ask(message, {"beat": beat, "state": state.snapshot()})
-	if not accepted: failed.emit("live turn rejected by OpenUISession")
+	if not accepted:
+		_record_started_ms = 0
+		failed.emit("turn rejected by OpenUISession")
 	return accepted
+
+
+func _on_record_chunk(text: String) -> void:
+	if _record_started_ms <= 0: return
+	_record_chunks.append({"t_ms": Time.get_ticks_msec() - _record_started_ms, "text": text})
+
+
+func _save_recording() -> void:
+	if _record_started_ms <= 0 or _record_chunks.is_empty(): return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(LIVE_RECORDINGS))
+	var date := Time.get_datetime_string_from_system(true)
+	var stamp := date.replace("-", "").replace(":", "")
+	var path := LIVE_RECORDINGS + "%s_%s.ouirec" % [stamp, _record_label]
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"model": session.model_name(), "date": date, "prompt": _record_prompt, "chunks": _record_chunks}, "  "))
+	_record_started_ms = 0
+	_record_chunks.clear()
+
+
+func _load_replay(path: String) -> bool:
+	if path.ends_with(".ouirec"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not parsed is Dictionary or not parsed.get("chunks", []) is Array:
+			failed.emit("invalid timed recording: " + path)
+			return false
+		for chunk in parsed.chunks:
+			if not chunk is Dictionary or not chunk.has("t_ms") or not chunk.get("text") is String:
+				failed.emit("invalid timed recording chunk: " + path)
+				return false
+		current_recording_metadata = {"model": str(parsed.get("model", "unknown model")), "date": str(parsed.get("date", "unknown date")), "prompt": str(parsed.get("prompt", "")), "path": path}
+		replay.load_recording(parsed)
+	else:
+		current_recording_metadata = {"model": "recorded-adventure", "date": "bundled", "prompt": "", "path": path}
+		replay.timed_chunks.clear()
+		replay.program = FileAccess.get_file_as_string(path)
+	recording_loaded.emit(current_recording_metadata)
+	return true
+
+
+func _newest_beat_recording(number: int) -> String:
+	var suffix := "_beat-%d.ouirec" % number
+	var matches: Array[String] = []
+	for file in _recording_files():
+		if file.ends_with(suffix): matches.append(file)
+	matches.sort()
+	return LIVE_RECORDINGS + matches[-1] if not matches.is_empty() else ""
+
+
+func _closest_recording(message: String) -> String:
+	var wanted := _words(message)
+	var best := ""
+	var best_score := 0
+	for file in _recording_files():
+		var path := LIVE_RECORDINGS + file
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not parsed is Dictionary: continue
+		var have := _words(str(parsed.get("prompt", "")))
+		var score := 0
+		for word in wanted:
+			if have.has(word): score += 1
+		if score > best_score:
+			best_score = score
+			best = path
+	return best
+
+
+func _recording_files() -> Array[String]:
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(LIVE_RECORDINGS)): return []
+	var files: Array[String] = []
+	for file in DirAccess.get_files_at(ProjectSettings.globalize_path(LIVE_RECORDINGS)):
+		if str(file).ends_with(".ouirec"): files.append(str(file))
+	return files
+
+
+func _words(text: String) -> Array[String]:
+	var words: Array[String] = []
+	for raw in text.to_lower().split(" "):
+		var word := str(raw).strip_edges().replace(",", "").replace(".", "").replace(";", "").replace(":", "")
+		if word.length() >= 4 and not words.has(word): words.append(word)
+	return words
+
+
+func _slug(text: String) -> String:
+	var words := _words(text)
+	return "request" if words.is_empty() else "-".join(words.slice(0, mini(4, words.size())))
 
 
 ## The relic and the purse fly into the corner HUD before the next beat is asked for.

@@ -1,0 +1,491 @@
+{
+  "chunks": [
+    {
+      "t_ms": 710,
+      "text": "root"
+    },
+    {
+      "t_ms": 758,
+      "text": " ="
+    },
+    {
+      "t_ms": 762,
+      "text": " Area"
+    },
+    {
+      "t_ms": 806,
+      "text": "(["
+    },
+    {
+      "t_ms": 847,
+      "text": "focus"
+    },
+    {
+      "t_ms": 887,
+      "text": ","
+    },
+    {
+      "t_ms": 927,
+      "text": " note"
+    },
+    {
+      "t_ms": 965,
+      "text": ","
+    },
+    {
+      "t_ms": 1001,
+      "text": " say"
+    },
+    {
+      "t_ms": 1036,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1095,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1134,
+      "text": " ="
+    },
+    {
+      "t_ms": 1171,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 1209,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 1250,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1289,
+      "text": "board"
+    },
+    {
+      "t_ms": 1329,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1368,
+      "text": "accept"
+    },
+    {
+      "t_ms": 1425,
+      "text": " ="
+    },
+    {
+      "t_ms": 1470,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 1514,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1558,
+      "text": "accept"
+    },
+    {
+      "t_ms": 1603,
+      "text": "_quest"
+    },
+    {
+      "t_ms": 1649,
+      "text": "\","
+    },
+    {
+      "t_ms": 1694,
+      "text": " {"
+    },
+    {
+      "t_ms": 1740,
+      "text": "id"
+    },
+    {
+      "t_ms": 1787,
+      "text": ":"
+    },
+    {
+      "t_ms": 1842,
+      "text": " \""
+    },
+    {
+      "t_ms": 1889,
+      "text": "old"
+    },
+    {
+      "t_ms": 1930,
+      "text": "_keep"
+    },
+    {
+      "t_ms": 1970,
+      "text": "_de"
+    },
+    {
+      "t_ms": 2011,
+      "text": "bt"
+    },
+    {
+      "t_ms": 2050,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 2091,
+      "text": "accept"
+    },
+    {
+      "t_ms": 2135,
+      "text": "Action"
+    },
+    {
+      "t_ms": 2172,
+      "text": " ="
+    },
+    {
+      "t_ms": 2212,
+      "text": " Action"
+    },
+    {
+      "t_ms": 2252,
+      "text": "(["
+    },
+    {
+      "t_ms": 2304,
+      "text": "@"
+    },
+    {
+      "t_ms": 2347,
+      "text": "Run"
+    },
+    {
+      "t_ms": 2392,
+      "text": "("
+    },
+    {
+      "t_ms": 2435,
+      "text": "accept"
+    },
+    {
+      "t_ms": 2481,
+      "text": "),"
+    },
+    {
+      "t_ms": 2526,
+      "text": " @"
+    },
+    {
+      "t_ms": 2572,
+      "text": "To"
+    },
+    {
+      "t_ms": 2617,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 2666,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2713,
+      "text": "I"
+    },
+    {
+      "t_ms": 2760,
+      "text": " take"
+    },
+    {
+      "t_ms": 2798,
+      "text": " the"
+    },
+    {
+      "t_ms": 2842,
+      "text": " quest"
+    },
+    {
+      "t_ms": 2880,
+      "text": " from"
+    },
+    {
+      "t_ms": 2920,
+      "text": " the"
+    },
+    {
+      "t_ms": 2959,
+      "text": " board"
+    },
+    {
+      "t_ms": 2998,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 3037,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 3078,
+      "text": "note"
+    },
+    {
+      "t_ms": 3120,
+      "text": " ="
+    },
+    {
+      "t_ms": 3175,
+      "text": " Note"
+    },
+    {
+      "t_ms": 3221,
+      "text": "(\""
+    },
+    {
+      "t_ms": 3267,
+      "text": "The"
+    },
+    {
+      "t_ms": 3313,
+      "text": " Keep"
+    },
+    {
+      "t_ms": 3361,
+      "text": "'s"
+    },
+    {
+      "t_ms": 3408,
+      "text": " Last"
+    },
+    {
+      "t_ms": 3456,
+      "text": " Bell"
+    },
+    {
+      "t_ms": 3503,
+      "text": "\","
+    },
+    {
+      "t_ms": 3788,
+      "text": " \""
+    },
+    {
+      "t_ms": 3905,
+      "text": "Return"
+    },
+    {
+      "t_ms": 3969,
+      "text": " the"
+    },
+    {
+      "t_ms": 4013,
+      "text": " stolen"
+    },
+    {
+      "t_ms": 4058,
+      "text": " bell"
+    },
+    {
+      "t_ms": 4104,
+      "text": " to"
+    },
+    {
+      "t_ms": 4160,
+      "text": " the"
+    },
+    {
+      "t_ms": 4204,
+      "text": " chapel"
+    },
+    {
+      "t_ms": 4251,
+      "text": " before"
+    },
+    {
+      "t_ms": 4297,
+      "text": " moon"
+    },
+    {
+      "t_ms": 4358,
+      "text": "rise"
+    },
+    {
+      "t_ms": 4438,
+      "text": ".\","
+    },
+    {
+      "t_ms": 4491,
+      "text": " \""
+    },
+    {
+      "t_ms": 4564,
+      "text": "2"
+    },
+    {
+      "t_ms": 4644,
+      "text": "5"
+    },
+    {
+      "t_ms": 4698,
+      "text": " gold"
+    },
+    {
+      "t_ms": 4748,
+      "text": "\","
+    },
+    {
+      "t_ms": 4798,
+      "text": " \""
+    },
+    {
+      "t_ms": 4855,
+      "text": "Quest"
+    },
+    {
+      "t_ms": 4917,
+      "text": "\","
+    },
+    {
+      "t_ms": 4986,
+      "text": " accept"
+    },
+    {
+      "t_ms": 5052,
+      "text": "Action"
+    },
+    {
+      "t_ms": 5120,
+      "text": ","
+    },
+    {
+      "t_ms": 5184,
+      "text": " \""
+    },
+    {
+      "t_ms": 5251,
+      "text": "board"
+    },
+    {
+      "t_ms": 5392,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 5537,
+      "text": "say"
+    },
+    {
+      "t_ms": 5630,
+      "text": " ="
+    },
+    {
+      "t_ms": 5715,
+      "text": " Say"
+    },
+    {
+      "t_ms": 5817,
+      "text": "(\""
+    },
+    {
+      "t_ms": 5885,
+      "text": "Story"
+    },
+    {
+      "t_ms": 5965,
+      "text": "t"
+    },
+    {
+      "t_ms": 6033,
+      "text": "eller"
+    },
+    {
+      "t_ms": 6108,
+      "text": "\","
+    },
+    {
+      "t_ms": 6178,
+      "text": " \""
+    },
+    {
+      "t_ms": 6289,
+      "text": "A"
+    },
+    {
+      "t_ms": 6433,
+      "text": " damp"
+    },
+    {
+      "t_ms": 6522,
+      "text": " parchment"
+    },
+    {
+      "t_ms": 6573,
+      "text": " lies"
+    },
+    {
+      "t_ms": 6623,
+      "text": " on"
+    },
+    {
+      "t_ms": 6677,
+      "text": " the"
+    },
+    {
+      "t_ms": 6720,
+      "text": " board"
+    },
+    {
+      "t_ms": 6764,
+      "text": ","
+    },
+    {
+      "t_ms": 6811,
+      "text": " ink"
+    },
+    {
+      "t_ms": 6854,
+      "text": "ed"
+    },
+    {
+      "t_ms": 6898,
+      "text": " with"
+    },
+    {
+      "t_ms": 6941,
+      "text": " a"
+    },
+    {
+      "t_ms": 6984,
+      "text": " new"
+    },
+    {
+      "t_ms": 7029,
+      "text": " duty"
+    },
+    {
+      "t_ms": 7071,
+      "text": ".\","
+    },
+    {
+      "t_ms": 7134,
+      "text": " \""
+    },
+    {
+      "t_ms": 7182,
+      "text": "story"
+    },
+    {
+      "t_ms": 7234,
+      "text": "t"
+    },
+    {
+      "t_ms": 7281,
+      "text": "eller"
+    },
+    {
+      "t_ms": 7334,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-09T21:18:14",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "I take the loot. Show a single quest Note on the board now with an accept_quest Mutation."
+}

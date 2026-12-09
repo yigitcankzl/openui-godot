@@ -1,0 +1,755 @@
+{
+  "chunks": [
+    {
+      "t_ms": 1405,
+      "text": "root"
+    },
+    {
+      "t_ms": 1429,
+      "text": " ="
+    },
+    {
+      "t_ms": 1453,
+      "text": " Area"
+    },
+    {
+      "t_ms": 1474,
+      "text": "(["
+    },
+    {
+      "t_ms": 1510,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1544,
+      "text": ","
+    },
+    {
+      "t_ms": 1575,
+      "text": " w"
+    },
+    {
+      "t_ms": 1605,
+      "text": "arden"
+    },
+    {
+      "t_ms": 1635,
+      "text": ","
+    },
+    {
+      "t_ms": 1666,
+      "text": " st"
+    },
+    {
+      "t_ms": 1697,
+      "text": "alker"
+    },
+    {
+      "t_ms": 1728,
+      "text": ","
+    },
+    {
+      "t_ms": 1757,
+      "text": " dice"
+    },
+    {
+      "t_ms": 1788,
+      "text": ","
+    },
+    {
+      "t_ms": 1819,
+      "text": " say"
+    },
+    {
+      "t_ms": 1850,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1893,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1928,
+      "text": " ="
+    },
+    {
+      "t_ms": 1956,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 1979,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 2006,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2031,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 2057,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 2082,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 2108,
+      "text": "state"
+    },
+    {
+      "t_ms": 2135,
+      "text": " ="
+    },
+    {
+      "t_ms": 2160,
+      "text": " Query"
+    },
+    {
+      "t_ms": 2187,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2211,
+      "text": "state"
+    },
+    {
+      "t_ms": 2236,
+      "text": "\","
+    },
+    {
+      "t_ms": 2263,
+      "text": " {},"
+    },
+    {
+      "t_ms": 2290,
+      "text": " {"
+    },
+    {
+      "t_ms": 2315,
+      "text": "en"
+    },
+    {
+      "t_ms": 2341,
+      "text": "emies"
+    },
+    {
+      "t_ms": 2384,
+      "text": ":"
+    },
+    {
+      "t_ms": 2417,
+      "text": " []"
+    },
+    {
+      "t_ms": 2452,
+      "text": "})\n"
+    },
+    {
+      "t_ms": 2491,
+      "text": "escape"
+    },
+    {
+      "t_ms": 2528,
+      "text": " ="
+    },
+    {
+      "t_ms": 2561,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 2594,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2636,
+      "text": "f"
+    },
+    {
+      "t_ms": 2670,
+      "text": "lee"
+    },
+    {
+      "t_ms": 2705,
+      "text": "\","
+    },
+    {
+      "t_ms": 2742,
+      "text": " {"
+    },
+    {
+      "t_ms": 2777,
+      "text": "target"
+    },
+    {
+      "t_ms": 2811,
+      "text": ":"
+    },
+    {
+      "t_ms": 2841,
+      "text": " \""
+    },
+    {
+      "t_ms": 2868,
+      "text": "s"
+    },
+    {
+      "t_ms": 2896,
+      "text": "keleton"
+    },
+    {
+      "t_ms": 2924,
+      "text": "_a"
+    },
+    {
+      "t_ms": 2951,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 2981,
+      "text": "escape"
+    },
+    {
+      "t_ms": 3011,
+      "text": "Action"
+    },
+    {
+      "t_ms": 3037,
+      "text": " ="
+    },
+    {
+      "t_ms": 3066,
+      "text": " Action"
+    },
+    {
+      "t_ms": 3095,
+      "text": "(["
+    },
+    {
+      "t_ms": 3124,
+      "text": "@"
+    },
+    {
+      "t_ms": 3153,
+      "text": "Run"
+    },
+    {
+      "t_ms": 3182,
+      "text": "("
+    },
+    {
+      "t_ms": 3213,
+      "text": "escape"
+    },
+    {
+      "t_ms": 3264,
+      "text": "),"
+    },
+    {
+      "t_ms": 3298,
+      "text": " @"
+    },
+    {
+      "t_ms": 3333,
+      "text": "Run"
+    },
+    {
+      "t_ms": 3367,
+      "text": "(state"
+    },
+    {
+      "t_ms": 3402,
+      "text": "),"
+    },
+    {
+      "t_ms": 3440,
+      "text": " @"
+    },
+    {
+      "t_ms": 3479,
+      "text": "To"
+    },
+    {
+      "t_ms": 3518,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 3556,
+      "text": "(\""
+    },
+    {
+      "t_ms": 3593,
+      "text": "I"
+    },
+    {
+      "t_ms": 3631,
+      "text": " leap"
+    },
+    {
+      "t_ms": 3669,
+      "text": " for"
+    },
+    {
+      "t_ms": 3711,
+      "text": " the"
+    },
+    {
+      "t_ms": 3747,
+      "text": " bank"
+    },
+    {
+      "t_ms": 3777,
+      "text": " as"
+    },
+    {
+      "t_ms": 3807,
+      "text": " the"
+    },
+    {
+      "t_ms": 3837,
+      "text": " die"
+    },
+    {
+      "t_ms": 3868,
+      "text": " turns"
+    },
+    {
+      "t_ms": 3898,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 3928,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 3964,
+      "text": "ward"
+    },
+    {
+      "t_ms": 3996,
+      "text": "en"
+    },
+    {
+      "t_ms": 4026,
+      "text": " ="
+    },
+    {
+      "t_ms": 4057,
+      "text": " Enemy"
+    },
+    {
+      "t_ms": 4130,
+      "text": "(\""
+    },
+    {
+      "t_ms": 4192,
+      "text": "Marsh"
+    },
+    {
+      "t_ms": 4233,
+      "text": " W"
+    },
+    {
+      "t_ms": 4272,
+      "text": "arden"
+    },
+    {
+      "t_ms": 4313,
+      "text": "\","
+    },
+    {
+      "t_ms": 4351,
+      "text": " \""
+    },
+    {
+      "t_ms": 4389,
+      "text": "s"
+    },
+    {
+      "t_ms": 4428,
+      "text": "keleton"
+    },
+    {
+      "t_ms": 4465,
+      "text": "_war"
+    },
+    {
+      "t_ms": 4505,
+      "text": "rior"
+    },
+    {
+      "t_ms": 4546,
+      "text": "\","
+    },
+    {
+      "t_ms": 4591,
+      "text": " "
+    },
+    {
+      "t_ms": 4623,
+      "text": "8"
+    },
+    {
+      "t_ms": 4656,
+      "text": ","
+    },
+    {
+      "t_ms": 4693,
+      "text": " "
+    },
+    {
+      "t_ms": 4751,
+      "text": "8"
+    },
+    {
+      "t_ms": 4786,
+      "text": ","
+    },
+    {
+      "t_ms": 4819,
+      "text": " escape"
+    },
+    {
+      "t_ms": 4851,
+      "text": "Action"
+    },
+    {
+      "t_ms": 4885,
+      "text": ","
+    },
+    {
+      "t_ms": 4918,
+      "text": " \""
+    },
+    {
+      "t_ms": 4951,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 4985,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 5036,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 5092,
+      "text": "st"
+    },
+    {
+      "t_ms": 5139,
+      "text": "alker"
+    },
+    {
+      "t_ms": 5184,
+      "text": " ="
+    },
+    {
+      "t_ms": 5226,
+      "text": " Enemy"
+    },
+    {
+      "t_ms": 5499,
+      "text": "(\""
+    },
+    {
+      "t_ms": 5549,
+      "text": "Re"
+    },
+    {
+      "t_ms": 5592,
+      "text": "ed"
+    },
+    {
+      "t_ms": 5643,
+      "text": " St"
+    },
+    {
+      "t_ms": 5682,
+      "text": "alker"
+    },
+    {
+      "t_ms": 5719,
+      "text": "\","
+    },
+    {
+      "t_ms": 5754,
+      "text": " \""
+    },
+    {
+      "t_ms": 5790,
+      "text": "s"
+    },
+    {
+      "t_ms": 5834,
+      "text": "keleton"
+    },
+    {
+      "t_ms": 5867,
+      "text": "_min"
+    },
+    {
+      "t_ms": 5903,
+      "text": "ion"
+    },
+    {
+      "t_ms": 5938,
+      "text": "\","
+    },
+    {
+      "t_ms": 5972,
+      "text": " "
+    },
+    {
+      "t_ms": 6005,
+      "text": "8"
+    },
+    {
+      "t_ms": 6061,
+      "text": ","
+    },
+    {
+      "t_ms": 6102,
+      "text": " "
+    },
+    {
+      "t_ms": 6147,
+      "text": "8"
+    },
+    {
+      "t_ms": 6191,
+      "text": ","
+    },
+    {
+      "t_ms": 6234,
+      "text": " escape"
+    },
+    {
+      "t_ms": 6277,
+      "text": "Action"
+    },
+    {
+      "t_ms": 6324,
+      "text": ","
+    },
+    {
+      "t_ms": 6368,
+      "text": " \""
+    },
+    {
+      "t_ms": 6413,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 6459,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 6514,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 6561,
+      "text": "dice"
+    },
+    {
+      "t_ms": 6603,
+      "text": " ="
+    },
+    {
+      "t_ms": 6638,
+      "text": " Dice"
+    },
+    {
+      "t_ms": 6736,
+      "text": "(\""
+    },
+    {
+      "t_ms": 7563,
+      "text": "d"
+    },
+    {
+      "t_ms": 7621,
+      "text": "2"
+    },
+    {
+      "t_ms": 7685,
+      "text": "0"
+    },
+    {
+      "t_ms": 7737,
+      "text": "\","
+    },
+    {
+      "t_ms": 7781,
+      "text": " "
+    },
+    {
+      "t_ms": 7827,
+      "text": "1"
+    },
+    {
+      "t_ms": 7872,
+      "text": ","
+    },
+    {
+      "t_ms": 7914,
+      "text": " escape"
+    },
+    {
+      "t_ms": 7962,
+      "text": "Action"
+    },
+    {
+      "t_ms": 8005,
+      "text": ","
+    },
+    {
+      "t_ms": 8048,
+      "text": " "
+    },
+    {
+      "t_ms": 8102,
+      "text": "1"
+    },
+    {
+      "t_ms": 8140,
+      "text": "9"
+    },
+    {
+      "t_ms": 8178,
+      "text": ","
+    },
+    {
+      "t_ms": 8216,
+      "text": " \""
+    },
+    {
+      "t_ms": 8258,
+      "text": "dice"
+    },
+    {
+      "t_ms": 8298,
+      "text": "_tr"
+    },
+    {
+      "t_ms": 8339,
+      "text": "ay"
+    },
+    {
+      "t_ms": 8378,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 8447,
+      "text": "say"
+    },
+    {
+      "t_ms": 8498,
+      "text": " ="
+    },
+    {
+      "t_ms": 8564,
+      "text": " Say"
+    },
+    {
+      "t_ms": 8608,
+      "text": "(\""
+    },
+    {
+      "t_ms": 8653,
+      "text": "Story"
+    },
+    {
+      "t_ms": 8703,
+      "text": "t"
+    },
+    {
+      "t_ms": 8749,
+      "text": "eller"
+    },
+    {
+      "t_ms": 8797,
+      "text": "\","
+    },
+    {
+      "t_ms": 8863,
+      "text": " \""
+    },
+    {
+      "t_ms": 8935,
+      "text": "Two"
+    },
+    {
+      "t_ms": 8992,
+      "text": " bones"
+    },
+    {
+      "t_ms": 9034,
+      "text": " claw"
+    },
+    {
+      "t_ms": 9083,
+      "text": " up"
+    },
+    {
+      "t_ms": 9122,
+      "text": " from"
+    },
+    {
+      "t_ms": 9181,
+      "text": " the"
+    },
+    {
+      "t_ms": 9219,
+      "text": " flood"
+    },
+    {
+      "t_ms": 9262,
+      "text": "."
+    },
+    {
+      "t_ms": 9305,
+      "text": " Roll"
+    },
+    {
+      "t_ms": 9345,
+      "text": " to"
+    },
+    {
+      "t_ms": 9415,
+      "text": " escape"
+    },
+    {
+      "t_ms": 9465,
+      "text": ".\","
+    },
+    {
+      "t_ms": 9519,
+      "text": " \""
+    },
+    {
+      "t_ms": 9572,
+      "text": "story"
+    },
+    {
+      "t_ms": 9622,
+      "text": "t"
+    },
+    {
+      "t_ms": 9673,
+      "text": "eller"
+    },
+    {
+      "t_ms": 9724,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-09T21:19:24",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "Two skeleton sentries rise from a flooded bridge with one die to escape."
+}

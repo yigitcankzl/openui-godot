@@ -1,0 +1,1079 @@
+{
+  "chunks": [
+    {
+      "t_ms": 1250,
+      "text": "root"
+    },
+    {
+      "t_ms": 1273,
+      "text": " ="
+    },
+    {
+      "t_ms": 1295,
+      "text": " Area"
+    },
+    {
+      "t_ms": 1319,
+      "text": "(["
+    },
+    {
+      "t_ms": 1343,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1366,
+      "text": ","
+    },
+    {
+      "t_ms": 1390,
+      "text": " keep"
+    },
+    {
+      "t_ms": 1414,
+      "text": ","
+    },
+    {
+      "t_ms": 1436,
+      "text": " road"
+    },
+    {
+      "t_ms": 1461,
+      "text": ","
+    },
+    {
+      "t_ms": 1486,
+      "text": " cave"
+    },
+    {
+      "t_ms": 1526,
+      "text": ","
+    },
+    {
+      "t_ms": 1558,
+      "text": " say"
+    },
+    {
+      "t_ms": 1589,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1632,
+      "text": "focus"
+    },
+    {
+      "t_ms": 1668,
+      "text": " ="
+    },
+    {
+      "t_ms": 1699,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 1731,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 1764,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1796,
+      "text": "table"
+    },
+    {
+      "t_ms": 1828,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1870,
+      "text": "state"
+    },
+    {
+      "t_ms": 1906,
+      "text": " ="
+    },
+    {
+      "t_ms": 1939,
+      "text": " Query"
+    },
+    {
+      "t_ms": 1969,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1995,
+      "text": "state"
+    },
+    {
+      "t_ms": 2021,
+      "text": "\","
+    },
+    {
+      "t_ms": 2046,
+      "text": " {},"
+    },
+    {
+      "t_ms": 2073,
+      "text": " {"
+    },
+    {
+      "t_ms": 2098,
+      "text": "location"
+    },
+    {
+      "t_ms": 2124,
+      "text": ":"
+    },
+    {
+      "t_ms": 2151,
+      "text": " \""
+    },
+    {
+      "t_ms": 2176,
+      "text": "t"
+    },
+    {
+      "t_ms": 2203,
+      "text": "avern"
+    },
+    {
+      "t_ms": 2229,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 2258,
+      "text": "go"
+    },
+    {
+      "t_ms": 2287,
+      "text": "Keep"
+    },
+    {
+      "t_ms": 2314,
+      "text": " ="
+    },
+    {
+      "t_ms": 2341,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 2372,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2417,
+      "text": "travel"
+    },
+    {
+      "t_ms": 2451,
+      "text": "\","
+    },
+    {
+      "t_ms": 2487,
+      "text": " {"
+    },
+    {
+      "t_ms": 2520,
+      "text": "node"
+    },
+    {
+      "t_ms": 2554,
+      "text": ":"
+    },
+    {
+      "t_ms": 2588,
+      "text": " \""
+    },
+    {
+      "t_ms": 2632,
+      "text": "old"
+    },
+    {
+      "t_ms": 2665,
+      "text": "_keep"
+    },
+    {
+      "t_ms": 2699,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 2739,
+      "text": "go"
+    },
+    {
+      "t_ms": 2779,
+      "text": "Road"
+    },
+    {
+      "t_ms": 2819,
+      "text": " ="
+    },
+    {
+      "t_ms": 2859,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 2887,
+      "text": "(\""
+    },
+    {
+      "t_ms": 2921,
+      "text": "travel"
+    },
+    {
+      "t_ms": 2949,
+      "text": "\","
+    },
+    {
+      "t_ms": 2976,
+      "text": " {"
+    },
+    {
+      "t_ms": 3014,
+      "text": "node"
+    },
+    {
+      "t_ms": 3041,
+      "text": ":"
+    },
+    {
+      "t_ms": 3068,
+      "text": " \""
+    },
+    {
+      "t_ms": 3094,
+      "text": "river"
+    },
+    {
+      "t_ms": 3130,
+      "text": "_"
+    },
+    {
+      "t_ms": 3158,
+      "text": "road"
+    },
+    {
+      "t_ms": 3185,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 3220,
+      "text": "go"
+    },
+    {
+      "t_ms": 3251,
+      "text": "C"
+    },
+    {
+      "t_ms": 3256,
+      "text": "ave"
+    },
+    {
+      "t_ms": 3261,
+      "text": " ="
+    },
+    {
+      "t_ms": 3266,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 3320,
+      "text": "(\""
+    },
+    {
+      "t_ms": 3354,
+      "text": "travel"
+    },
+    {
+      "t_ms": 3388,
+      "text": "\","
+    },
+    {
+      "t_ms": 3395,
+      "text": " {"
+    },
+    {
+      "t_ms": 3433,
+      "text": "node"
+    },
+    {
+      "t_ms": 3478,
+      "text": ":"
+    },
+    {
+      "t_ms": 3512,
+      "text": " \""
+    },
+    {
+      "t_ms": 3546,
+      "text": "m"
+    },
+    {
+      "t_ms": 3582,
+      "text": "ire"
+    },
+    {
+      "t_ms": 3616,
+      "text": "_c"
+    },
+    {
+      "t_ms": 3651,
+      "text": "ave"
+    },
+    {
+      "t_ms": 3685,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 3725,
+      "text": "keep"
+    },
+    {
+      "t_ms": 3756,
+      "text": "Action"
+    },
+    {
+      "t_ms": 3785,
+      "text": " ="
+    },
+    {
+      "t_ms": 3815,
+      "text": " Action"
+    },
+    {
+      "t_ms": 3845,
+      "text": "(["
+    },
+    {
+      "t_ms": 3874,
+      "text": "@"
+    },
+    {
+      "t_ms": 3904,
+      "text": "Run"
+    },
+    {
+      "t_ms": 3933,
+      "text": "(go"
+    },
+    {
+      "t_ms": 3971,
+      "text": "Keep"
+    },
+    {
+      "t_ms": 4001,
+      "text": "),"
+    },
+    {
+      "t_ms": 4030,
+      "text": " @"
+    },
+    {
+      "t_ms": 4060,
+      "text": "Run"
+    },
+    {
+      "t_ms": 4091,
+      "text": "(state"
+    },
+    {
+      "t_ms": 4121,
+      "text": "),"
+    },
+    {
+      "t_ms": 4173,
+      "text": " @"
+    },
+    {
+      "t_ms": 4212,
+      "text": "To"
+    },
+    {
+      "t_ms": 4250,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 4287,
+      "text": "(\""
+    },
+    {
+      "t_ms": 4325,
+      "text": "I"
+    },
+    {
+      "t_ms": 4363,
+      "text": " head"
+    },
+    {
+      "t_ms": 4401,
+      "text": " for"
+    },
+    {
+      "t_ms": 4438,
+      "text": " the"
+    },
+    {
+      "t_ms": 4491,
+      "text": " Old"
+    },
+    {
+      "t_ms": 4528,
+      "text": " Keep"
+    },
+    {
+      "t_ms": 4567,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 4610,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 4646,
+      "text": "road"
+    },
+    {
+      "t_ms": 4681,
+      "text": "Action"
+    },
+    {
+      "t_ms": 4712,
+      "text": " ="
+    },
+    {
+      "t_ms": 4744,
+      "text": " Action"
+    },
+    {
+      "t_ms": 4774,
+      "text": "(["
+    },
+    {
+      "t_ms": 4779,
+      "text": "@"
+    },
+    {
+      "t_ms": 4817,
+      "text": "Run"
+    },
+    {
+      "t_ms": 4848,
+      "text": "(go"
+    },
+    {
+      "t_ms": 4879,
+      "text": "Road"
+    },
+    {
+      "t_ms": 4911,
+      "text": "),"
+    },
+    {
+      "t_ms": 4944,
+      "text": " @"
+    },
+    {
+      "t_ms": 4975,
+      "text": "Run"
+    },
+    {
+      "t_ms": 4980,
+      "text": "(state"
+    },
+    {
+      "t_ms": 5040,
+      "text": "),"
+    },
+    {
+      "t_ms": 5051,
+      "text": " @"
+    },
+    {
+      "t_ms": 5060,
+      "text": "To"
+    },
+    {
+      "t_ms": 5113,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 5122,
+      "text": "(\""
+    },
+    {
+      "t_ms": 5130,
+      "text": "I"
+    },
+    {
+      "t_ms": 5187,
+      "text": " take"
+    },
+    {
+      "t_ms": 5197,
+      "text": " the"
+    },
+    {
+      "t_ms": 5206,
+      "text": " River"
+    },
+    {
+      "t_ms": 5217,
+      "text": " Road"
+    },
+    {
+      "t_ms": 5228,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 5299,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 5349,
+      "text": "c"
+    },
+    {
+      "t_ms": 5411,
+      "text": "ave"
+    },
+    {
+      "t_ms": 5457,
+      "text": "Action"
+    },
+    {
+      "t_ms": 5489,
+      "text": " ="
+    },
+    {
+      "t_ms": 5522,
+      "text": " Action"
+    },
+    {
+      "t_ms": 5555,
+      "text": "(["
+    },
+    {
+      "t_ms": 5589,
+      "text": "@"
+    },
+    {
+      "t_ms": 5622,
+      "text": "Run"
+    },
+    {
+      "t_ms": 5656,
+      "text": "(go"
+    },
+    {
+      "t_ms": 5689,
+      "text": "C"
+    },
+    {
+      "t_ms": 5723,
+      "text": "ave"
+    },
+    {
+      "t_ms": 5757,
+      "text": "),"
+    },
+    {
+      "t_ms": 5791,
+      "text": " @"
+    },
+    {
+      "t_ms": 5825,
+      "text": "Run"
+    },
+    {
+      "t_ms": 5884,
+      "text": "(state"
+    },
+    {
+      "t_ms": 5925,
+      "text": "),"
+    },
+    {
+      "t_ms": 5967,
+      "text": " @"
+    },
+    {
+      "t_ms": 6010,
+      "text": "To"
+    },
+    {
+      "t_ms": 6051,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 6111,
+      "text": "(\""
+    },
+    {
+      "t_ms": 6152,
+      "text": "I"
+    },
+    {
+      "t_ms": 6194,
+      "text": " enter"
+    },
+    {
+      "t_ms": 6235,
+      "text": " the"
+    },
+    {
+      "t_ms": 6278,
+      "text": " M"
+    },
+    {
+      "t_ms": 6328,
+      "text": "ire"
+    },
+    {
+      "t_ms": 6361,
+      "text": " Cave"
+    },
+    {
+      "t_ms": 6396,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 6431,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 6477,
+      "text": "keep"
+    },
+    {
+      "t_ms": 6520,
+      "text": " ="
+    },
+    {
+      "t_ms": 6556,
+      "text": " Choice"
+    },
+    {
+      "t_ms": 6614,
+      "text": "Card"
+    },
+    {
+      "t_ms": 6654,
+      "text": "(\""
+    },
+    {
+      "t_ms": 6662,
+      "text": "Old"
+    },
+    {
+      "t_ms": 6671,
+      "text": " Keep"
+    },
+    {
+      "t_ms": 6680,
+      "text": "\","
+    },
+    {
+      "t_ms": 6690,
+      "text": " \""
+    },
+    {
+      "t_ms": 6699,
+      "text": "Cr"
+    },
+    {
+      "t_ms": 6708,
+      "text": "umbled"
+    },
+    {
+      "t_ms": 6718,
+      "text": " stones"
+    },
+    {
+      "t_ms": 6824,
+      "text": " under"
+    },
+    {
+      "t_ms": 6887,
+      "text": " a"
+    },
+    {
+      "t_ms": 6932,
+      "text": " blood"
+    },
+    {
+      "t_ms": 6977,
+      "text": " moon"
+    },
+    {
+      "t_ms": 7023,
+      "text": ".\","
+    },
+    {
+      "t_ms": 7068,
+      "text": " \""
+    },
+    {
+      "t_ms": 7110,
+      "text": "moon"
+    },
+    {
+      "t_ms": 7154,
+      "text": "\","
+    },
+    {
+      "t_ms": 7197,
+      "text": " keep"
+    },
+    {
+      "t_ms": 7260,
+      "text": "Action"
+    },
+    {
+      "t_ms": 7315,
+      "text": ","
+    },
+    {
+      "t_ms": 7352,
+      "text": " \""
+    },
+    {
+      "t_ms": 7389,
+      "text": "card"
+    },
+    {
+      "t_ms": 7425,
+      "text": "_row"
+    },
+    {
+      "t_ms": 7465,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 7519,
+      "text": "road"
+    },
+    {
+      "t_ms": 7567,
+      "text": " ="
+    },
+    {
+      "t_ms": 7603,
+      "text": " Choice"
+    },
+    {
+      "t_ms": 7641,
+      "text": "Card"
+    },
+    {
+      "t_ms": 7702,
+      "text": "(\""
+    },
+    {
+      "t_ms": 7771,
+      "text": "River"
+    },
+    {
+      "t_ms": 7815,
+      "text": " Road"
+    },
+    {
+      "t_ms": 7860,
+      "text": "\","
+    },
+    {
+      "t_ms": 7872,
+      "text": " \""
+    },
+    {
+      "t_ms": 7928,
+      "text": "F"
+    },
+    {
+      "t_ms": 7977,
+      "text": "og"
+    },
+    {
+      "t_ms": 8025,
+      "text": " hugs"
+    },
+    {
+      "t_ms": 8076,
+      "text": " the"
+    },
+    {
+      "t_ms": 8127,
+      "text": " water"
+    },
+    {
+      "t_ms": 8183,
+      "text": "’s"
+    },
+    {
+      "t_ms": 8228,
+      "text": " edge"
+    },
+    {
+      "t_ms": 8279,
+      "text": ".\","
+    },
+    {
+      "t_ms": 8324,
+      "text": " \""
+    },
+    {
+      "t_ms": 8362,
+      "text": "wave"
+    },
+    {
+      "t_ms": 8403,
+      "text": "\","
+    },
+    {
+      "t_ms": 8449,
+      "text": " road"
+    },
+    {
+      "t_ms": 8485,
+      "text": "Action"
+    },
+    {
+      "t_ms": 8529,
+      "text": ","
+    },
+    {
+      "t_ms": 8566,
+      "text": " \""
+    },
+    {
+      "t_ms": 8629,
+      "text": "card"
+    },
+    {
+      "t_ms": 8676,
+      "text": "_row"
+    },
+    {
+      "t_ms": 8730,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 8793,
+      "text": "c"
+    },
+    {
+      "t_ms": 8861,
+      "text": "ave"
+    },
+    {
+      "t_ms": 8912,
+      "text": " ="
+    },
+    {
+      "t_ms": 8960,
+      "text": " Choice"
+    },
+    {
+      "t_ms": 9011,
+      "text": "Card"
+    },
+    {
+      "t_ms": 9095,
+      "text": "(\""
+    },
+    {
+      "t_ms": 9148,
+      "text": "M"
+    },
+    {
+      "t_ms": 9188,
+      "text": "ire"
+    },
+    {
+      "t_ms": 9232,
+      "text": " Cave"
+    },
+    {
+      "t_ms": 9276,
+      "text": "\","
+    },
+    {
+      "t_ms": 9323,
+      "text": " \""
+    },
+    {
+      "t_ms": 9369,
+      "text": "A"
+    },
+    {
+      "t_ms": 9414,
+      "text": " st"
+    },
+    {
+      "t_ms": 9422,
+      "text": "ench"
+    },
+    {
+      "t_ms": 9480,
+      "text": " rises"
+    },
+    {
+      "t_ms": 9579,
+      "text": " from"
+    },
+    {
+      "t_ms": 9633,
+      "text": " the"
+    },
+    {
+      "t_ms": 9689,
+      "text": " dark"
+    },
+    {
+      "t_ms": 9744,
+      "text": ".\","
+    },
+    {
+      "t_ms": 9800,
+      "text": " \""
+    },
+    {
+      "t_ms": 9853,
+      "text": "sk"
+    },
+    {
+      "t_ms": 9867,
+      "text": "ull"
+    },
+    {
+      "t_ms": 9928,
+      "text": "\","
+    },
+    {
+      "t_ms": 9996,
+      "text": " cave"
+    },
+    {
+      "t_ms": 10045,
+      "text": "Action"
+    },
+    {
+      "t_ms": 10095,
+      "text": ","
+    },
+    {
+      "t_ms": 10146,
+      "text": " \""
+    },
+    {
+      "t_ms": 10199,
+      "text": "card"
+    },
+    {
+      "t_ms": 10249,
+      "text": "_row"
+    },
+    {
+      "t_ms": 10301,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 10372,
+      "text": "say"
+    },
+    {
+      "t_ms": 10381,
+      "text": " ="
+    },
+    {
+      "t_ms": 10490,
+      "text": " Say"
+    },
+    {
+      "t_ms": 10551,
+      "text": "(\""
+    },
+    {
+      "t_ms": 10612,
+      "text": "Story"
+    },
+    {
+      "t_ms": 10669,
+      "text": "t"
+    },
+    {
+      "t_ms": 10727,
+      "text": "eller"
+    },
+    {
+      "t_ms": 10788,
+      "text": "\","
+    },
+    {
+      "t_ms": 10856,
+      "text": " \""
+    },
+    {
+      "t_ms": 10943,
+      "text": "Three"
+    },
+    {
+      "t_ms": 10996,
+      "text": " paths"
+    },
+    {
+      "t_ms": 11052,
+      "text": " y"
+    },
+    {
+      "t_ms": 11113,
+      "text": "awn"
+    },
+    {
+      "t_ms": 11187,
+      "text": " before"
+    },
+    {
+      "t_ms": 11251,
+      "text": " you"
+    },
+    {
+      "t_ms": 11308,
+      "text": "."
+    },
+    {
+      "t_ms": 11393,
+      "text": " Choose"
+    },
+    {
+      "t_ms": 11456,
+      "text": " one"
+    },
+    {
+      "t_ms": 11521,
+      "text": ".\","
+    },
+    {
+      "t_ms": 11580,
+      "text": " \""
+    },
+    {
+      "t_ms": 11641,
+      "text": "story"
+    },
+    {
+      "t_ms": 11703,
+      "text": "t"
+    },
+    {
+      "t_ms": 11765,
+      "text": "eller"
+    },
+    {
+      "t_ms": 11843,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-09T21:17:25",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "First answer only: offer Old Keep, River Road, and Mire Cave as three pickable destinations. I will choose Old Keep. Then make a clear two-roll skeleton ambush, physical loot, and a quest note. Keep each answer to one scene and use state, travel, attack, take_loot, and accept_quest."
+}
