@@ -2,6 +2,7 @@ class_name AdventureScene
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
+const WorldEditOverlay := preload("res://examples/adventure/world_edit_overlay.gd")
 const TABLE_HEIGHT := 0.62
 const TABLE_Z := 0.5
 const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
@@ -52,6 +53,7 @@ var _scan_clock := 0.0
 var _shown_gold := 0
 var _env: Environment
 var _board_light: SpotLight3D
+var _edit_overlay
 
 
 func _ready() -> void:
@@ -82,6 +84,9 @@ func _ready() -> void:
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
 	gm.begin()
+	_edit_overlay = WorldEditOverlay.new()
+	add_child(_edit_overlay)
+	_edit_overlay.setup(self)
 
 
 func _process(delta: float) -> void:

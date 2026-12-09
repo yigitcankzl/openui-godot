@@ -15,6 +15,7 @@ func _enter_tree() -> void:
 	_holder.add_child(_dock)
 	add_dock(_holder)
 	if OS.get_environment("OPENUI_EDITOR_DEMO") == "1": _demo()
+	if OS.get_environment("OPENUI_WORLD_EDIT_DEMO") == "1": _world_edit_demo()
 
 
 func _exit_tree() -> void:
@@ -36,3 +37,31 @@ func _demo() -> void:
 	selection.clear()
 	for child in root.get_children(): selection.add_node(child)
 	_dock.ask("make a panel to tune these enemies' speed and HP")
+
+
+## OPENUI_WORLD_EDIT_DEMO=1: select the first baked Enemy node so Inspector shows hp/max_hp exports.
+func _world_edit_demo() -> void:
+	var demo_scene := OS.get_environment("OPENUI_WORLD_EDIT_SCENE")
+	if not demo_scene.is_empty():
+		await get_tree().create_timer(3.0).timeout
+		var current_root := EditorInterface.get_edited_scene_root()
+		var current_path := ""
+		if current_root != null:
+			current_path = current_root.scene_file_path
+		if current_path != demo_scene:
+			EditorInterface.open_scene_from_path(demo_scene)
+	await get_tree().create_timer(5.0).timeout
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null:
+		return
+	EditorInterface.set_main_screen_editor("3D")
+	var selected: Node
+	for candidate in root.find_children("*", "Node3D", true, false):
+		if str((candidate as Node).get_meta("openui_type", "")) == "Enemy":
+			selected = candidate
+			break
+	if selected == null:
+		selected = root
+	var selection := EditorInterface.get_selection()
+	selection.clear()
+	selection.add_node(selected)
