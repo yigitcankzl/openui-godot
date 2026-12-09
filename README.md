@@ -1,50 +1,133 @@
 # OpenUI for Godot
 
-A pure-GDScript renderer for [OpenUI Lang](https://github.com/thesysdev/openui): stream a model's UI program into native Godot `Control` nodes, even onto a quad inside a 3D world.
+**A pure-GDScript [OpenUI](https://github.com/thesysdev/openui) renderer that streams a model's UI into native Godot nodes: Control panels or real 3D game objects.** Godot 4.7, no GDExtension, no C#, no web view.
 
-![A live quest board in the 3D tavern](docs/shots/tavern-style-board.png)
+![The Storyteller's Table: an AI game master's answer, rendered as skeletons rising next to a map and a die](docs/shots/adv-2b-rise.png)
 
-![React and Godot renderer parity](docs/parity/parity-grid.png)
+![One answer streaming in: the map unrolls, skeletons rise, loot drops](docs/shots/readme-stream-strip.png)
 
-**59/59** L1 conformance · **12/12** L2 conformance · **46/50** Intelligent UI components full · **55/59** functions full · no GDExtension, no C#, no web view. Godot 4.7.
+The model writes OpenUI Lang. Instead of a chat bubble, each answer becomes a game moment: the map unrolls, skeletons rise, dice roll, loot drops, a quest note pins itself to the board. The same parser and streaming engine also build ordinary `Control` panels.
 
-Live-model eval: **55/55 usable renders (100%), 42/55 clean (76%)** in the final bounded run; see [docs/EVALS.md](docs/EVALS.md).
+## Judges start here
 
-## Why it is interesting
+Needs **Godot 4.7** (standard build, not .NET). Try it in the browser first: no install, no key (replay mode, see [honest notes](#honest-notes)). Hosting notes are in [docs/WEB.md](docs/WEB.md).
 
-- **Native, not embedded.** Every component is a real `Control` (`VBoxContainer`, `Tree`, `LineEdit`, ...). Themes, focus, and input work as in any Godot UI, and the view can sit in a `SubViewport` mapped onto 3D geometry.
-- **Streaming that stays smooth.** The parser is incremental. Nodes have stable identity, are reconciled and never rebuilt per chunk, forward references resolve when their definition arrives, and new content is revealed with light pacing.
-- **Tools and state.** `Query`, `Mutation`, `$state`, `@Run`, `@ToAssistant` and form payloads run against tools you register from GDScript.
-- **Three surfaces.** A 3D game (live quest board and shop), a plain 2D app, and an editor dock that edits real scene nodes with undo.
-
-## Install
-
-1. Copy `addons/openui` into your project (or open this repo directly in Godot 4.7).
-2. Project Settings > Plugins > enable **OpenUI** (only needed for the editor dock; the runtime classes work without it).
-
-## Quick start
-
-```gdscript
-var view := preload("res://addons/openui/runtime/openui_view.gd").new()
-add_child(view)
-view.set_program('root = Text("Hello from OpenUI")')
+```bash
+git clone <this repo> && cd <this repo>
+export GODOT=/path/to/Godot_v4.7-stable_linux.x86_64   # or have `godot` / `godot4` on PATH
+source tools/env.sh                                    # resolves $GODOT, keeps Godot user data in .home/
+$GODOT --headless --path . --import                    # first run only: imports assets
+$GODOT --path .                                        # opens the launcher
 ```
 
-For a model-driven screen add `OpenUILLMClient` + `OpenUISession`: `session.bind(view, client)`, `session.register_tool(...)`, then `session.ask("a blacksmith shop")`. The session builds the system prompt, streams chunks into the view with `push`, and sends `@ToAssistant` button actions back as follow-up questions.
+The launcher has three buttons (keys `1`/`2`/`3`; `Esc` inside a demo comes back):
 
-## Run the examples
-
-Set up the shell once: `source tools/env.sh` (puts Godot at `$GODOT` and keeps user data in the repo).
-
-| Example | Run | What it shows |
+| | Demo | What it shows |
 |---|---|---|
-| Tavern (3D) | `$GODOT --path .` (main scene) | Walk with WASD, `E` to talk to Mara (quests) or Brom (shop), click the board and sign, and press `M` to mute. Accept sets a marker at the cellar hatch; Buy changes gold and inventory through registered tools. Add `-- replay` to force recorded answers. |
-| Live 2D | `$GODOT --path . res://examples/live_2d/main.tscn` | Prompt box, no chat transcript: every answer becomes the canvas. |
-| Gallery | `$GODOT --path . res://examples/gallery/gallery.tscn` | Static programs for every component group: text, layout, inputs, media, play, SVG drawing. |
-| Editor dock | open `examples/editor_demo/editor_demo.tscn` in the editor, open the **OpenUI** dock, select the enemies, ask for a tuning panel | The model answers with a panel; edits are written to the selected nodes through `EditorUndoRedoManager`. |
-| Web build | Project > Export > Web (preset included) | Runs in replay mode. For live answers set `window.OPENUI_WEB_PROXY` and deploy `tools/proxy/worker.js` (Cloudflare Worker that holds the key). |
+| 1 | **The Storyteller's Table** | The hero demo. An AI game master; every answer is a 3D scene on a table. Click a road card, roll the die, take the loot (mouse; `Esc` frees it). |
+| 2 | **Brom's Shop** | Walk the tavern (WASD, `E` to talk). Wares appear as items on the counter with price tags and coin piles; buying goes through registered tools. |
+| 3 | **Panels & 2D** | The classic path: prompt box, every answer becomes a native Control canvas. |
 
-All examples work with no network and no key: when no LLM is configured they replay recorded model output through the same streaming path as a live response.
+No API key is needed: without one every demo replays recorded model output through the same streaming path as a live response. To go live, see [Live mode](#live-mode).
+
+Check the claims yourself (about a minute, headless):
+
+```bash
+$GODOT --headless --path . -s tests/run_conformance.gd    # L1 59/59, L2 12/12
+$GODOT --headless --path . -s tests/stream_fuzz.gd        # streaming == batch on random chunk splits
+$GODOT --headless --path . -s tests/world_view_smoke.gd   # the 3D renderer; every tests/*.gd is a headless check
+```
+
+A prebuilt addon zip is produced by `tools/package_addon.sh` into `dist/` (gitignored; run it, or just copy `addons/openui`).
+
+## Use it in your game
+
+Copy `addons/openui` into your project (or unzip the `dist/` addon zip at the project root). Enabling the plugin is only needed for the editor dock; the runtime classes work without it.
+
+**Control panel** (a model-driven screen):
+
+```gdscript
+var view := OpenUIView.new(); add_child(view)
+var client := OpenUILLMClient.new(); add_child(client)       # reads OPENUI_LLM_* env or .env
+var session := OpenUISession.new(); add_child(session)
+session.bind(view, client)
+session.register_tool("get_inventory", func(_args): return {"items": ["sword", "map"]})
+session.ask("a blacksmith shop")                              # or: view.set_program('root = Text("Hello")')
+```
+
+**Real 3D objects** (same session, a world view instead of a panel):
+
+```gdscript
+var world := OpenUIWorldView.new(); add_child(world)
+world.register_anchor("table", $Table/Anchor)                 # where parts may be placed
+session.bind(world, client)
+session.register_tool("roll", func(args): return GameRules.roll(args.get("sides", 20)))
+session.ask("The party enters the keep")                      # model answers: Area([MapTable(...), Enemy(...), Dice(...)])
+```
+
+World parts: `MapTable`, `Enemy`, `Dice`, `Note`, `ChoiceCard`, plus `Item`, `PriceTag`, `Say`, `CoinPile`, `CameraFocus`. Each is a small `Node3D` scene in `addons/openui/world3d/parts/`; add your own the same way.
+
+## How it works
+
+```mermaid
+flowchart LR
+    LLM[LLM or replay recording] -->|SSE chunks| Client[OpenUILLMClient]
+    Client --> Session[OpenUISession<br/>prompt, history, tools]
+    Session -->|push| Parser[Lexer + stream parser + evaluator]
+    Parser --> Panel[OpenUIView<br/>native Control nodes]
+    Parser --> World[OpenUIWorldView<br/>3D parts at anchors]
+    Panel -->|action, tool_call| Session
+    World -->|activated, tool_call| Session
+    Session -->|register_tool| Host[Your game code]
+```
+
+- **One engine, two render targets.** The OpenUI Lang lexer, incremental parser and evaluator are shared. `OpenUIView` reconciles the result into `Control` nodes; `OpenUIWorldView` reconciles it into 3D parts placed at named anchors. Nodes keep a stable identity per statement, so a chunk that changes one value touches one node.
+- **Streaming.** Partial tokens, unclosed brackets and forward references are tolerated mid-stream; completed statements are never parsed twice; new nodes fade or animate in.
+- **Query and Mutation tools.** `Query`, `Mutation`, `$state`, `@Run`, `@ToAssistant` run against tools you register from GDScript.
+- **The model never computes outcomes.** It describes the scene and declares which tool decides what happens. Damage, gold and hit points live in your game code (`AdventureState`); dice rolls come from the die node being activated, and the result goes back to the model as an event.
+- **Three surfaces beyond the demos:** an editor dock that edits real scene nodes with undo, and integrations into three existing open-source games (below).
+
+## Proof
+
+| Check | Result |
+|---|---|
+| OpenUI L1 / L2 conformance fixtures | **59/59** and **12/12** |
+| Intelligent UI components / functions | all 50 / 59 implemented; 46 / 55 full ([docs/COVERAGE.md](docs/COVERAGE.md)) |
+| Streaming vs batch fuzz | 12,640 random-split streams, 0 mismatches (1,750 recovery cases) |
+| Incremental benchmark, 2,000-statement program, 12-character updates | p50 **5.2 ms**, p95 **31.8 ms**, max 43 ms ([docs/BENCH.md](docs/BENCH.md)) |
+| Live-model eval, 55 sequential calls | 55/55 usable renders, 42/55 strictly clean (76%) ([docs/EVALS.md](docs/EVALS.md)) |
+| React vs Godot renderer parity | [docs/PARITY.md](docs/PARITY.md) |
+
+Notes on the benchmark: the p95 is dominated by updates that finish a long statement while it is still the pending tail; after the root statement the p95 is 6.9 ms. `end_stream()` does one full batch parse (about 225 ms at 2,000 statements). Machine: shared 16-thread Ryzen 9 7940HS, headless; numbers vary by about 30%.
+
+"Strictly clean" counts a call only if there are no unresolved references, no unknown components, and every request-specific tool/component is present. The eval's usable-render metric is more lenient (recoverable parser diagnostics are warnings).
+
+## Honest notes
+
+- **Offline replay is recorded, keyword-matched output.** With no key, Brom's Shop and Panels & 2D pick a recording by keyword score against what you type, and The Storyteller's Table plays five fixed recorded beats as you act. It exercises the real streaming parser and renderer, but it is not a model improvising. Web builds always replay unless a proxy is configured.
+- **Live mode needs an OpenAI-compatible chat-completions endpoint with streaming.** The live path is evaluated (above) but quality depends on the model; strict-clean was 76%, not 100%.
+- 4 Intelligent UI components and 4 functions are partial (they need a TeX/ICU/tessellation engine or deeper host integration).
+- Software GL (headless, llvmpipe, browser SwiftShader) is slow; the screenshots were captured there.
+
+## Live mode
+
+OpenAI-compatible chat completions with streaming. Set environment variables, or put them in a `.env` file at the project root (gitignored):
+
+```
+OPENUI_LLM_API_BASE=https://api.openai.com/v1
+OPENUI_LLM_API_KEY=...
+OPENUI_LLM_MODEL=...
+```
+
+Pass `-- replay` after the scene arguments to force recordings even when a key is set. Web builds never hold a key; they talk to the proxy in `tools/proxy/worker.js` (origin allow-list, model allow-list, rate limit) via `window.OPENUI_WEB_PROXY`.
+
+## Other examples
+
+| Example | Run |
+|---|---|
+| Gallery | `$GODOT --path . res://examples/gallery/gallery.tscn`: static programs for every component group |
+| Editor dock | open `examples/editor_demo/editor_demo.tscn`, open the **OpenUI** dock, select the enemies, ask for a tuning panel; edits go through `EditorUndoRedoManager` |
+| Web build | Project > Export > Web (preset included, Compatibility renderer); see [docs/WEB.md](docs/WEB.md) |
 
 ## Works in existing games
 
@@ -62,29 +145,7 @@ A reusable game UI library on top of the renderer: drag-and-drop inventory, item
 
 ![Item compare and a highlighted prop on Brom's counter](docs/shots/kit-compare.png)
 
-## Conformance
-
-Renderer comparisons against OpenUI's official React Intelligent UI renderer are in [docs/PARITY.md](docs/PARITY.md). Recreate them with `tools/parity/run.sh`.
-
-```bash
-source tools/env.sh
-$GODOT --headless --path . -s tests/run_conformance.gd
-# L1 conformance: 59/59
-# L2 conformance: 12/12
-```
-
-Streaming equals batch parsing, checked by a seeded fuzz test (`tests/stream_fuzz.gd`: random chunk splits of every fixture and recording, truncated streams, malformed model output):
-
-```bash
-$GODOT --headless --path . -s tests/stream_fuzz.gd
-# stream fuzz: 12640 streams, 0 mismatches (1750 recovery cases)
-```
-
-Benchmark (`tools/bench.gd`; tables with the pre-change baseline and what is still not incremental in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): streaming cost no longer grows with the program already received. In a 2,000-statement program a 12-character update now costs about 5 ms (about 1.3 ms when the program is a short root of 20-row sections) where it used to cost 150-210 ms, a 64-character chunk through the stream parser takes 0.3 / 0.6 / 4.3 ms at 20 / 200 / 2,000 statements against 1 / 9 / 108 ms for a from-scratch re-parse, and no update after the root statement evaluates more than 3 statements or visits more than 2 nodes. Completed statements are parsed once, only new or changed statements and the statements that depend on them (references, `$state`, Query results) are evaluated again, and `OpenUIView` reconciles only the changed subtrees. Not incremental: a long statement is re-parsed while it is the pending tail (the benchmark's 18 KB root line costs up to 50 ms per update while it streams), re-evaluating a statement costs time proportional to its own child list, and `end_stream()` does one full batch parse and reconcile (about 230 ms at 2,000 statements) so a stream always ends on exactly the batch result. Run the benchmark with `nice -n 10`; the machine is shared, so single numbers vary by about 30%.
-
-The L1/L2 fixtures come from the OpenUI repository. Incremental evaluation and reconcile are checked against from-scratch parsing and rendering at every push (`tests/incremental_equiv.gd`, `tests/incremental_view.gd`). Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
-
-## Streaming notes
+## Streaming and benchmark details
 
 - Incremental lexer, parser and evaluator: partial tokens, unclosed brackets and unresolved references are tolerated mid-stream; completed statements are never parsed or evaluated again unless something they depend on changes; `end_stream()` finalizes with one batch parse.
 - Components are keyed by their statement path. A chunk that changes one value updates that node; siblings keep their node, focus and scroll.
@@ -92,45 +153,24 @@ The L1/L2 fixtures come from the OpenUI repository. Incremental evaluation and r
 - Newly created nodes fade in over ~0.12 s (`reveal_pacing`, off under `reduced_motion`), so cards arrive instead of popping.
 - Edits: `apply_patch()` merges changed statements into the running program, and `OpenUISession.ask()` on an existing screen asks the model for only the changed statements.
 
-## Coverage
 
-All 50 Intelligent UI components and 59 functions are implemented. 46 components and 55 functions are full in [docs/COVERAGE.md](docs/COVERAGE.md); the remaining partial entries identify renderer capabilities that need a TeX/ICU/tessellation engine or richer component-host integration.
+Benchmark details (`tools/bench.gd`; tables with the pre-change baseline and what is still not incremental in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): streaming cost no longer grows with the program already received. In a 2,000-statement program a 12-character update now costs about 5 ms (about 1.3 ms when the program is a short root of 20-row sections) where it used to cost 150-210 ms, a 64-character chunk through the stream parser takes 0.3 / 0.6 / 4.3 ms at 20 / 200 / 2,000 statements against 1 / 9 / 108 ms for a from-scratch re-parse, and no update after the root statement evaluates more than 3 statements or visits more than 2 nodes. Completed statements are parsed once, only new or changed statements and the statements that depend on them (references, `$state`, Query results) are evaluated again, and `OpenUIView` reconciles only the changed subtrees. Not incremental: a long statement is re-parsed while it is the pending tail (the benchmark's 18 KB root line costs up to 50 ms per update while it streams), re-evaluating a statement costs time proportional to its own child list, and `end_stream()` does one full batch parse and reconcile (about 230 ms at 2,000 statements) so a stream always ends on exactly the batch result. Run the benchmark with `nice -n 10`; the machine is shared, so single numbers vary by about 30%.
 
-## LLM configuration
 
-OpenAI-compatible chat completions with streaming. Set environment variables, or put them in a `.env` file at the project root (gitignored):
+Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `-- replay`), `tavern_smoke.gd`, `adventure_smoke.gd`, `world_view_smoke.gd`, `parts_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`, `incremental_equiv.gd`, `incremental_view.gd`.
 
-```
-OPENUI_LLM_API_BASE=https://api.openai.com/v1
-OPENUI_LLM_API_KEY=...
-OPENUI_LLM_MODEL=...
-```
-
-Without a complete configuration the examples fall back to replay. Web builds never hold a key; they talk to the proxy in `tools/proxy/worker.js` (origin allow-list, model allow-list, rate limit).
-
-## Architecture
-
-```mermaid
-flowchart LR
-    LLM[LLM / replay recording] -->|SSE chunks| Client[OpenUILLMClient<br/>HTTP or web transport]
-    Client --> Session[OpenUISession<br/>prompt, history, tools]
-    Session -->|push / end_stream| View[OpenUIView]
-    View --> Parser[Lexer + stream parser<br/>program, state, queries]
-    Parser --> Reconciler[Reconciler<br/>stable nodes]
-    Reconciler --> Controls[Native Control nodes<br/>50 components]
-    Controls -->|action, tool_call| Session
-    Session -->|register_tool| Host[Your game / editor code]
-```
+## Layout
 
 ```
 addons/openui/
   lang/       lexer, parser, stream parser, validation, program
   runtime/    OpenUIView (reconciler), OpenUISession
+  world3d/    OpenUIWorldView and the 3D parts
   llm/        OpenAI-compatible client, HTTP and web transports
   library/    component registry, functions, themes, specs and prompts
   editor/     editor dock and undoable selection tools
-examples/     tavern_3d, live_2d, gallery, editor_demo
-tools/        recorders, screenshot and demo-tour scripts, web proxy
+examples/     launcher, adventure, tavern_3d, live_2d, gallery, editor_demo, integrations
+tools/        env.sh, recorders, screenshot scripts, web proxy, benchmarks
 ```
 
 ## Demo video

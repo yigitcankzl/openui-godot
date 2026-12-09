@@ -11,12 +11,13 @@ config_version=5
 [application]
 
 config/name="OpenUI for Godot"
-run/main_scene="res://examples/tavern_3d/tavern.tscn"
+run/main_scene="res://examples/launcher/launcher.tscn"
 config/features=PackedStringArray("4.7")
 
 [autoload]
 
 GameState="*res://examples/tavern_3d/game_state.gd"
+Nav="*res://examples/launcher/nav.gd"
 
 [editor_plugins]
 
