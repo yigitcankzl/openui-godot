@@ -13,9 +13,10 @@ func _ready() -> void:
 	_prompt.name = "InteractionPrompt"
 	_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_prompt.no_depth_test = true
-	_prompt.pixel_size = 0.0014
-	_prompt.font_size = 32
-	_prompt.outline_size = 7
+	_prompt.pixel_size = 0.0012
+	_prompt.font = load("res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf") as Font
+	_prompt.font_size = 44
+	_prompt.outline_size = 10
 	_prompt.outline_modulate = Color(0.04, 0.025, 0.01, 0.95)
 	_prompt.modulate = Color("ffe39a")
 	_prompt.visible = false
@@ -66,7 +67,7 @@ func activate_focused() -> void:
 
 func _place_prompt() -> void:
 	if not is_instance_valid(_focused): return
-	_prompt.global_position = _focused.global_position + Vector3(0, 0.95, 0)
+	_prompt.global_position = _focused.global_position + Vector3(0, 0.7, 0)
 
 
 func _input(event: InputEvent) -> void:

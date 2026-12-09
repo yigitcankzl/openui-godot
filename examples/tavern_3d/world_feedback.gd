@@ -28,6 +28,9 @@ func setup(tavern: Node3D, state: TavernGameState, player: TavernPlayer, board: 
 	_board = board
 	_shown_gold = state.gold
 	_build_shop_props()
+	if _tavern.get("use_world_shop") == true:
+		# The generated 3D wares replace these legacy counter props (they stay registered as Game Kit targets).
+		for prop in _props.values(): (prop as Node3D).visible = false
 	_build_hud()
 	state.item_bought.connect(_on_item_bought)
 	state.quest_accepted.connect(_on_quest_accepted)
@@ -217,29 +220,44 @@ func _show_view_item(item_id: String) -> void:
 	_view_item = _make_item(item_id)
 	_view_item.name = "HeldItem"
 	_player.camera.add_child(_view_item)
-	_view_item.position = Vector3(0.52, -0.50, -0.88)
+	_view_item.position = Vector3(0.5, -0.5, -0.95)
 	_view_item.rotation = Vector3(0.05, -0.35, -0.22)
-	_view_item.scale = Vector3.ONE * 0.34
+	_view_item.scale = Vector3.ONE * 0.28
+	if _tavern.get("world_shop") != null:
+		# The world ware flies to the hand first; the view-model appears as it arrives.
+		_view_item.visible = false
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if is_instance_valid(_view_item): _view_item.visible = true)
 
 
 func _spawn_coins() -> void:
-	var start := Vector3(3.0, 1.35, -2.05)
-	var target := _player.camera.global_position - _player.camera.global_basis.z * 0.45
-	for i in 7:
+	var camera := _player.camera
+	var gold_center := _gold_label.get_global_rect().get_center() - Vector2(40, 0)
+	var brom_node: Node3D = _tavern.get("brom") as Node3D
+	var target := (brom_node.global_position + Vector3(0, 0.85, 0.1)) if brom_node != null else Vector3(3.0, 1.35, -2.05)
+	var packed := load(KAYKIT_DUNGEON + "coin.gltf.glb") as PackedScene
+	if packed == null: return
+	for i in 8:
 		var coin := Node3D.new()
 		coin.name = "CoinBurst"
-		var packed := load(KAYKIT_DUNGEON + "coin.gltf.glb") as PackedScene
-		if packed == null: continue
 		var coin_model := packed.instantiate() as Node3D
-		coin_model.scale = Vector3.ONE * 0.22
+		coin_model.scale = Vector3.ONE * 0.24
 		coin.add_child(coin_model)
-		coin.position = start + Vector3((i - 3) * 0.035, (i % 3) * 0.035, 0)
-		coin.rotation = Vector3(PI * 0.5, i * 0.6, 0)
 		add_child(coin)
-		var arc := target + _player.camera.global_basis.x * ((i - 3) * 0.035) + _player.camera.global_basis.y * (0.08 + (i % 2) * 0.05)
-		var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tween.tween_property(coin, "global_position", arc, 0.42).set_delay(i * 0.025)
-		tween.parallel().tween_property(coin, "scale", Vector3.ONE * 0.15, 0.42).set_delay(i * 0.025)
+		coin.rotation = Vector3(PI * 0.5, i * 0.6, 0)
+		var begin := camera.project_position(gold_center + Vector2(randf_range(-14, 14), randf_range(-8, 8)), 0.75)
+		coin.global_position = begin
+		var lift := camera.global_basis.y * (0.18 + (i % 3) * 0.06)
+		var control := begin.lerp(target, 0.5) + lift + Vector3(0, 0.3, 0)
+		var delay := i * 0.045
+		var tween := create_tween()
+		tween.tween_interval(delay)
+		tween.tween_method(func(t: float) -> void:
+			var a := begin.lerp(control, t)
+			var b := control.lerp(target, t)
+			coin.global_position = a.lerp(b, t)
+			coin.rotation.y += 0.35
+			coin.scale = Vector3.ONE * lerpf(1.0, 0.7, t), 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		tween.tween_callback(coin.queue_free)
 
 
