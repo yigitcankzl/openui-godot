@@ -4,6 +4,67 @@ signal activated(event: Dictionary)
 signal sfx(name: String)
 
 const FONT_PATH := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
+const FONT_SC_PATH := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
+const PAPER_SIZE := Vector2(0.64, 0.8)
+const REST_TILT := -0.035
+
+const PAPER_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
+
+uniform vec2 paper_size = vec2(0.64, 0.8);
+uniform float curl = 0.022;
+uniform float glow = 0.0;
+uniform float dissolve = 0.0;
+uniform vec3 paper_light : source_color = vec3(0.93, 0.84, 0.64);
+uniform vec3 paper_dark : source_color = vec3(0.84, 0.72, 0.5);
+uniform vec3 burn_color : source_color = vec3(0.36, 0.2, 0.09);
+uniform sampler2D blotch : repeat_enable, filter_linear_mipmap;
+uniform sampler2D fiber : repeat_enable, filter_linear_mipmap;
+
+float edge_dist(vec2 uv) {
+	vec2 m = min(uv, 1.0 - uv) * paper_size;
+	return min(m.x, m.y);
+}
+
+void vertex() {
+	float v = 0.5 - VERTEX.y / paper_size.y;
+	float t = clamp((v - 0.5) / 0.5, 0.0, 1.0);
+	float side = abs(VERTEX.x) / (paper_size.x * 0.5);
+	VERTEX.z += curl * (t * t * (0.55 + 0.45 * side * side)) + curl * 0.25 * side * side * (1.0 - t);
+	float dzdy = -curl * 2.0 * t * (0.55 + 0.45 * side * side) / (0.5 * paper_size.y);
+	NORMAL = normalize(vec3(0.0, -dzdy, 1.0));
+}
+
+void fragment() {
+	float d = edge_dist(UV);
+	float torn = (texture(fiber, UV * 1.7).r - 0.5) * 0.02 + 0.004;
+	float n_big = texture(blotch, UV * 1.3).r;
+	float n_mid = texture(blotch, UV * 3.7 + 0.31).r;
+	float n_fine = texture(fiber, UV * vec2(9.0, 11.0)).r;
+	if (d < torn) discard;
+	if (n_big < dissolve * 1.1 - 0.05) discard;
+	vec3 col = mix(paper_dark, paper_light, smoothstep(0.2, 0.9, n_big * 0.7 + n_mid * 0.45));
+	col *= 0.9 + 0.2 * n_fine;
+	// folded-letter creases
+	float crease_h = smoothstep(0.004, 0.0, abs(UV.y - 0.5)) * 0.22;
+	float crease_v = smoothstep(0.004, 0.0, abs(UV.x - 0.5)) * 0.14;
+	col *= 1.0 - crease_h - crease_v;
+	// aged, scorched border and corner stains
+	float edge = 1.0 - smoothstep(0.0, 0.065, d + (n_mid - 0.5) * 0.04);
+	col = mix(col, burn_color, edge * 0.85);
+	float stain = smoothstep(0.58, 0.8, texture(blotch, UV * 0.8 + 0.6).r) * 0.22;
+	col = mix(col, paper_dark * 0.7, stain);
+	// ink rules (title underline and reward divider)
+	float rule1 = smoothstep(0.0022, 0.0009, abs((0.5 - UV.y) * paper_size.y - 0.13)) * step(abs(UV.x - 0.5), 0.36);
+	float rule2 = smoothstep(0.0022, 0.0009, abs((0.5 - UV.y) * paper_size.y + 0.205)) * step(abs(UV.x - 0.5), 0.36);
+	col = mix(col, vec3(0.2, 0.12, 0.06), max(rule1, rule2) * 0.85);
+	ALBEDO = col;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.15;
+	EMISSION = vec3(1.0, 0.78, 0.4) * glow * (0.25 + 0.2 * n_big) * col;
+}
+"""
 
 var _props: Dictionary = {
 	"title": "New Task",
@@ -20,16 +81,17 @@ var _going_away := false
 
 var _paper_root := Node3D.new()
 var _paper_mesh := MeshInstance3D.new()
-var _pin := MeshInstance3D.new()
-var _pin_head := MeshInstance3D.new()
 var _title := Label3D.new()
 var _body := Label3D.new()
-var _meta := Label3D.new()
+var _reward := Label3D.new()
+var _seal_label := Label3D.new()
+var _seal := MeshInstance3D.new()
+var _coin: Node3D
 var _hit := Area3D.new()
 var _dust := GPUParticles3D.new()
-
-var _paper_material := StandardMaterial3D.new()
-var _ink_color := Color("2f1f10")
+var _paper_material := ShaderMaterial.new()
+var _ink_color := Color("2a1a0c")
+var _texts: Array[Label3D] = []
 
 
 func _ready() -> void:
@@ -51,17 +113,18 @@ func appear() -> void:
 	_active = true
 	scale = Vector3.ONE
 	visible = true
+	_paper_material.set_shader_parameter("dissolve", 0.0)
 	_paper_root.position = Vector3(-0.28, 0.58, 0.08)
 	_paper_root.rotation = Vector3(0.42, 0.1, -0.45)
 	_paper_root.scale = Vector3.ONE * 0.9
 	sfx.emit("note_flutter")
 	var tween := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_paper_root, "position", Vector3.ZERO, 0.42)
-	tween.parallel().tween_property(_paper_root, "rotation", Vector3(0.02, 0.0, 0.0), 0.42)
+	tween.parallel().tween_property(_paper_root, "rotation", Vector3(0.0, 0.0, 0.0), 0.42)
 	tween.parallel().tween_property(_paper_root, "scale", Vector3.ONE, 0.42)
-	tween.chain().tween_property(_paper_root, "rotation:z", 0.08, 0.06)
-	tween.tween_property(_paper_root, "rotation:z", -0.05, 0.08)
-	tween.tween_property(_paper_root, "rotation:z", 0.02, 0.08)
+	tween.chain().tween_property(_paper_root, "rotation:z", 0.06, 0.06)
+	tween.tween_property(_paper_root, "rotation:z", -0.07, 0.08)
+	tween.tween_property(_paper_root, "rotation:z", REST_TILT, 0.08)
 	tween.tween_callback(func() -> void:
 		sfx.emit("note_pin")
 	)
@@ -75,17 +138,22 @@ func disappear() -> void:
 	tween.set_parallel(true)
 	tween.tween_property(self, "scale", Vector3.ONE * 0.03, 0.22)
 	tween.tween_property(self, "position:y", position.y - 0.2, 0.22)
-	tween.tween_property(_paper_mesh, "transparency", 1.0, 0.22)
+	tween.tween_method(func(v: float) -> void:
+		_paper_material.set_shader_parameter("dissolve", v)
+	, 0.0, 1.0, 0.22)
 	tween.chain().tween_callback(queue_free)
 
 
 func set_focused(on: bool) -> void:
 	_focused = on
-	_paper_material.emission_enabled = on
-	_paper_material.emission = Color("f4c87d") if on else Color.BLACK
-	_paper_material.emission_energy_multiplier = 0.45 if on else 0.0
-	var target_scale := Vector3.ONE * (1.05 if on else 1.0)
-	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(_paper_root, "scale", target_scale, 0.14)
+	var glow := 1.0 if on else 0.0
+	create_tween().tween_method(func(v: float) -> void:
+		_paper_material.set_shader_parameter("glow", v)
+	, float(_paper_material.get_shader_parameter("glow")), glow, 0.14)
+	var target_scale := Vector3.ONE * (1.06 if on else 1.0)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_parallel(true)
+	tw.tween_property(_paper_root, "scale", target_scale, 0.14)
+	tw.tween_property(_paper_root, "position:z", 0.03 if on else 0.0, 0.14)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -106,91 +174,200 @@ func _ensure_built() -> void:
 	_apply_props()
 
 
+func _noise_tex(seed_value: int, freq: float) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4
+	noise.frequency = freq
+	noise.seed = seed_value
+	var tex := NoiseTexture2D.new()
+	tex.noise = noise
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	return tex
+
+
 func _build_meshes() -> void:
 	add_child(_paper_root)
+	_paper_root.rotation.z = REST_TILT
 	var paper := PlaneMesh.new()
-	paper.size = Vector2(0.84, 0.58)
-	paper.subdivide_width = 20
-	paper.subdivide_depth = 6
+	paper.orientation = PlaneMesh.FACE_Z
+	paper.size = PAPER_SIZE
+	paper.subdivide_width = 24
+	paper.subdivide_depth = 30
 	_paper_mesh.mesh = paper
 	_paper_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_paper_mesh.position = Vector3(0, 0, -0.005)
-	_paper_material.albedo_texture = _paper_texture()
-	_paper_material.roughness = 0.97
-	_paper_material.metallic = 0.0
-	_paper_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_paper_material.normal_enabled = false
-	_paper_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var shader := Shader.new()
+	shader.code = PAPER_SHADER
+	_paper_material.shader = shader
+	_paper_material.set_shader_parameter("paper_size", PAPER_SIZE)
+	_paper_material.set_shader_parameter("glow", 0.0)
+	_paper_material.set_shader_parameter("dissolve", 0.0)
+	_paper_material.set_shader_parameter("blotch", _noise_tex(311, 0.012))
+	_paper_material.set_shader_parameter("fiber", _noise_tex(97, 0.04))
 	_paper_mesh.material_override = _paper_material
 	_paper_root.add_child(_paper_mesh)
 
-	var curve := ShaderMaterial.new()
-	curve.shader = Shader.new()
-	curve.shader.code = "shader_type spatial;\nrender_mode cull_disabled;\nuniform float curl = 0.07;\nvoid vertex(){ float u = UV.x * 3.1415926; VERTEX.z += sin(u) * curl; }\n"
-	_paper_mesh.material_overlay = curve
-
-	var pin_mesh := CylinderMesh.new()
-	pin_mesh.height = 0.07
-	pin_mesh.top_radius = 0.008
-	pin_mesh.bottom_radius = 0.008
-	_pin.mesh = pin_mesh
-	_pin.position = Vector3(0.0, 0.26, -0.016)
-	_pin.rotation.x = PI * 0.5
-	var pin_material := StandardMaterial3D.new()
-	pin_material.albedo_color = Color("9e9d9b")
-	pin_material.roughness = 0.3
-	_pin.material_override = pin_material
-	_paper_root.add_child(_pin)
-
+	# Iron nail with a domed head and a soft contact shadow ring on the paper.
+	var nail_mat := StandardMaterial3D.new()
+	nail_mat.albedo_color = Color("3d3a38")
+	nail_mat.metallic = 0.85
+	nail_mat.roughness = 0.38
+	var shaft := MeshInstance3D.new()
+	var shaft_mesh := CylinderMesh.new()
+	shaft_mesh.top_radius = 0.004
+	shaft_mesh.bottom_radius = 0.003
+	shaft_mesh.height = 0.05
+	shaft_mesh.radial_segments = 8
+	shaft.mesh = shaft_mesh
+	shaft.rotation.x = PI * 0.5
+	shaft.position = Vector3(0, 0.325, 0.0)
+	shaft.material_override = nail_mat
+	_paper_root.add_child(shaft)
+	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.017
-	head_mesh.height = 0.034
-	_pin_head.mesh = head_mesh
-	_pin_head.position = Vector3(0.0, 0.28, -0.012)
-	var head_material := StandardMaterial3D.new()
-	head_material.albedo_color = Color("be2f2f")
-	head_material.roughness = 0.35
-	_pin_head.material_override = head_material
-	_paper_root.add_child(_pin_head)
+	head_mesh.radius = 0.02
+	head_mesh.height = 0.022
+	head_mesh.radial_segments = 20
+	head_mesh.rings = 6
+	head.mesh = head_mesh
+	head.position = Vector3(0, 0.325, 0.016)
+	head.material_override = nail_mat
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_paper_root.add_child(head)
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.017
+	ring_mesh.outer_radius = 0.024
+	ring_mesh.rings = 20
+	ring_mesh.ring_segments = 6
+	ring.mesh = ring_mesh
+	ring.rotation.x = PI * 0.5
+	ring.scale = Vector3(1, 0.12, 1)
+	ring.position = Vector3(0, 0.325, 0.006)
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.albedo_color = Color("2b1d12")
+	ring_mat.roughness = 1.0
+	ring.material_override = ring_mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_paper_root.add_child(ring)
+
+	# Red wax seal carrying the difficulty.
+	var seal_mesh := CylinderMesh.new()
+	seal_mesh.top_radius = 0.052
+	seal_mesh.bottom_radius = 0.058
+	seal_mesh.height = 0.012
+	seal_mesh.radial_segments = 24
+	_seal.mesh = seal_mesh
+	_seal.rotation.x = PI * 0.5
+	_seal.position = Vector3(0.2, -0.29, 0.03)
+	var seal_mat := StandardMaterial3D.new()
+	seal_mat.albedo_color = Color("9b2424")
+	seal_mat.roughness = 0.35
+	seal_mat.clearcoat_enabled = true
+	seal_mat.clearcoat = 0.6
+	_seal.material_override = seal_mat
+	_paper_root.add_child(_seal)
+
+	if true:
+		_coin = _make_coin()
+		_coin.position = Vector3(-0.215, -0.29, 0.035)
+		_paper_root.add_child(_coin)
+
+
+func _make_coin() -> Node3D:
+	var coin := Node3D.new()
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color("e2b13c")
+	gold.metallic = 0.7
+	gold.roughness = 0.32
+	gold.emission_enabled = true
+	gold.emission = Color("8a5a12")
+	gold.emission_energy_multiplier = 0.45
+	var disc := MeshInstance3D.new()
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 0.034
+	disc_mesh.bottom_radius = 0.034
+	disc_mesh.height = 0.008
+	disc_mesh.radial_segments = 28
+	disc.mesh = disc_mesh
+	disc.rotation.x = PI * 0.5
+	disc.material_override = gold
+	coin.add_child(disc)
+	var rim := MeshInstance3D.new()
+	var rim_mesh := TorusMesh.new()
+	rim_mesh.inner_radius = 0.027
+	rim_mesh.outer_radius = 0.035
+	rim_mesh.rings = 28
+	rim_mesh.ring_segments = 8
+	rim.mesh = rim_mesh
+	rim.rotation.x = PI * 0.5
+	rim.position.z = 0.004
+	rim.material_override = gold
+	coin.add_child(rim)
+	var mark := Label3D.new()
+	mark.text = "G"
+	mark.font = _load_font(FONT_SC_PATH)
+	mark.font_size = 48
+	mark.pixel_size = 0.0007
+	mark.modulate = Color("7a4a0e")
+	mark.outline_size = 0
+	mark.shaded = false
+	mark.position = Vector3(0, 0, 0.0055)
+	coin.add_child(mark)
+	coin.rotation = Vector3(0.0, -0.25, 0.2)
+	return coin
+
+
+func _make_label(font: Font, size: int, pixel: float, width_m: float, color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.font = font
+	label.font_size = size
+	label.pixel_size = pixel
+	label.width = width_m / pixel
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.modulate = color
+	label.outline_size = 0
+	label.double_sided = true
+	label.shaded = false
+	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_paper_root.add_child(label)
+	_texts.append(label)
+	return label
 
 
 func _build_text() -> void:
-	var font := _load_serif_font()
-	_title.position = Vector3(-0.35, 0.18, 0.01)
-	_title.font = font
-	_title.font_size = 34
-	_title.pixel_size = 0.00125
-	_title.modulate = _ink_color
-	_title.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	_title.no_depth_test = false
-	_title.outline_size = 0
-	_paper_root.add_child(_title)
-
-	_body.position = Vector3(-0.34, 0.06, 0.01)
-	_body.font = font
-	_body.font_size = 23
-	_body.pixel_size = 0.00115
-	_body.width = 560.0
-	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.modulate = _ink_color
-	_body.outline_size = 0
-	_body.no_depth_test = false
-	_paper_root.add_child(_body)
-
-	_meta.position = Vector3(-0.34, -0.19, 0.01)
-	_meta.font = font
-	_meta.font_size = 22
-	_meta.pixel_size = 0.0011
-	_meta.modulate = Color("5c3b1e")
-	_meta.outline_size = 0
-	_meta.no_depth_test = false
-	_paper_root.add_child(_meta)
+	var font := _load_font(FONT_PATH)
+	var font_sc := _load_font(FONT_SC_PATH)
+	_title = _make_label(font_sc, 72, 0.0008, 0.52, _ink_color)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_title.line_spacing = -6
+	_title.position = Vector3(0, 0.29, 0.012)
+	_body = _make_label(font, 58, 0.0008, 0.5, Color("3a2412"))
+	_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_body.line_spacing = -2
+	_body.position = Vector3(0, 0.095, 0.012)
+	_reward = _make_label(font_sc, 60, 0.0008, 0.3, Color("5a2f10"))
+	_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_reward.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_reward.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_reward.position = Vector3(-0.15, -0.29, 0.03)
+	_seal_label = _make_label(font_sc, 34, 0.0008, 0.11, Color("f3dcc0"))
+	_seal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_seal_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_seal_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_seal_label.position = Vector3(0.2, -0.29, 0.04)
 
 
 func _build_interaction() -> void:
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.9, 0.65, 0.08)
+	box.size = Vector3(PAPER_SIZE.x + 0.06, PAPER_SIZE.y + 0.06, 0.08)
 	shape.shape = box
 	_hit.input_ray_pickable = true
 	_hit.add_child(shape)
@@ -206,51 +383,57 @@ func _build_interaction() -> void:
 
 func _build_particles() -> void:
 	_dust.one_shot = true
+	_dust.emitting = false
 	_dust.amount = 28
 	_dust.lifetime = 0.45
 	_dust.explosiveness = 0.9
-	_dust.draw_pass_1 = QuadMesh.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.03, 0.03)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color("d9c294", 0.8)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	quad.material = mat
+	_dust.draw_pass_1 = quad
 	var material := ParticleProcessMaterial.new()
 	material.gravity = Vector3(0, -2.3, 0)
 	material.initial_velocity_min = 0.35
 	material.initial_velocity_max = 0.7
-	material.scale_min = 0.03
-	material.scale_max = 0.06
-	material.angle_min = -90
-	material.angle_max = 90
+	material.scale_min = 0.5
+	material.scale_max = 1.2
 	_dust.process_material = material
-	_dust.position = Vector3(0, 0.02, -0.02)
+	_dust.position = Vector3(0, 0.02, 0.02)
 	add_child(_dust)
 
 
 func _apply_props() -> void:
-	_title.text = str(_props.get("title", "Note")).substr(0, 42)
+	var title := str(_props.get("title", "Note")).substr(0, 42)
+	_title.text = title
+	_title.font_size = 80 if title.length() <= 22 else 64
 	_body.text = str(_props.get("body", "")).substr(0, 180)
 	var reward := str(_props.get("reward", ""))
+	_reward.text = reward.substr(0, 14)
+	_reward.visible = not reward.is_empty()
+	if _coin != null:
+		_coin.visible = not reward.is_empty()
 	var difficulty := str(_props.get("difficulty", ""))
-	_meta.text = "Reward: %s   |   %s" % [reward, difficulty]
+	_seal_label.text = difficulty.substr(0, 6).to_upper()
+	_seal_label.visible = not difficulty.is_empty()
+	_seal.visible = not difficulty.is_empty()
+	var seal_mat := _seal.material_override as StandardMaterial3D
+	match difficulty.to_lower():
+		"easy":
+			seal_mat.albedo_color = Color("3f6b34")
+		"medium":
+			seal_mat.albedo_color = Color("a8691f")
+		_:
+			seal_mat.albedo_color = Color("9b2424")
 
 
-func _paper_texture() -> Texture2D:
-	var image := Image.create(512, 320, false, Image.FORMAT_RGBA8)
-	image.fill(Color("ddc08f"))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77137
-	for y in image.get_height():
-		for x in image.get_width():
-			var grain := rng.randf_range(-0.08, 0.08)
-			var stain := sin(float(x) * 0.022) * 0.02 + cos(float(y) * 0.028) * 0.015
-			var shade := clamp(0.95 + grain + stain, 0.75, 1.08)
-			var c := Color(0.88 * shade, 0.75 * shade, 0.55 * shade, 1.0)
-			if x % 113 == 0 or y % 79 == 0:
-				c = c.darkened(0.05)
-			image.set_pixel(x, y, c)
-	return ImageTexture.create_from_image(image)
-
-
-func _load_serif_font() -> Font:
-	if ResourceLoader.exists(FONT_PATH):
-		return load(FONT_PATH) as Font
+func _load_font(path: String) -> Font:
+	if ResourceLoader.exists(path):
+		return load(path) as Font
 	return ThemeDB.fallback_font
 
 

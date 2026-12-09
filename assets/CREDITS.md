@@ -10,3 +10,5 @@ Only the GLB/glTF models and their directly referenced textures used by the tave
 ## Poly Haven
 
 All files under `polyhaven/` are from [Poly Haven](https://polyhaven.com), licensed CC0.
+
+- `kaykit_skeletons/`: Skeleton_Warrior and Skeleton_Minion from [KayKit Character Pack: Skeletons 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) by Kay Lousberg, CC0 1.0 (license text included). Used by the world-part Enemy.
