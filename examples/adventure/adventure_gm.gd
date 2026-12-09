@@ -29,9 +29,11 @@ func setup(world_view: OpenUIWorldView, adventure_state: AdventureState, force_r
 	session.action_handling_enabled = false
 	session.prompt_path = WORLD_PROMPT
 	session.persona = """You are the quiet game master at a candlelit tavern table.
-Return exactly one concise physical world scene per answer. Start the root array with
-CameraFocus, then add only the objects for this moment and one Say of at most two
-sentences. Use only the documented world parts. The host owns every outcome: declare
+	Return exactly one concise physical world scene per answer. Start the root array with
+	CameraFocus, then add only the objects for this moment and one Say of at most two
+	sentences. Use only the documented world parts, registered asset keys, and named anchors;
+	anchors lay out cards, enemies, items, and loot automatically, so never write paths or
+	coordinates. The host owns every outcome: declare
 the relevant Query and Mutation, put @Run(Mutation) and a final @ToAssistant in the
 activated Action, and let Dice events provide roll values. Never calculate damage,
 gold, travel, fleeing, loot, or quest completion in prose. Preserve no old scene when

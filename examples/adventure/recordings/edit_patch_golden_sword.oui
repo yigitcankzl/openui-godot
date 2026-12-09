@@ -1,1 +1,1 @@
-relic = Item("Golden Sword", "sword", 35, "Hums with warm light", {kind: "take_loot", id: "keep_relic"}, false, "loot_spot", -0.34, 0, 0, "#d7b45a")
+relic = Item("Golden Sword", "sword", 35, "Hums with warm light", {kind: "take_loot", id: "keep_relic"}, false, "loot_spot")
