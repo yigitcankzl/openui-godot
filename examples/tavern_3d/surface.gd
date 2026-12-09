@@ -77,7 +77,11 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 		replay.chunk_size = 14
 		client.configuration = {"api_base": "http://replay", "api_key": "replay", "model": "recorded"}
 		client.set_transport(replay)
-		view.action.connect(_pick_for_action)
+		# Choose the recording before the session asks, so @ToAssistant buttons branch to their own recording.
+		view.action.disconnect(session._on_action)
+		view.action.connect(func(event: Dictionary) -> void:
+			_pick_for_action(event)
+			session._on_action(event))
 	var mesh := QuadMesh.new()
 	mesh.size = size_m
 	quad.mesh = mesh

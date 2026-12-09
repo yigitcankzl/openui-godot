@@ -7,10 +7,18 @@ const QUERY_NOTE := """## Host tools (use them, never invent game data)
 Queries (auto-fetch, safe to call with {}):
 - get_player {} -> {gold: number, hp: number, max_hp: number, inventory: [{id, name, icon}]}
 - get_shop_stock {} -> [{id, name, price, stat, icon, owned}]
+- get_item {item_id} -> {id, name, price, stat, icon, rarity, stats: {ATK?: number, DEF?: number, ...}} (item_id "" -> empty stats)
+- get_equipped {} -> {name, stats: {ATK: number, SPD: number}}
+- get_loot {} -> [{id, name, icon, rarity, count}] (what is left in the barrow chest)
+- get_quest_log {} -> [{id, title, status: "active" | "available", objective, progress}]
 - get_quests {} -> [{id, title, giver, reward, difficulty, description, location, accepted}]
 Mutations (fire only from a button action):
 - buy_item {item_id} -> {status: "ok" | "not_enough_gold" | "already_owned", gold}
 - accept_quest {quest_id} -> {status: "ok" | "already_accepted", location}
+- take_loot {item_id} -> {status, taken} (item_id "all" takes everything)
+- move_item {from_slot, to_slot} -> {status: "moved" | "merged" | "swapped"} (inventory drag and drop; get_player.inventory items have slot, count, rarity)
+- quaff {} -> {status, hp} (Mara pours an ale: +8 HP)
+World targets for Waypoint and Highlight (use only these ids): cellar_hatch, front_door, quest_board, chest, and counter props shop_iron_sword, shop_oak_shield, shop_healing_potion, shop_steel_helm.
 Always give each Query a default object or list that has the right fields, and reference its fields (player.gold, stock, quests) in components. After a Mutation, re-run the Queries it affects: Action([@Run(buyResult), @Run(stock), @Run(player)])."""
 
 const MARA_PERSONA := """## Persona: Mara the Innkeeper
@@ -27,4 +35,11 @@ static func register(session: OpenUISession, state: TavernGameState) -> void:
 	session.register_tool("get_shop_stock", func(_args: Dictionary) -> Variant: return state.shop_stock())
 	session.register_tool("get_quests", func(_args: Dictionary) -> Variant: return state.quests())
 	session.register_tool("buy_item", func(args: Dictionary) -> Variant: return state.buy(str(args.get("item_id", ""))))
+	session.register_tool("get_item", func(args: Dictionary) -> Variant: return state.item_info(str(args.get("item_id", ""))))
+	session.register_tool("get_equipped", func(_args: Dictionary) -> Variant: return state.equipped())
+	session.register_tool("get_loot", func(_args: Dictionary) -> Variant: return state.loot())
+	session.register_tool("get_quest_log", func(_args: Dictionary) -> Variant: return state.quest_log())
+	session.register_tool("take_loot", func(args: Dictionary) -> Variant: return state.take_loot(str(args.get("item_id", ""))))
+	session.register_tool("move_item", func(args: Dictionary) -> Variant: return state.move_item(int(args.get("from_slot", -1)), int(args.get("to_slot", -1))))
+	session.register_tool("quaff", func(_args: Dictionary) -> Variant: return state.quaff())
 	session.register_tool("accept_quest", func(args: Dictionary) -> Variant: return state.accept(str(args.get("quest_id", ""))))

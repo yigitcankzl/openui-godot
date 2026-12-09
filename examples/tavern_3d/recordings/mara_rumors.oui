@@ -1,0 +1,13 @@
+root = Col([
+  Title("Quest Board · Rumors", "xl"),
+  DialogueChoices("Mara", "Rumors? Plenty, if you're buying. What do you want to hear about?", [
+    {label: "What lurks in the cellar?", action: @ToAssistant("What lurks in the cellar?")},
+    {label: "Show me my quest log.", action: @ToAssistant("Show me my quest log.")},
+    {label: "Never mind, pour me an ale.", action: Action([@Run(pour), @Run(player)])}
+  ]),
+  StatBar("HP", player.hp, player.max_hp, "danger"),
+  CooldownButton("Quaff an ale (+8 HP)", Action([@Run(pour), @Run(player)]), 6, "radial")
+])
+
+player = Query("get_player", {}, {gold: 120, hp: 72, max_hp: 100, inventory: []})
+pour = Mutation("quaff", {})

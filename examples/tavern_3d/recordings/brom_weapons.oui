@@ -1,26 +1,34 @@
 root = Col([
   Row([
-    Title("Brom's Forge", "xl"),
+    Title("Brom's Forge", "lg"),
     Coin(player.gold)
   ], 16, "center"),
-  StatBar("HP", player.hp, player.max_hp, "danger"),
-  DialogueLine("Brom", "Ye want the finest weapons? Here's what I've forged."),
-  Grid([
-    @Each(stock, "item", ItemSlot(item.id, item.name, item.price, item.stat, item.icon, Action([@Run(buyItem), @Run(stock), @Run(player)]), item.owned))
-  ], 2, 240, 16)
+  DialogueLine("Brom", "Point at a blade and I'll show ye how it stacks against that rusty thing on yer belt."),
+  Row([
+    Col([
+      ItemSlot(stock[0].id, stock[0].name, stock[0].price, stock[0].stat, stock[0].icon, Action([@Run(buySword), @Run(stock), @Run(player)]), stock[0].owned, $hover),
+      ItemSlot(stock[1].id, stock[1].name, stock[1].price, stock[1].stat, stock[1].icon, Action([@Run(buyShield), @Run(stock), @Run(player)]), stock[1].owned, $hover),
+      ItemSlot(stock[3].id, stock[3].name, stock[3].price, stock[3].stat, stock[3].icon, Action([@Run(buyHelm), @Run(stock), @Run(player)]), stock[3].owned, $hover)
+    ], 6),
+    Col([
+      ItemCompare(inspect.name, inspect.stats, equipped.stats, equipped.name, inspect.rarity),
+      Highlight($hover == "" ? "" : "shop_" + $hover, "warning")
+    ], 6)
+  ], 14, "start")
 ])
 
-$gold = player.gold
-$hp = player.hp
-$maxHp = player.max_hp
+$hover = ""
 
 player = Query("get_player", {}, {gold: 120, hp: 72, max_hp: 100, inventory: []})
 stock = Query("get_shop_stock", {}, [
   {id: "iron_sword", name: "Iron Sword", price: 60, stat: "+8 ATK", icon: "sword", owned: false},
-  {id: "oak_shield", name: "Oak Shield", price: 45, stat: "+12 DEF", icon: "shield", owned: false},
-  {id: "healing_potion", name: "Healing Potion", price: 25, stat: "+30 HP", icon: "potion", owned: false},
-  {id: "steel_helm", name: "Steel Helm", price: 80, stat: "+15 DEF", icon: "helmet", owned: false},
-  {id: "lockpick_set", name: "Lockpick Set", price: 70, stat: "Stealth Tools", icon: "key", owned: false}
+  {id: "oak_shield", name: "Oak Shield", price: 45, stat: "+5 DEF", icon: "shield", owned: false},
+  {id: "healing_potion", name: "Healing Potion", price: 25, stat: "+40 HP", icon: "potion", owned: false},
+  {id: "steel_helm", name: "Steel Helm", price: 70, stat: "+6 DEF", icon: "helmet", owned: false}
 ])
+equipped = Query("get_equipped", {}, {name: "Rusty Dagger", stats: {ATK: 5, SPD: 2}})
+inspect = Query("get_item", {item_id: $hover}, {id: "", name: "", stats: {}, rarity: "common"})
 
-buyItem = Mutation("buy_item", {item_id: "iron_sword"})
+buySword = Mutation("buy_item", {item_id: "iron_sword"})
+buyShield = Mutation("buy_item", {item_id: "oak_shield"})
+buyHelm = Mutation("buy_item", {item_id: "steel_helm"})

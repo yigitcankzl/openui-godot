@@ -5,8 +5,8 @@ extends Node3D
 const POLY := "res://assets/polyhaven/"
 const WorldFeedback := preload("res://examples/tavern_3d/world_feedback.gd")
 const TAVERN_UI_AUDIO := preload("res://examples/tavern_3d/tavern_ui_audio.gd")
-const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?"]
-const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?"]
+const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?", "Heard any rumors?"]
+const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?", "What is in the chest?"]
 const WELCOME := """root = Col([title, hint], 3)
 title = Title("%s", "xl")
 hint = Text("%s", "md", "muted")"""
@@ -24,6 +24,7 @@ var brom: TavernNPC
 var board: TavernSurface
 var shop: TavernSurface
 var feedback: Node3D
+var world: OpenUIWorld
 var markers: Array[Node3D] = []
 var ui_audio: Node3D = TAVERN_UI_AUDIO.new()
 
@@ -60,6 +61,7 @@ func _ready() -> void:
 	feedback = WorldFeedback.new()
 	add_child(feedback)
 	feedback.setup(self, state, player, board)
+	world = TavernWorld.install(self)
 	player.capture_mouse()
 
 
@@ -333,6 +335,9 @@ func _build_npcs_and_surfaces() -> void:
 		{"match": [], "file": "res://examples/tavern_3d/recordings/mara_quests.oui"},
 		{"match": ["danger", "pays", "hard", "best"], "file": "res://examples/tavern_3d/recordings/mara_dangerous.oui"},
 		{"match": ["easy", "quick", "simple", "safe"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui", "patch": "res://examples/tavern_3d/recordings/mara_followup_easier.oui"},
+		{"match": ["rumor", "rumour", "gossip"], "file": "res://examples/tavern_3d/recordings/mara_rumors.oui"},
+		{"match": ["cellar"], "file": "res://examples/tavern_3d/recordings/mara_cellar.oui"},
+		{"match": ["quest log", "journal"], "file": "res://examples/tavern_3d/recordings/mara_log.oui"},
 	]
 	mara = TavernNPC.make("Mara", "Innkeeper", "mara")
 	mara.position = Vector3(-1.5, 0.0, -3.3)
@@ -351,6 +356,7 @@ func _build_npcs_and_surfaces() -> void:
 		{"match": [], "file": "res://examples/tavern_3d/recordings/brom_shop.oui"},
 		{"match": ["weapon", "sword", "best", "attack"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
 		{"match": ["afford", "gold", "cheap", "budget"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui", "patch": "res://examples/tavern_3d/recordings/brom_followup_afford.oui"},
+		{"match": ["chest", "loot"], "file": "res://examples/tavern_3d/recordings/brom_chest.oui"},
 	]
 	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _material("medieval_wood", 0.8, Color("7a5a3a")), false)
 	frame.rotation.x = deg_to_rad(-14.0)
@@ -587,7 +593,7 @@ func _build_hud() -> void:
 	column.add_child(_talk_input)
 	_talk_buttons.add_theme_constant_override("separation", 8)
 	column.add_child(_talk_buttons)
-	for i in 3:
+	for i in MARA_QUESTIONS.size():
 		var button := Button.new()
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void: say((_talk_buttons.get_child(i) as Button).text))

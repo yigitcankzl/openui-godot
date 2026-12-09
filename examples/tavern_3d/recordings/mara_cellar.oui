@@ -1,0 +1,8 @@
+root = Col([
+  Title("Quest Board · The Cellar", "xl"),
+  DialogueChoices("Mara", "The hatch in the corner. Something scratches down there at night, and it is bigger than a rat. Follow the marker if you dare.", [
+    {label: "Is there a reward?", action: @ToAssistant("Anything easy and quick for the cellar?")},
+    {label: "What else is going on?", action: @ToAssistant("Heard any rumors?")}
+  ]),
+  Waypoint("cellar_hatch", "Cellar hatch", "warning")
+])

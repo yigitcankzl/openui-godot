@@ -1,0 +1,11 @@
+root = Col([
+  Title("Quest Board · Your Quests", "xl"),
+  DialogueLine("Mara", "Here is what you have on your plate."),
+  QuestLog(qlog, "Quest log"),
+  Waypoint("cellar_hatch", "Rats in the Cellar", "warning", qlog[0].status == "active")
+])
+
+qlog = Query("get_quest_log", {}, [
+  {id: "rats_cellar", title: "Rats in the Cellar", status: "available", objective: "Clear out the cellar.", progress: 0},
+  {id: "wolves_gate", title: "Wolves at the Gate", status: "available", objective: "Drive the pack off.", progress: 0}
+])
