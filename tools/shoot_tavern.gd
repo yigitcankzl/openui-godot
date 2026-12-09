@@ -22,8 +22,8 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	var player: TavernPlayer = scene.player
 	player.release_mouse()
-	player.position = Vector3(-2.3, 0, -1.4)
-	player.look_at_point(Vector3(-2.95, 1.1, -3.5))
+	player.position = Vector3(-2.0, 0, -0.5)
+	player.look_at_point(Vector3(-2.4, 1.05, -3.5))
 	scene.talk_to(scene.mara, "What work do you have for me?")
 	await create_timer(3.0).timeout
 	await _snap("tavern-board.png")

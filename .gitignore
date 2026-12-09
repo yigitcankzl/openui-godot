@@ -6,3 +6,4 @@ tools/node_modules/
 *.tmp
 export/
 .env
+video/
