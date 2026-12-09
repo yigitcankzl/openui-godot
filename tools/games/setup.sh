@@ -5,9 +5,29 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEST_ROOT="/home/kizil/Desktop/hackathon/burnthechat/games"
 NAME="${1:-}"
 
-if [[ "$NAME" != "tps-demo" && "$NAME" != "godot-open-rpg" ]]; then
-	printf 'usage: %s {tps-demo|godot-open-rpg}\n' "$0" >&2
+if [[ "$NAME" != "tps-demo" && "$NAME" != "godot-open-rpg" && "$NAME" != "Starter-Kit-City-Builder" ]]; then
+	printf 'usage: %s {tps-demo|godot-open-rpg|Starter-Kit-City-Builder}\n' "$0" >&2
 	exit 2
+fi
+
+if [[ "$NAME" == "Starter-Kit-City-Builder" ]]; then
+	DEST="$DEST_ROOT/Starter-Kit-City-Builder"
+	if [[ ! -d "$DEST/.git" ]]; then
+		git clone https://github.com/KenneyNL/Starter-Kit-City-Builder.git "$DEST"
+	fi
+	git -C "$DEST" fetch --quiet origin main
+	git -C "$DEST" checkout --quiet 4535092b740b378b700efd9df9e27a631815b84a
+	git -C "$DEST" restore --source=4535092b740b378b700efd9df9e27a631815b84a --staged --worktree .
+	mkdir -p "$DEST/addons"
+	rm -rf "$DEST/addons/openui"
+	cp -R "$ROOT/addons/openui" "$DEST/addons/openui"
+	mkdir -p "$DEST/examples/integrations/Starter-Kit-City-Builder"
+	cp "$ROOT/examples/integrations/Starter-Kit-City-Builder/integration.gd" "$DEST/examples/integrations/Starter-Kit-City-Builder/integration.gd"
+	cp "$ROOT/examples/integrations/Starter-Kit-City-Builder/main.tscn" "$DEST/examples/integrations/Starter-Kit-City-Builder/main.tscn"
+	cp "$ROOT/examples/integrations/Starter-Kit-City-Builder/city_advisor.oui" "$DEST/examples/integrations/Starter-Kit-City-Builder/city_advisor.oui"
+	git -C "$DEST" apply "$ROOT/examples/integrations/Starter-Kit-City-Builder/upstream.patch"
+	printf 'Ready: %s\n' "$DEST"
+	exit 0
 fi
 
 if [[ "$NAME" == "godot-open-rpg" ]]; then
