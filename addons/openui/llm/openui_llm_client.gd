@@ -33,7 +33,7 @@ func start(messages: Array[Dictionary]) -> bool:
 	if not _configuration_valid(config):
 		failed.emit("Set OPENUI_LLM_API_BASE, OPENUI_LLM_API_KEY, and OPENUI_LLM_MODEL")
 		return false
-	if transport == null: set_transport(OpenUIHTTPTransport.new())
+	if transport == null: set_transport(OpenUIWebTransport.new() if OpenUIWebTransport.available() else OpenUIHTTPTransport.new())
 	_full_text = ""
 	_line.clear()
 	_data_lines.clear()
@@ -84,7 +84,22 @@ func set_transport(value: OpenUILLMTransport) -> void:
 	transport.failed.connect(_on_failed)
 
 
+## Web builds never hold a key: the browser talks to a proxy (window.OPENUI_WEB_PROXY or the
+## "openui/web_proxy" project setting) that adds the key server-side. Empty proxy means replay.
+static func web_proxy_url() -> String:
+	if not OS.has_feature("web"): return ""
+	var url := ""
+	if Engine.has_singleton("JavaScriptBridge"):
+		var value: Variant = JavaScriptBridge.eval("(typeof window.OPENUI_WEB_PROXY === 'string') ? window.OPENUI_WEB_PROXY : ''", true)
+		url = str(value) if value != null else ""
+	if url.is_empty(): url = str(ProjectSettings.get_setting("openui/web_proxy", ""))
+	return url.strip_edges()
+
+
 static func load_configuration() -> Dictionary:
+	if OS.has_feature("web"):
+		var proxy := web_proxy_url()
+		return {"api_base": proxy, "api_key": "proxy", "model": "default"} if not proxy.is_empty() else {}
 	var config := {
 		"api_base": OS.get_environment("OPENUI_LLM_API_BASE"),
 		"api_key": OS.get_environment("OPENUI_LLM_API_KEY"),
