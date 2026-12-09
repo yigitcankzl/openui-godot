@@ -1,0 +1,5 @@
+.godot/
+.home/
+tools/godot
+*.tmp
+export/
