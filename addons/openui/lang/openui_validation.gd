@@ -7,7 +7,7 @@ extends RefCounted
 static func is_valid(value: Variant, rules: Dictionary) -> bool:
 	for name in rules:
 		var argument: Variant = rules[name]
-		if argument == false or argument == null:
+		if argument == null or (argument is bool and not argument):
 			continue
 		if not _passes(str(name), value, argument):
 			return false
@@ -42,7 +42,7 @@ static func _passes(rule: String, value: Variant, argument: Variant) -> bool:
 
 
 static func _empty(value: Variant) -> bool:
-	if value == null or value == "": return true
+	if value == null or (value is String and value.is_empty()): return true
 	if value is Array and value.is_empty(): return true
 	if value is Dictionary:
 		if value.has("value"): return _empty(value.value)

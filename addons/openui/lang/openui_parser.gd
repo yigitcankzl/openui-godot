@@ -186,8 +186,8 @@ static func collect_refs(node: Variant, refs: Dictionary, states: Dictionary = {
 
 
 static func merge(existing: String, patch: String) -> Dictionary:
-	var old := parse(existing).statements
-	var changes := parse(OpenUILexer.strip_fences(patch)).statements
+	var old: Array = parse(existing).statements
+	var changes: Array = parse(OpenUILexer.strip_fences(patch)).statements
 	if changes.is_empty():
 		return {"text": existing, "statements": _ids(old)}
 	var order: Array[String] = []

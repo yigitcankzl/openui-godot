@@ -206,10 +206,16 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 			continue
 		var value: Variant
 		if argument.k == "state" and definition.bindable.has(param.name):
-			value = {"$binding": argument.n}
+			props[param.name] = {"$binding": argument.n}
+			continue
 		else:
 			value = _eval(argument, true, visiting)
 		if value is MissingValue:
+			continue
+		if value == null:
+			if param.required:
+				_add_error("null-required", "parser", name, "/" + param.name)
+				return MissingValue.new()
 			continue
 		var checked := _validate_schema(value, param.schema, name, "/" + param.name, argument)
 		if not checked.valid:
@@ -287,6 +293,8 @@ func _custom_function(name: String, node: Dictionary, visiting: Array[String]) -
 			if ast.k == "lit" and param.required:
 				_add_error("null-required", "parser", name, "/" + param.name)
 				invalid = true
+			elif param.required:
+				return null
 			continue
 		var before := _errors.size()
 		var checked := _validate_schema(value, param.schema, name, "/" + param.name, ast)
@@ -402,7 +410,13 @@ func _member(object: Variant, field: String) -> Variant:
 		if field == "length": return object.size()
 		var values: Array = []
 		for item in object:
-			values.append(item.get(field) if item is Dictionary else null)
+			if item is Dictionary:
+				values.append(item.get(field))
+			elif item is Array and field.is_valid_int():
+				var index := field.to_int()
+				values.append(item[index] if index >= 0 and index < item.size() else null)
+			else:
+				values.append(null)
 		return values
 	if object is Dictionary: return object.get(field)
 	return null
@@ -445,7 +459,7 @@ func _number(value: Variant) -> float:
 	if value is int or value is float: return float(value)
 	if value is bool: return 1.0 if value else 0.0
 	if value is String:
-		var text := value.strip_edges()
+		var text: String = value.strip_edges()
 		if text.is_empty(): return 0.0
 		if text.is_valid_float() or text.is_valid_int(): return text.to_float()
 	return 0.0
@@ -525,7 +539,7 @@ func _sort(values: Array) -> Variant:
 	var input: Variant = values[0] if not values.is_empty() else null
 	if not input is Array: return input
 	var field := str(values[1]) if values.size() > 1 else ""
-	var descending := values.size() > 2 and values[2] == "desc"
+	var descending: bool = values.size() > 2 and values[2] is String and values[2] == "desc"
 	var decorated: Array = []
 	for i in input.size(): decorated.append({"value": input[i], "index": i})
 	decorated.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -540,8 +554,8 @@ func _sort(values: Array) -> Variant:
 
 
 func _compare(a: Variant, b: Variant) -> int:
-	var an := a is int or a is float or (a is String and not a.is_empty() and (a.is_valid_float() or a.is_valid_int()))
-	var bn := b is int or b is float or (b is String and not b.is_empty() and (b.is_valid_float() or b.is_valid_int()))
+	var an: bool = a is int or a is float or (a is String and not a.is_empty() and (a.is_valid_float() or a.is_valid_int()))
+	var bn: bool = b is int or b is float or (b is String and not b.is_empty() and (b.is_valid_float() or b.is_valid_int()))
 	if an and bn:
 		return -1 if _number(a) < _number(b) else (1 if _number(a) > _number(b) else 0)
 	var ak := _collation_key(_string(a))

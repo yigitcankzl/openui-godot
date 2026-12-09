@@ -134,7 +134,7 @@ static func tokenize(source: String) -> Array[Dictionary]:
 			i += 1
 			continue
 		if c == "=" or c == "!" or c == ">" or c == "<":
-			var kind := {"=": "equals", "!": "not", ">": "gt", "<": "lt"}[c]
+			var kind: String = {"=": "equals", "!": "not", ">": "gt", "<": "lt"}[c]
 			if i + 1 < source.length() and source[i + 1] == "=":
 				kind = {"=": "eq", "!": "neq", ">": "gte", "<": "lte"}[c]
 				i += 1
