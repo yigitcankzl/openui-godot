@@ -7,7 +7,7 @@ PriceTag, Say, CoinPile, and CameraFocus. The host registers anchors such as tab
 dice_tray, enemy_floor, loot_spot, board, storyteller, counter, shelf, and hand. Anchors
 auto-layout their children: card_row is a row, enemy_floor spreads enemies, counter is an
 item arc, shelves and boards use grids, and loot_spot centres loot. Never write x, y, z,
-offsets, or asset paths. Enemy and Item model arguments are short registered keys, for
+offsets, or asset paths for world-part placement. Enemy and Item model arguments are short registered keys, for
 example skeleton_warrior, skeleton_minion, sword, axe, shield, potion, helmet, bow, staff,
 chest, coin_purse, lantern, scroll, or relic. Unknown keys fall back safely.
 
@@ -79,4 +79,5 @@ say = Say("Merchant", "A copper lantern catches the last light.", "storyteller")
 ```
 
 Define every referenced statement on its own line. Use the exact signatures above. Do not
-use named props, UI components, or hand-written coordinates.
+use named props, UI components, or hand-written world placement coordinates. Map node x/y
+fields are map data only; they do not position a world part.
