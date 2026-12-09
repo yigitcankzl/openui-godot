@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://addons/openui/world3d/themes/scifi/scifi_theme.gd" id="1_theme"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/themes/scifi/fonts/ChakraPetch-Bold.ttf" id="2_display"]
+[ext_resource type="FontFile" path="res://addons/openui/world3d/themes/scifi/fonts/JetBrainsMono.ttf" id="3_mono"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/enemy_skeleton_warrior.res" id="4_skeleton_warrior"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/enemy_skeleton_minion.res" id="5_skeleton_minion"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/enemy_skeleton_rogue.res" id="6_skeleton_rogue"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/enemy_skeleton_mage.res" id="7_skeleton_mage"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_sword.res" id="8_sword"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_axe.res" id="9_axe"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_shield.res" id="10_shield"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_potion.res" id="11_potion"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_helmet.res" id="12_helmet"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_bow.res" id="13_bow"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_staff.res" id="14_staff"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_chest.res" id="15_chest"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_coin_purse.res" id="16_coin_purse"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_lantern.res" id="17_lantern"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_scroll.res" id="18_scroll"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_relic.res" id="19_relic"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_crate.res" id="20_crate"]
+
+[sub_resource type="Environment" id="Environment_scifi"]
+background_mode = 1
+background_color = Color(0.02, 0.031, 0.059, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.42, 0.52, 0.72, 1)
+ambient_light_energy = 0.35
+reflected_light_source = 1
+tonemap_mode = 2
+tonemap_exposure = 1.0
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 0.4
+ssao_intensity = 1.4
+glow_enabled = true
+glow_levels/1 = 0.0
+glow_levels/2 = 1.0
+glow_levels/3 = 1.0
+glow_levels/4 = 0.6
+glow_levels/5 = 0.3
+glow_intensity = 0.85
+glow_strength = 1.0
+glow_bloom = 0.02
+glow_blend_mode = 1
+glow_hdr_threshold = 0.9
+fog_enabled = true
+fog_light_color = Color(0.043, 0.063, 0.125, 1)
+fog_density = 0.08
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_saturation = 1.05
+adjustment_contrast = 1.08
+
+[resource]
+script = ExtResource("1_theme")
+id = "scifi"
+display_name = "Sci-fi"
+part_visuals = {
+"Enemy": {"skeleton_warrior": ExtResource("4_skeleton_warrior"), "skeleton_minion": ExtResource("5_skeleton_minion"), "skeleton_rogue": ExtResource("6_skeleton_rogue"), "skeleton_mage": ExtResource("7_skeleton_mage")},
+"Item": {"sword": ExtResource("8_sword"), "axe": ExtResource("9_axe"), "shield": ExtResource("10_shield"), "potion": ExtResource("11_potion"), "helmet": ExtResource("12_helmet"), "bow": ExtResource("13_bow"), "staff": ExtResource("14_staff"), "chest": ExtResource("15_chest"), "coin_purse": ExtResource("16_coin_purse"), "lantern": ExtResource("17_lantern"), "scroll": ExtResource("18_scroll"), "relic": ExtResource("19_relic"), "crate": ExtResource("20_crate")},
+}
+part_fallbacks = {"Enemy": "no_match_hologram", "Item": "uncatalogued_crate", "Dice": "gunmetal_die_hex_ring", "Note": "holo_brief", "MapTable": "sector_chart", "ChoiceCard": "holo_route_card", "PriceTag": "holo_tag", "Say": "comms_panel", "CoinPile": "credit_chips"}
+palette = {"bg": Color(0.043, 0.063, 0.125, 1), "surface": Color(0.035, 0.063, 0.118, 1), "ink": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "accent": Color(0.247, 0.878, 0.91, 1), "danger": Color(1, 0.624, 0.18, 1), "success": Color(0.486, 0.941, 0.784, 1), "outline": Color(0.165, 0.208, 0.314, 1), "hull": Color(0.765, 0.812, 0.875, 1)}
+display_font = ExtResource("2_display")
+ui_font = ExtResource("3_mono")
+environment = SubResource("Environment_scifi")
+key_light_color = Color(0.83, 0.89, 1, 1)
+fill_light_color = Color(0.25, 0.6, 0.75, 1)
+key_light_energy = 0.35
+fill_light_energy = 0.12
