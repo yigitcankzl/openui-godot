@@ -31,10 +31,11 @@ var _include_provenance := false
 var runtime_values: Dictionary = {}
 ## Value functions whose result is not a pure function of their arguments; never cached.
 const IMPURE_FUNCTIONS: Array[String] = ["Random", "Pick", "Shuffle", "Now", "Today"]
-# Incremental evaluation. `_cache[id]` holds the value of a statement evaluated outside any Each scope together with
-# the errors/unresolved names it produced; `_dependents[id]` lists cached statements that read `id` (defined or
-# not) and `_state_dependents[name]` those that read `$name`. Changing a statement, a state or a Query result
-# drops exactly the entries that depend on it, so a streamed program re-evaluates only new/changed statements.
+# Incremental evaluation. `_cache[id]` holds the value of a statement evaluated outside any Each scope together
+# with the errors/unresolved names it produced. `_dependents[id]` lists the statements whose expression mentions
+# `id` (defined or not) and `_state_dependents[name]` those that mention `$name`; the graph is built from the
+# ASTs when a statement is installed. Changing a statement, a state or a Query result drops the cached values of
+# everything that can reach it, so a streamed program only evaluates new/changed statements and their dependents.
 var _info: Dictionary = {}
 var _cache: Dictionary = {}
 var _dependents: Dictionary = {}
@@ -116,6 +117,7 @@ func _revert_pending() -> void:
 	_pending_id = ""
 	_pending_source = ""
 	if _pending_replaced.is_empty():
+		_unregister(id)
 		_statements.erase(id)
 		_info.erase(id)
 		_runtime_ids.erase(id)
@@ -129,7 +131,8 @@ func _revert_pending() -> void:
 
 func _put_statement(statement: Dictionary) -> void:
 	var id: String = statement.id
-	if not _statements.has(id):
+	if _statements.has(id): _unregister(id)
+	else:
 		_statement_order.append(id)
 		if statement.kind == "state": _state_ids.append(id)
 	_statements[id] = statement
@@ -139,22 +142,37 @@ func _put_statement(statement: Dictionary) -> void:
 	var states := {}
 	OpenUIParser.collect_refs(statement.expr, refs, states)
 	_info[id] = {"refs": refs, "states": states}
+	for ref in refs:
+		if not _dependents.has(ref): _dependents[ref] = {}
+		_dependents[ref][id] = true
+	for name in states:
+		if not _state_dependents.has(name): _state_dependents[name] = {}
+		_state_dependents[name][id] = true
 	_invalidate(id)
 
 
-func _invalidate(id: String) -> void:
+func _unregister(id: String) -> void:
+	var info: Dictionary = _info.get(id, {})
+	for ref in info.get("refs", {}):
+		if _dependents.has(ref): _dependents[ref].erase(id)
+	for name in info.get("states", {}):
+		if _state_dependents.has(name): _state_dependents[name].erase(id)
+
+
+func _invalidate(id: String, visited: Dictionary = {}) -> void:
+	if visited.has(id): return
+	visited[id] = true
 	_cache.erase(id)
 	var consumers: Variant = _dependents.get(id)
 	if consumers == null: return
-	_dependents.erase(id)
-	for consumer in consumers: _invalidate(consumer)
+	for consumer in consumers: _invalidate(consumer, visited)
 
 
 func _invalidate_state(name: String) -> void:
 	var consumers: Variant = _state_dependents.get(name)
 	if consumers == null: return
-	_state_dependents.erase(name)
-	for consumer in consumers: _invalidate(consumer)
+	var visited := {}
+	for consumer in consumers: _invalidate(consumer, visited)
 
 
 func _sync_external_inputs() -> void:
@@ -246,7 +264,6 @@ func _pick_entry() -> String:
 
 
 func _resolve_statement(id: String, visiting: Array[String]) -> Variant:
-	_note_read(id)
 	if not _statements.has(id):
 		_unresolve(id)
 		return _missing
@@ -269,7 +286,7 @@ func _resolve_statement(id: String, visiting: Array[String]) -> Variant:
 			_unresolved.merge(entry.unresolved)
 			if not _frames.is_empty(): _frames.back().unresolved.merge(entry.unresolved)
 			return entry.value
-		_frames.append({"reads": {}, "states": {}, "errors": _errors.size(), "unresolved": {}, "taint": false})
+		_frames.append({"errors": _errors.size(), "unresolved": {}, "taint": false})
 		evaluated_count += 1
 	var previous := _current_statement
 	_current_statement = id
@@ -289,20 +306,6 @@ func _store(id: String, value: Variant) -> void:
 		parent.unresolved.merge(frame.unresolved)
 	if frame.taint: return
 	_cache[id] = {"value": value, "errors": _errors.slice(frame.errors), "unresolved": frame.unresolved}
-	for read in frame.reads:
-		if not _dependents.has(read): _dependents[read] = {}
-		_dependents[read][id] = true
-	for name in frame.states:
-		if not _state_dependents.has(name): _state_dependents[name] = {}
-		_state_dependents[name][id] = true
-
-
-func _note_read(id: String) -> void:
-	if not _frames.is_empty(): _frames.back().reads[id] = true
-
-
-func _note_state(name: String) -> void:
-	if not _frames.is_empty(): _frames.back().states[name] = true
 
 
 func _taint() -> void:
@@ -313,7 +316,6 @@ func _eval(node: Dictionary, value_position: bool = false, visiting: Array[Strin
 	match node.k:
 		"lit": return node.v
 		"state":
-			_note_state(node.n)
 			return state.get(node.n)
 		"ref":
 			for scope in _scope:
@@ -323,12 +325,10 @@ func _eval(node: Dictionary, value_position: bool = false, visiting: Array[Strin
 			var array: Array = []
 			# Long arrays of statement references (a streamed list) take the cache directly.
 			var direct := _scope.is_empty() and not _state_default_mode
-			var reads: Dictionary = _frames.back().reads if direct and not _frames.is_empty() else {}
 			for child in node.values:
 				if direct and child.k == "ref":
 					var entry: Variant = _cache.get(child.n)
 					if entry != null:
-						reads[child.n] = true
 						if not entry.errors.is_empty() or not entry.unresolved.is_empty():
 							for error in entry.errors: _errors.append(error)
 							_unresolved.merge(entry.unresolved)
@@ -361,9 +361,7 @@ func _eval(node: Dictionary, value_position: bool = false, visiting: Array[Strin
 				return object[position] if position >= 0 and position < object.size() else null
 			if object is Dictionary: return object.get(str(index))
 			return null
-		"assign":
-			_note_state(node.target)
-			return {"$binding": node.target}
+		"assign": return {"$binding": node.target}
 		"call": return _call(node, value_position, visiting)
 	return null
 
@@ -408,7 +406,6 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 			continue
 		var value: Variant
 		if argument.k == "state" and definition.bindable.has(param.name):
-			_note_state(argument.n)
 			props[param.name] = {"$binding": argument.n}
 			continue
 		else:

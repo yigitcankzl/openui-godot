@@ -26,6 +26,11 @@ func _initialize() -> void:
 		for source in _extra():
 			for seed in seeds:
 				if not _stream("extra", source, seed): break
+	if _mismatches == 0:
+		for source in _random_programs(_random_count()):
+			for seed in seeds:
+				if not _stream("random", source, seed): break
+			if _mismatches > 0: break
 	if _mismatches == 0: _state_changes()
 	if _mismatches == 0: _bounded_work()
 	print("incremental view: %d programs, %d checks, %d mismatches (%d of %d nodes visited by reconcile)" % [corpus.size(), _checks, _mismatches, _visited, _nodes_total])
@@ -39,6 +44,46 @@ func _extra() -> Array[String]:
 		'root = Col([x])\nx = Text("one")\nx = Text("two")\nroot = Col([x, Text("more")])\n',
 		'root = Col([a, Row([b, c])])\na = Text("a")\nb = Text("b")\nc = Text("c")\nroot = Col([Row([b, c]), a])\n',
 	]
+
+
+func _random_count() -> int:
+	var args := OS.get_cmdline_user_args()
+	return int(args[args.find("--programs") + 1]) if args.has("--programs") else 40
+
+
+## Random trees of Col/Row/Card statements: shared children, forward references, redefinitions, inline nodes.
+func _random_programs(count: int) -> Array[String]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var programs: Array[String] = []
+	for n in count:
+		var ids: Array[String] = []
+		for i in rng.randi_range(3, 9): ids.append("s%d" % i)
+		var lines: Array[String] = []
+		for id in ids:
+			var kind := rng.randi_range(0, 3)
+			var kids: Array[String] = []
+			for i in rng.randi_range(0, 4):
+				match rng.randi_range(0, 2):
+					0: kids.append(ids[rng.randi_range(0, ids.size() - 1)])
+					1: kids.append('Text("t%d")' % rng.randi_range(0, 9))
+					_: kids.append(ids[rng.randi_range(0, ids.size() - 1)])
+			if kind == 0 or kids.is_empty(): lines.append('%s = Text("%s v%d")' % [id, id, rng.randi_range(0, 3)])
+			else: lines.append("%s = %s([%s])" % [id, ["Col", "Row", "Card"][kind - 1], ", ".join(kids)])
+		var root_kids: Array[String] = []
+		for i in rng.randi_range(1, 5): root_kids.append(ids[rng.randi_range(0, ids.size() - 1)])
+		var all: Array[String] = ["root = Col([%s])" % ", ".join(root_kids)]
+		all.append_array(lines)
+		if rng.randf() < 0.4: all.append("root = Col([%s, Text(\"tail\")])" % ", ".join(root_kids.slice(0, 2)))
+		if rng.randf() < 0.4: all.append(lines[rng.randi_range(0, lines.size() - 1)].replace("v", "w"))
+		if rng.randf() < 0.5:
+			for i in range(all.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var swap := all[i]
+				all[i] = all[j]
+				all[j] = swap
+		programs.append("\n".join(all) + "\n")
+	return programs
 
 
 func _stream(label: String, source: String, seed: int) -> bool:
@@ -61,7 +106,7 @@ func _stream(label: String, source: String, seed: int) -> bool:
 		reference.free()
 		if not _same(actual, expected):
 			view.free()
-			return _fail("%s seed %d @%d: tree differs\n  streamed %s\n  fresh    %s" % [label, seed, offset, _short(actual), _short(expected)])
+			return _fail("%s seed %d @%d: tree differs\n  program %s\n  streamed %s\n  fresh    %s" % [label, seed, offset, JSON.stringify(source), _short(actual), _short(expected)])
 	view.end_stream()
 	var reference := _view()
 	reference.set_program(source)

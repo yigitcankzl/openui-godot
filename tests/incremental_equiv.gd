@@ -24,12 +24,61 @@ func _initialize() -> void:
 			if not _stream(str(item.name), str(item.source), seed): break
 		if not _state_changes(str(item.name), str(item.source)): break
 		if _mismatches > 0: break
+	for source in _random_programs(_random_count()):
+		for seed in seeds:
+			if not _stream("random", source, seed): break
+		if not _state_changes("random", source): break
+		if _mismatches > 0: break
 	for source in _extra_programs():
 		for seed in seeds:
 			if not _stream("extra", source, seed): break
 		if not _state_changes("extra", source): break
 	print("incremental equivalence: %d programs, %d checks, %d mismatches (%d statements evaluated, %d reused from cache)" % [corpus.size(), _checks, _mismatches, _evaluated, _reused])
 	quit(1 if _mismatches > 0 else 0)
+
+
+func _random_count() -> int:
+	var args := OS.get_cmdline_user_args()
+	return int(args[args.find("--programs") + 1]) if args.has("--programs") else 40
+
+
+## Random programs mixing forward references, redefinitions, cycles, ternaries on $state, Each, bindings and
+## member access, in random statement order.
+func _random_programs(count: int) -> Array[String]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 987654
+	var programs: Array[String] = []
+	for n in count:
+		var ids: Array[String] = []
+		for i in rng.randi_range(3, 8): ids.append("s%d" % i)
+		var all: Array[String] = []
+		for id in ids:
+			var other := ids[rng.randi_range(0, ids.size() - 1)]
+			var text := ""
+			match rng.randi_range(0, 7):
+				0: text = 'Text("%s v%d")' % [id, rng.randi_range(0, 3)]
+				1: text = 'Text($a == 1 ? "one" : "other")'
+				2: text = 'Col([%s, %s])' % [other, ids[rng.randi_range(0, ids.size() - 1)]]
+				3: text = 'Col(Each([1, 2, 3], it, Text("n" + it)))'
+				4: text = 'Input("f_%s", $b, "hint")' % id
+				5: text = 'Text(%s.text + "!")' % other
+				6: text = 'Card([%s, Text($a ? "t" : "f")])' % other
+				_: text = '%s' % other
+			all.append("%s = %s" % [id, text])
+		all.append("$a = %d" % rng.randi_range(0, 2))
+		all.append('$b = "x"')
+		var root_kids: Array[String] = []
+		for i in rng.randi_range(1, 5): root_kids.append(ids[rng.randi_range(0, ids.size() - 1)])
+		all.append("root = Col([%s])" % ", ".join(root_kids))
+		if rng.randf() < 0.4: all.append("%s = Text(\"redefined\")" % ids[rng.randi_range(0, ids.size() - 1)])
+		for i in range(all.size() - 1, 0, -1):
+			if rng.randf() < 0.5:
+				var j := rng.randi_range(0, i)
+				var swap := all[i]
+				all[i] = all[j]
+				all[j] = swap
+		programs.append("\n".join(all) + "\n")
+	return programs
 
 
 func _extra_programs() -> Array[String]:

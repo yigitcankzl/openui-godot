@@ -306,7 +306,9 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 	if control == null or not is_instance_valid(control) or _types.get(key) != type_name:
 		if control != null and is_instance_valid(control):
 			if _animating_patch: _animate_removed(control)
-			else: control.queue_free()
+			else:
+				control.visible = false
+				control.queue_free()
 		control = library.create_component(type_name)
 		control.set_meta("openui_managed", true)
 		_nodes[key] = control
@@ -387,7 +389,7 @@ func _reconcile_children(key: String, props: Dictionary, content: Control, path:
 		var kept := {}
 		for child_key in new_kids: kept[child_key] = true
 		for child_key in old_kids:
-			if not kept.has(child_key): _hide_subtree(child_key)
+			if not kept.has(child_key): _hide_subtree(child_key, seen)
 	_kids[key] = new_kids
 
 
@@ -405,12 +407,13 @@ func _component_list_prop(props: Dictionary) -> String:
 	return found
 
 
-func _hide_subtree(key: String) -> void:
-	if _hidden.has(key): return
+func _hide_subtree(key: String, seen: Dictionary) -> void:
+	# A path-derived key may be reused by a node of the new tree; whatever this pass visited stays.
+	if _hidden.has(key) or seen.has(key): return
 	_hidden[key] = true
 	var control := _nodes.get(key) as Control
 	if control != null and is_instance_valid(control): control.visible = false
-	for child_key in _kids.get(key, []): _hide_subtree(child_key)
+	for child_key in _kids.get(key, []): _hide_subtree(child_key, seen)
 
 
 func _show_subtree(key: String) -> void:
