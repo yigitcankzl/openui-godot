@@ -64,6 +64,9 @@ var _first_object_shown := false
 var _prompt_panel: Control
 var _prompt_input: LineEdit
 var _prompt_note: Label
+var _stage_theme: OpenUIWorldTheme
+var _focus_target := ""
+var _focus_props: Dictionary = {}
 
 
 func _ready() -> void:
@@ -109,6 +112,16 @@ func _ready() -> void:
 	_edit_overlay = WorldEditOverlay.new()
 	add_child(_edit_overlay)
 	_edit_overlay.setup(self)
+	view.theme_changed.connect(_on_world_theme_changed)
+	_on_world_theme_changed(view.theme)
+
+
+## Themes may dress the stage (paper swaps the room for a book) and lock the camera angle.
+func _on_world_theme_changed(next: OpenUIWorldTheme) -> void:
+	if _stage_theme != null and _stage_theme != next and _stage_theme.has_method("undress_stage"): _stage_theme.call("undress_stage", self)
+	_stage_theme = next
+	if next != null and next.has_method("dress_stage"): next.call("dress_stage", self)
+	if not _focus_target.is_empty(): focus_on(_focus_target, _focus_props)
 
 
 func _process(delta: float) -> void:
@@ -243,8 +256,13 @@ func _show_prompt_note(message: String) -> void:
 
 ## Called by the CameraFocus world part. Glances toward a named pose or an anchor.
 func focus_on(target: String, props: Dictionary = {}) -> void:
+	_focus_target = target
+	_focus_props = props
 	var pose: Dictionary
-	if POSES.has(target):
+	var themed: Variant = view.theme.call("camera_pose", target) if view.theme != null and view.theme.has_method("camera_pose") else null
+	if themed is Dictionary:
+		pose = themed
+	elif POSES.has(target):
 		pose = (POSES[target] as Dictionary).duplicate()
 	else:
 		var anchor := view._anchors.get(target.to_lower()) as Node3D
@@ -252,7 +270,7 @@ func focus_on(target: String, props: Dictionary = {}) -> void:
 		pose = (POSES.seat as Dictionary).duplicate()
 		pose.target = anchor.global_position
 		pose.dist = 2.2
-	pose.dist = float(pose.dist) * clampf(float(props.get("zoom", 1.0)), 0.5, 2.0)
+	if not themed is Dictionary: pose.dist = float(pose.dist) * clampf(float(props.get("zoom", 1.0)), 0.5, 2.0)
 	if _focus_tween != null and _focus_tween.is_valid(): _focus_tween.kill()
 	if _board_light != null:
 		create_tween().tween_property(_board_light, "light_energy", 3.2 if target == "board" else 0.0, 1.0)
