@@ -20,6 +20,34 @@ class PopoverControl:
 		trigger.pressed.connect(func() -> void: panel.visible = not panel.visible)
 
 
+## Equal columns that share the width; with min_child_width the column count drops when the grid is narrow.
+class GridControl:
+	extends GridContainer
+	var max_columns := 2
+	var min_child_width := 0.0
+	func _init() -> void:
+		child_entered_tree.connect(func(child: Node) -> void:
+			if child is Control: (child as Control).size_flags_horizontal |= Control.SIZE_EXPAND_FILL)
+		resized.connect(fit_columns)
+	func fit_columns() -> void:
+		var next := max_columns
+		if min_child_width > 0.0:
+			var gap := float(get_theme_constant("h_separation"))
+			next = clampi(int((size.x + gap) / (min_child_width + gap)), 1, max_columns)
+		if next != columns: columns = next
+
+
+## A Row whose panel children (cards, boxes) share the width instead of shrinking to their content.
+class RowControl:
+	extends HBoxContainer
+	func _init() -> void:
+		child_entered_tree.connect(func(child: Node) -> void:
+			if child is PanelContainer: (child as Control).size_flags_horizontal |= Control.SIZE_EXPAND_FILL)
+
+
+const MAX_GAP := 24
+
+
 static func supports(type_name: String) -> bool:
 	return ["Col", "Row", "Box", "Grid", "Card", "Carousel", "Popover", "Divider", "Spacer", "List", "ListItem", "Form", "Stack"].has(type_name)
 
@@ -27,9 +55,9 @@ static func supports(type_name: String) -> bool:
 static func create(type_name: String) -> Control:
 	match type_name:
 		"Col", "List", "Form", "Stack": return VBoxContainer.new()
-		"Row": return HBoxContainer.new()
+		"Row": return RowControl.new()
 		"Box": return BoxContainer.new()
-		"Grid": return GridContainer.new()
+		"Grid": return GridControl.new()
 		"Carousel": return CarouselControl.new()
 		"Popover": return PopoverControl.new()
 		"Card":
@@ -57,15 +85,22 @@ static func create(type_name: String) -> Control:
 
 
 static func update(control: Control, type_name: String, props: Dictionary, palette: OpenUITheme) -> void:
-	var gap_value := int(float(props.get("gap", 2)) * palette.gap)
+	# gap is a spacing step (x palette.gap px); models often send pixel-sized values, so cap the result.
+	var gap_value := mini(int(float(props.get("gap", 2)) * palette.gap), MAX_GAP)
 	if control is BoxContainer: control.add_theme_constant_override("separation", gap_value)
 	if type_name == "Box" and control is BoxContainer:
 		(control as BoxContainer).vertical = str(props.get("direction", "col")) != "row"
-	if type_name == "Grid": (control as GridContainer).columns = clampi(int(props.get("columns", 2)), 1, 12)
+	if type_name == "Grid":
+		var grid := control as GridControl
+		grid.max_columns = clampi(int(props.get("columns", 2)), 1, 12)
+		grid.min_child_width = float(props.get("minChildWidth", 0)) if props.get("minChildWidth") is int or props.get("minChildWidth") is float else 0.0
+		grid.add_theme_constant_override("h_separation", gap_value)
+		grid.add_theme_constant_override("v_separation", gap_value)
+		grid.fit_columns()
 	if type_name == "Card":
 		control.add_theme_stylebox_override("panel", palette.panel(str(props.get("variant", "outline")) == "soft"))
 	if type_name == "Carousel":
-		(control as CarouselControl).row.add_theme_constant_override("separation", int(float(props.get("gap", 2)) * palette.gap))
+		(control as CarouselControl).row.add_theme_constant_override("separation", gap_value)
 		control.custom_minimum_size.y = 120
 	if type_name == "Popover":
 		var popover := control as PopoverControl; popover.trigger.text = str(props.get("trigger", "Open")) if props.get("trigger") is String else "Open"
