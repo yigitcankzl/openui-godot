@@ -144,6 +144,10 @@ class CardControl:
 	extends PanelContainer
 	signal activated
 	signal feedback(kind: String)
+	## Emits the item id on mouse enter and "" on exit; only wired when the ItemSlot has a hover binding.
+	signal bound_value(value: Variant)
+	var hover_id := ""
+	var hover_bound := false
 	var body := HBoxContainer.new()
 	var icon := IconControl.new()
 	var column := VBoxContainer.new()
@@ -160,6 +164,8 @@ class CardControl:
 	var was_done := false
 	func _init(with_icon: bool) -> void:
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mouse_entered.connect(func() -> void: if hover_bound: bound_value.emit(hover_id))
+		mouse_exited.connect(func() -> void: if hover_bound: bound_value.emit(""))
 		body.add_theme_constant_override("separation", 10)
 		add_child(body)
 		if with_icon: body.add_child(icon)
@@ -234,15 +240,73 @@ class CardControl:
 		)
 
 
+class SlotCell:
+	extends PanelContainer
+	var grid: GridControl
+	var index := 0
+	var item: Dictionary = {}
+	var rarity_color := Color.TRANSPARENT
+	var base_box: StyleBoxFlat
+	var drop_box: StyleBoxFlat
+	func _init() -> void:
+		custom_minimum_size = Vector2(74, 84)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	func drag_payload() -> Variant:
+		if item.is_empty(): return null
+		return {"openui_slot": index, "item_id": str(item.get("id", "")), "grid": grid}
+	func _get_drag_data(_at_position: Vector2) -> Variant:
+		if item.is_empty(): return null
+		var preview := IconControl.new()
+		preview.icon_name = str(item.get("icon", ""))
+		preview.color = rarity_color if rarity_color.a > 0.0 else Color("2b2117")
+		preview.modulate = Color(1, 1, 1, 0.85)
+		set_drag_preview(preview)
+		return drag_payload()
+	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+		var ok: bool = data is Dictionary and data.has("openui_slot") and data.get("grid") == grid and int(data.openui_slot) != index
+		if ok and drop_box != null: add_theme_stylebox_override("panel", drop_box)
+		return ok
+	func _drop_data(_at_position: Vector2, data: Variant) -> void:
+		add_theme_stylebox_override("panel", base_box)
+		grid.request_move(int(data.openui_slot), index, str(data.item_id))
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_DRAG_END and base_box != null: add_theme_stylebox_override("panel", base_box)
+	func _gui_input(_event: InputEvent) -> void:
+		pass
+
+
 class GridControl:
 	extends VBoxContainer
+	## Emitted when a stack is dropped on another slot: {from_slot, to_slot, item_id}.
+	signal move_requested(move: Dictionary)
+	signal bound_value(value: Variant)
+	signal run_action(plan: Variant, label: String)
+	signal feedback(kind: String)
 	var grid := GridContainer.new()
 	var empty := Label.new()
+	var cells: Array[SlotCell] = []
+	var plan: Variant
+	var _signature := ""
 	func _init() -> void:
 		add_child(grid)
 		add_child(empty)
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
+	func request_move(from_slot: int, to_slot: int, item_id: String) -> void:
+		var move := {"from_slot": from_slot, "to_slot": to_slot, "item_id": item_id}
+		move_requested.emit(move)
+		feedback.emit("paper")
+		bound_value.emit(move)
+		run_action.emit(plan, "Move")
+
+
+static func _slot_style(palette: OpenUITheme, edge: Color, filled: bool, width: int) -> StyleBoxFlat:
+	var box := palette.panel(true)
+	box.set_content_margin_all(4)
+	box.border_color = edge
+	box.set_border_width_all(width)
+	if not filled: box.bg_color = Color(box.bg_color, 0.45)
+	return box
 
 
 class DialogueControl:
@@ -315,6 +379,8 @@ static func _update_quest(card: CardControl, props: Dictionary, palette: OpenUIT
 
 static func _update_item(card: CardControl, props: Dictionary, palette: OpenUITheme) -> void:
 	card.add_theme_stylebox_override("panel", palette.panel(true))
+	card.hover_id = str(props.get("item_id", ""))
+	card.hover_bound = props.has("hover")
 	card.icon.icon_name = str(props.get("icon", ""))
 	card.icon.color = palette.ink
 	card.icon.queue_redraw()
@@ -347,34 +413,84 @@ static func _set_button(card: CardControl, text: String, done: bool) -> void:
 
 
 static func _update_inventory(control: GridControl, props: Dictionary, palette: OpenUITheme) -> void:
+	var items: Variant = props.get("items", [])
+	var columns := clampi(int(props.get("columns", 4)), 1, 8)
+	var slots := clampi(int(props.get("slots", 0)), 0, 64)
+	control.plan = props.get("action")
+	var signature := JSON.stringify([items, columns, slots, palette.preset_name])
+	if signature == control._signature: return
+	control._signature = signature
 	for child in control.grid.get_children():
 		control.grid.remove_child(child)
 		child.queue_free()
-	control.grid.columns = clampi(int(props.get("columns", 4)), 1, 8)
-	var items: Variant = props.get("items", [])
-	var count := 0
+	control.cells.clear()
+	control.grid.columns = columns
+	# Place items: explicit `slot` first, the rest fill the first free slots.
+	var placed: Dictionary = {}
+	var loose: Array[Dictionary] = []
 	if items is Array:
 		for item in items:
 			var entry: Dictionary = item if item is Dictionary else {"name": str(item)}
-			var cell := PanelContainer.new()
-			cell.add_theme_stylebox_override("panel", palette.panel(true))
+			if entry.get("slot") is float or entry.get("slot") is int:
+				if not placed.has(int(entry.slot)): placed[int(entry.slot)] = entry
+				else: loose.append(entry)
+			else: loose.append(entry)
+	var next := 0
+	for entry in loose:
+		while placed.has(next): next += 1
+		placed[next] = entry
+	var total := maxi(slots, (placed.keys().max() + 1) if not placed.is_empty() else 0)
+	for i in total:
+		var cell := SlotCell.new()
+		cell.grid = control
+		cell.index = i
+		cell.item = placed.get(i, {})
+		var entry: Dictionary = cell.item
+		var rarity := str(entry.get("rarity", ""))
+		cell.rarity_color = OpenUIGameKit.rarity_color(rarity, palette) if not rarity.is_empty() and rarity != "common" else Color.TRANSPARENT
+		var edge := cell.rarity_color if cell.rarity_color.a > 0.0 else palette.faint
+		cell.base_box = _slot_style(palette, edge, not entry.is_empty(), 2 if cell.rarity_color.a > 0.0 else 1)
+		cell.drop_box = _slot_style(palette, palette.warning, true, 3)
+		cell.add_theme_stylebox_override("panel", cell.base_box)
+		if not entry.is_empty():
 			var column := VBoxContainer.new()
 			column.alignment = BoxContainer.ALIGNMENT_CENTER
+			column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			column.add_theme_constant_override("separation", 0)
 			cell.add_child(column)
 			var icon := IconControl.new()
 			icon.icon_name = str(entry.get("icon", ""))
-			icon.color = palette.ink
+			icon.color = cell.rarity_color.lerp(palette.ink, 0.45) if cell.rarity_color.a > 0.0 else palette.ink
 			icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			column.add_child(icon)
 			var label := Label.new()
 			label.text = str(entry.get("name", entry.get("id", "")))
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			label.add_theme_font_size_override("font_size", palette.font_size(12))
 			label.add_theme_color_override("font_color", palette.muted)
 			column.add_child(label)
-			control.grid.add_child(cell)
-			count += 1
-	control.empty.visible = count == 0
+			var count := int(entry.get("count", 1)) if (entry.get("count", 1) is float or entry.get("count", 1) is int) else 1
+			if count > 1:
+				var badge := Label.new()
+				badge.name = "Count"
+				badge.text = "x%d" % count
+				badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+				badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+				badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+				badge.position = Vector2(-4, -2)
+				badge.add_theme_font_size_override("font_size", palette.font_size(13))
+				badge.add_theme_color_override("font_color", palette.ink)
+				badge.add_theme_color_override("font_outline_color", palette.surface)
+				badge.add_theme_constant_override("outline_size", 4)
+				var overlay := Control.new()
+				overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cell.add_child(overlay)
+				overlay.add_child(badge)
+		control.grid.add_child(cell)
+		control.cells.append(cell)
+	control.empty.visible = total == 0
 	control.empty.text = "Nothing carried yet."
 	control.empty.add_theme_color_override("font_color", palette.faint)
 

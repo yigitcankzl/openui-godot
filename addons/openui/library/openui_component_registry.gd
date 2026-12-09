@@ -17,7 +17,7 @@ static func from_file(path: String) -> OpenUIComponentRegistry:
 
 
 func has_renderer(type_name: String) -> bool:
-	return OpenUILayoutComponents.supports(type_name) or OpenUITextComponents.supports(type_name) or OpenUIRichTextComponents.supports(type_name) or OpenUIInputComponents.supports(type_name) or OpenUIAdvancedInputComponents.supports(type_name) or OpenUIMediaComponents.supports(type_name) or OpenUIPlayComponents.supports(type_name) or OpenUISvgComponents.supports(type_name) or OpenUIGameComponents.supports(type_name) or type_name == "SelectItem"
+	return OpenUILayoutComponents.supports(type_name) or OpenUITextComponents.supports(type_name) or OpenUIRichTextComponents.supports(type_name) or OpenUIInputComponents.supports(type_name) or OpenUIAdvancedInputComponents.supports(type_name) or OpenUIMediaComponents.supports(type_name) or OpenUIPlayComponents.supports(type_name) or OpenUISvgComponents.supports(type_name) or OpenUIGameComponents.supports(type_name) or OpenUIGameKit.supports(type_name) or type_name == "SelectItem"
 
 
 func create_component(type_name: String) -> Control:
@@ -30,6 +30,7 @@ func create_component(type_name: String) -> Control:
 	if OpenUIPlayComponents.supports(type_name): return OpenUIPlayComponents.create(type_name)
 	if OpenUISvgComponents.supports(type_name): return OpenUISvgComponents.create(type_name)
 	if OpenUIGameComponents.supports(type_name): return OpenUIGameComponents.create(type_name)
+	if OpenUIGameKit.supports(type_name): return OpenUIGameKit.create(type_name)
 	if type_name == "SelectItem": return Label.new()
 	var placeholder := Label.new()
 	placeholder.text = "Unsupported OpenUI component: " + type_name
@@ -47,6 +48,7 @@ func update_component(control: Control, type_name: String, props: Dictionary) ->
 	elif OpenUIPlayComponents.supports(type_name): OpenUIPlayComponents.update(control, type_name, props, ui_theme)
 	elif OpenUISvgComponents.supports(type_name): OpenUISvgComponents.update(control, type_name, props, ui_theme)
 	elif OpenUIGameComponents.supports(type_name): OpenUIGameComponents.update(control, type_name, props, ui_theme)
+	elif OpenUIGameKit.supports(type_name): OpenUIGameKit.update(control, type_name, props, ui_theme)
 	elif type_name == "SelectItem": (control as Label).text = str(props.get("label", props.get("value", "")))
 
 

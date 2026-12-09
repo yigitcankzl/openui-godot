@@ -232,12 +232,12 @@ func _reconcile(root_value: Variant, final := false) -> void:
 	if final:
 		for key in _nodes.keys().duplicate():
 			if seen.has(key): continue
-			var old := _nodes[key] as Control
+			var old: Variant = _nodes[key]
 			_nodes.erase(key)
 			_types.erase(key)
 			if is_instance_valid(old):
-				if _animating_patch: _animate_removed(old)
-				else: old.queue_free()
+				if _animating_patch: _animate_removed(old as Control)
+				else: (old as Control).queue_free()
 	_reconciling = false
 
 
@@ -319,6 +319,9 @@ func _place(control: Control, parent: Control, order: int) -> void:
 
 func _connect_control(control: Control, type_name: String) -> void:
 	if control.has_signal("feedback"): control.feedback.connect(func(kind: String) -> void: component_feedback.emit(kind))
+	# Game Kit controls: `bound_value` writes the component's $binding, `run_action` runs an action plan.
+	if control.has_signal("bound_value"): control.bound_value.connect(func(value: Variant) -> void: if not _reconciling and not _streaming: _write_input(control, value, "game"))
+	if control.has_signal("run_action"): control.run_action.connect(_on_plan.bind(control))
 	if type_name == "Button" or type_name == "IconButton" or type_name == "Pressable":
 		(control as Button).pressed.connect(_on_button.bind(control))
 	elif type_name == "QuestCard" or type_name == "ItemSlot":
@@ -378,6 +381,7 @@ func _animate_changed(control: Control) -> void:
 
 
 func _animate_removed(control: Control) -> void:
+	if control.has_method("release"): control.call("release")
 	control.visible = true
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	control.pivot_offset = control.size * 0.5
@@ -398,6 +402,13 @@ func _on_button(control: Control) -> void:
 		_run_actions(plan.actions, 0, label, form_name)
 	else:
 		_emit_assistant(label, null, false, form_name)
+
+
+func _on_plan(plan: Variant, label: String, control: Control) -> void:
+	if _streaming: return
+	var form_name := str(control.get_meta("openui_form_name", ""))
+	if plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label, form_name)
+	else: _emit_assistant(label, null, false, form_name)
 
 
 func _on_link(control: Control) -> void:

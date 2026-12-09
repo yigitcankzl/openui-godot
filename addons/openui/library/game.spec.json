@@ -206,12 +206,12 @@
       "description": "A quest from the board with its giver, gold reward and an Accept button that runs action. Pass the quest's accepted flag from the get_quests Query."
     },
     "ItemSlot": {
-      "signature": "ItemSlot(item_id: string, name: string, price: number, stat?: string, icon?: string, action?: ActionExpression, owned?: boolean)",
-      "description": "A shop item row with icon, name, stat line, price and a Buy button that runs action. icon is sword, shield, potion, helmet, key, scroll or gem. Pass the item's owned flag from the get_shop_stock Query."
+      "signature": "ItemSlot(item_id: string, name: string, price: number, stat?: string, icon?: string, action?: ActionExpression, owned?: boolean, hover?: $binding<string>)",
+      "description": "A shop item row with icon, name, stat line, price and a Buy button that runs action. icon is sword, shield, potion, helmet, key, scroll or gem. Pass the item's owned flag from the get_shop_stock Query. hover, when given a $variable, holds the item_id under the pointer (\"\" otherwise), so other components can react: an ItemCompare, a Highlight of the item's prop in the world."
     },
     "InventoryGrid": {
-      "signature": "InventoryGrid(items: any[], columns?: number)",
-      "description": "Grid of owned items; each item is an object with name and icon, or a plain string."
+      "signature": "InventoryGrid(items: any[], columns?: number, move?: $binding<any>, action?: ActionExpression, slots?: number)",
+      "description": "Grid of owned items; each item is {id, name, icon, count?, rarity?, slot?} or a plain string. count > 1 shows a stack badge; rarity is common, uncommon, rare, epic or legendary and colours the slot border; slots reserves empty slots. Dragging a stack onto another slot writes {from_slot, to_slot, item_id} to the move $variable and runs action, e.g. InventoryGrid(player.inventory, 4, $move, Action([@Run(moveItem), @Run(player)]), 12) with moveItem = Mutation(\"move_item\", {from_slot: $move.from_slot, to_slot: $move.to_slot})."
     },
     "StatBar": {
       "signature": "StatBar(label: string, value: number, max?: number, color?: Color)",
@@ -224,6 +224,34 @@
     "DialogueLine": {
       "signature": "DialogueLine(speaker: string, text: string)",
       "description": "A line spoken by an NPC, with the speaker's name above it."
+    },
+    "ItemCompare": {
+      "signature": "ItemCompare(name: string, stats: Record<string, number>, equipped?: Record<string, number>, equippedName?: string, rarity?: string)",
+      "description": "Item tooltip that compares the stats of a candidate item with the equipped one: each stat shows before > after and a coloured delta (+3 ATK green, -1 SPD red). With empty stats it shows a hint, so it can sit permanently next to a list and follow a hover variable."
+    },
+    "DialogueChoices": {
+      "signature": "DialogueChoices(speaker: string, text: string, choices: {label: string, action?: ActionExpression}[])",
+      "description": "An NPC line with 2 to 4 choice buttons for branching dialogue. Each choice's action runs when it is picked, usually @ToAssistant(\"...\") to continue the conversation, or Action([@Set($mood, 1), ...])."
+    },
+    "QuestLog": {
+      "signature": "QuestLog(quests: {title: string, status?: \"active\" | \"done\" | \"failed\" | \"available\", objective?: string, progress?: number}[], title?: string)",
+      "description": "List of quests with a status mark and a progress bar (progress 0 to 1) for active ones. Read it from a quest Query, never invent progress."
+    },
+    "LootWindow": {
+      "signature": "LootWindow(items: {id: string, name: string, icon?: string, rarity?: string, count?: number}[], take?: $binding<string>, action?: ActionExpression, title?: string)",
+      "description": "Dropped items with a Take button per row and Take all. Taking writes the item id (or \"all\") to the take $variable, then runs action, e.g. a Mutation whose args read $take followed by @Run of the loot and player Queries."
+    },
+    "CooldownButton": {
+      "signature": "CooldownButton(label: string, action?: ActionExpression, seconds?: number, style?: \"linear\" | \"radial\")",
+      "description": "Ability button that runs action, then locks for seconds (default 5) while a linear or radial fill drains and the remaining seconds count down."
+    },
+    "Waypoint": {
+      "signature": "Waypoint(target: string, label?: string, color?: Color, active?: boolean)",
+      "description": "World-bound: marks a registered world target (the game resolves the id) with a floating marker and an on-screen edge arrow while mounted and active. Unknown ids show a small warning chip instead of failing. Use only the target ids the host tells you about."
+    },
+    "Highlight": {
+      "signature": "Highlight(target: string, color?: Color)",
+      "description": "World-bound: outlines and glows a registered world object while mounted; removed when the component goes away. An empty target highlights nothing, so Highlight($hover == \"\" ? \"\" : \"prop_\" + $hover) follows a hover variable. Unknown ids show a small warning chip."
     }
   },
   "componentGroups": [
@@ -324,11 +352,19 @@
         "InventoryGrid",
         "StatBar",
         "Coin",
-        "DialogueLine"
+        "DialogueLine",
+        "ItemCompare",
+        "DialogueChoices",
+        "QuestLog",
+        "LootWindow",
+        "CooldownButton",
+        "Waypoint",
+        "Highlight"
       ],
       "notes": [
         "- Game components use the parchment look of the tavern. Show real game data from Query results, never invented numbers.",
-        "- QuestCard and ItemSlot take an action, e.g. ItemSlot(i.id, i.name, i.price, i.stat, i.icon, Action([@Run(buy), @Run(stock), @Run(player)]), i.owned)."
+        "- QuestCard and ItemSlot take an action, e.g. ItemSlot(i.id, i.name, i.price, i.stat, i.icon, Action([@Run(buy), @Run(stock), @Run(player)]), i.owned).",
+        "- Game Kit: InventoryGrid (drag and drop), ItemCompare, DialogueChoices, QuestLog, LootWindow and CooldownButton work on the screen; Waypoint and Highlight act on objects in the game world and take only target ids the host lists."
       ]
     }
   ],
@@ -741,6 +777,27 @@
       },
       "DialogueLine": {
         "$ref": "#/$defs/DialogueLine"
+      },
+      "ItemCompare": {
+        "$ref": "#/$defs/ItemCompare"
+      },
+      "DialogueChoices": {
+        "$ref": "#/$defs/DialogueChoices"
+      },
+      "QuestLog": {
+        "$ref": "#/$defs/QuestLog"
+      },
+      "LootWindow": {
+        "$ref": "#/$defs/LootWindow"
+      },
+      "CooldownButton": {
+        "$ref": "#/$defs/CooldownButton"
+      },
+      "Waypoint": {
+        "$ref": "#/$defs/Waypoint"
+      },
+      "Highlight": {
+        "$ref": "#/$defs/Highlight"
       }
     },
     "required": [
@@ -799,7 +856,14 @@
       "InventoryGrid",
       "StatBar",
       "Coin",
-      "DialogueLine"
+      "DialogueLine",
+      "ItemCompare",
+      "DialogueChoices",
+      "QuestLog",
+      "LootWindow",
+      "CooldownButton",
+      "Waypoint",
+      "Highlight"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -2526,6 +2590,9 @@
           },
           "owned": {
             "type": "boolean"
+          },
+          "hover": {
+            "type": "string"
           }
         },
         "required": [
@@ -2534,7 +2601,7 @@
           "price"
         ],
         "additionalProperties": false,
-        "description": "A shop item row with icon, name, stat line, price and a Buy button that runs action. icon is sword, shield, potion, helmet, key, scroll or gem. Pass the item's owned flag from the get_shop_stock Query."
+        "description": "A shop item row with icon, name, stat line, price and a Buy button that runs action. icon is sword, shield, potion, helmet, key, scroll or gem. Pass the item's owned flag from the get_shop_stock Query. hover, when given a $variable, holds the item_id under the pointer (\"\" otherwise), so other components can react: an ItemCompare, a Highlight of the item's prop in the world."
       },
       "InventoryGrid": {
         "type": "object",
@@ -2545,13 +2612,20 @@
           },
           "columns": {
             "type": "number"
+          },
+          "move": {},
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "slots": {
+            "type": "number"
           }
         },
         "required": [
           "items"
         ],
         "additionalProperties": false,
-        "description": "Grid of owned items; each item is an object with name and icon, or a plain string."
+        "description": "Grid of owned items; each item is {id, name, icon, count?, rarity?, slot?} or a plain string. count > 1 shows a stack badge; rarity is common, uncommon, rare, epic or legendary and colours the slot border; slots reserves empty slots. Dragging a stack onto another slot writes {from_slot, to_slot, item_id} to the move $variable and runs action, e.g. InventoryGrid(player.inventory, 4, $move, Action([@Run(moveItem), @Run(player)]), 12) with moveItem = Mutation(\"move_item\", {from_slot: $move.from_slot, to_slot: $move.to_slot})."
       },
       "StatBar": {
         "type": "object",
@@ -2605,6 +2679,177 @@
         ],
         "additionalProperties": false,
         "description": "A line spoken by an NPC, with the speaker's name above it."
+      },
+      "ItemCompare": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "stats": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "equipped": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "equippedName": {
+            "type": "string"
+          },
+          "rarity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "stats"
+        ],
+        "additionalProperties": false,
+        "description": "Item tooltip that compares the stats of a candidate item with the equipped one: each stat shows before > after and a coloured delta (+3 ATK green, -1 SPD red). With empty stats it shows a hint, so it can sit permanently next to a list and follow a hover variable."
+      },
+      "DialogueChoices": {
+        "type": "object",
+        "properties": {
+          "speaker": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "action": {
+                  "$ref": "#/$defs/ActionExpression"
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          }
+        },
+        "required": [
+          "speaker",
+          "text",
+          "choices"
+        ],
+        "additionalProperties": false,
+        "description": "An NPC line with 2 to 4 choice buttons for branching dialogue. Each choice's action runs when it is picked, usually @ToAssistant(\"...\") to continue the conversation, or Action([@Set($mood, 1), ...])."
+      },
+      "QuestLog": {
+        "type": "object",
+        "properties": {
+          "quests": {
+            "type": "array",
+            "items": {}
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quests"
+        ],
+        "additionalProperties": false,
+        "description": "List of quests with a status mark and a progress bar (progress 0 to 1) for active ones. Read it from a quest Query, never invent progress."
+      },
+      "LootWindow": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {}
+          },
+          "take": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Dropped items with a Take button per row and Take all. Taking writes the item id (or \"all\") to the take $variable, then runs action, e.g. a Mutation whose args read $take followed by @Run of the loot and player Queries."
+      },
+      "CooldownButton": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/$defs/ActionExpression"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "linear",
+              "radial"
+            ]
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "Ability button that runs action, then locks for seconds (default 5) while a linear or radial fill drains and the remaining seconds count down."
+      },
+      "Waypoint": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "color": {
+            "$ref": "#/$defs/Color"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "World-bound: marks a registered world target (the game resolves the id) with a floating marker and an on-screen edge arrow while mounted and active. Unknown ids show a small warning chip instead of failing. Use only the target ids the host tells you about."
+      },
+      "Highlight": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "color": {
+            "$ref": "#/$defs/Color"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "additionalProperties": false,
+        "description": "World-bound: outlines and glows a registered world object while mounted; removed when the component goes away. An empty target highlights nothing, so Highlight($hover == \"\" ? \"\" : \"prop_\" + $hover) follows a hover variable. Unknown ids show a small warning chip."
       }
     },
     "functions": {
