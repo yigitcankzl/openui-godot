@@ -1,0 +1,515 @@
+class_name OpenUIView
+extends Control
+
+signal action(event: Dictionary)
+signal tool_call(name: String, args: Dictionary, callback: Callable)
+signal stream_finished
+signal unknown_component(name: String, props: Dictionary)
+
+@export var library: OpenUIComponentRegistry
+@export var reveal_pacing := true
+@export var reduced_motion := false
+
+var last_result: Dictionary = {}
+
+var _source := ""
+var _program: OpenUIProgram
+var _stream: OpenUIStreamParser
+var _streaming := false
+var _mount: VBoxContainer
+var _nodes: Dictionary = {}
+var _types: Dictionary = {}
+var _tools: Dictionary = {}
+var _state_defaults: Dictionary = {}
+var _page_fields: Dictionary = {}
+var _form_fields: Dictionary = {}
+var _query_args: Dictionary = {}
+var _query_tokens: Dictionary = {}
+var _query_timers: Dictionary = {}
+var _unknown_reported: Dictionary = {}
+var _reconciling := false
+
+
+func _ready() -> void:
+	_ensure_ready()
+
+
+func _ensure_ready() -> void:
+	if _mount != null: return
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ensure_library()
+	theme = library.ui_theme.build()
+	_mount = VBoxContainer.new()
+	_mount.name = "OpenUIContent"
+	_mount.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mount.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_mount)
+
+
+func push(chunk: String) -> Dictionary:
+	_ensure_ready()
+	if not _streaming:
+		var previous_state := _program.state.duplicate(true) if _program != null else {}
+		_stream = OpenUIStreamParser.new(library.spec, library.functions, true)
+		_stream.program().state = previous_state
+		_source = ""
+		_streaming = true
+	_source += chunk
+	last_result = _stream.push(chunk)
+	_program = _stream.program()
+	_reconcile(last_result.get("root"))
+	return last_result
+
+
+func end_stream() -> Dictionary:
+	_ensure_ready()
+	if _stream == null:
+		set_program(_source)
+		return last_result
+	last_result = _stream.end()
+	_program = _stream.program()
+	_streaming = false
+	_capture_defaults()
+	_reconcile(last_result.get("root"), true)
+	_sync_queries()
+	stream_finished.emit()
+	return last_result
+
+
+func set_program(text: String) -> Dictionary:
+	_ensure_ready()
+	var previous_state := _program.state.duplicate(true) if _program != null else {}
+	_source = text
+	_stream = null
+	_streaming = false
+	_program = OpenUIProgram.new(library.spec, library.functions, true)
+	_program.state = previous_state
+	last_result = _program.parse(_source)
+	_capture_defaults()
+	_reconcile(last_result.get("root"), true)
+	_sync_queries()
+	return last_result
+
+
+func apply_patch(text: String) -> Dictionary:
+	_ensure_ready()
+	if _program == null: return set_program(text)
+	var merged := _program.merge(_source, text)
+	_source = str(merged.text)
+	last_result = _program.parse(_source)
+	last_result.statements = merged.statements
+	_streaming = false
+	_reconcile(last_result.get("root"), true)
+	_sync_queries()
+	return last_result
+
+
+func reset() -> void:
+	for timer in _query_timers.values():
+		if is_instance_valid(timer): (timer as Timer).queue_free()
+	for control in _nodes.values():
+		if is_instance_valid(control): (control as Control).queue_free()
+	_nodes.clear()
+	_types.clear()
+	_query_args.clear()
+	_query_tokens.clear()
+	_query_timers.clear()
+	_page_fields.clear()
+	_form_fields.clear()
+	_state_defaults.clear()
+	_unknown_reported.clear()
+	_source = ""
+	last_result.clear()
+	_stream = null
+	_program = null
+	_streaming = false
+
+
+func register_tool(name: String, implementation: Callable) -> void:
+	_tools[name] = implementation
+	_query_args.clear()
+	_sync_queries()
+
+
+func statement_node(statement_id: String) -> Control:
+	return _nodes.get(statement_id) as Control
+
+
+func rendered_node_count() -> int:
+	return _nodes.size()
+
+
+func state_snapshot() -> Dictionary:
+	return _program.state.duplicate(true) if _program != null else {}
+func _ensure_library() -> void:
+	if library == null:
+		library = OpenUIComponentRegistry.from_file("res://addons/openui/library/intelligent_ui.spec.json")
+
+
+func _capture_defaults() -> void:
+	if _state_defaults.is_empty() and _program != null: _state_defaults = _program.state.duplicate(true)
+
+
+func _reconcile(root_value: Variant, final := false) -> void:
+	_reconciling = true
+	for control in _nodes.values():
+		if is_instance_valid(control): (control as Control).visible = false
+	var seen := {}
+	if root_value is Dictionary:
+		_reconcile_component(root_value, _mount, "root", "", seen, 0)
+	if final:
+		for key in _nodes.keys().duplicate():
+			if seen.has(key): continue
+			var old := _nodes[key] as Control
+			_nodes.erase(key)
+			_types.erase(key)
+			if is_instance_valid(old): old.queue_free()
+	_reconciling = false
+
+
+func _reconcile_component(data: Dictionary, parent: Control, path: String, form_name: String, seen: Dictionary, order: int) -> void:
+	var type_name := str(data.get("type", ""))
+	if type_name.is_empty(): return
+	var statement_id := str(data.get("statementId", ""))
+	var key := statement_id if not statement_id.is_empty() and not seen.has(statement_id) else path
+	seen[key] = true
+	var control := _nodes.get(key) as Control
+	if control == null or not is_instance_valid(control) or _types.get(key) != type_name:
+		if control != null and is_instance_valid(control): control.queue_free()
+		control = library.create_component(type_name)
+		control.set_meta("openui_managed", true)
+		_nodes[key] = control
+		_types[key] = type_name
+		parent.add_child(control)
+		_connect_control(control, type_name)
+		if not library.has_renderer(type_name) and not _unknown_reported.has(type_name):
+			_unknown_reported[type_name] = true
+			unknown_component.emit(type_name, data.get("props", {}))
+		_reveal(control)
+	elif control.get_parent() != parent:
+		control.reparent(parent)
+	_place(control, parent, order)
+	control.visible = true
+	control.set_meta("openui_key", key)
+	control.set_meta("openui_type", type_name)
+	control.set_meta("openui_statement_id", statement_id)
+	control.set_meta("openui_form_name", form_name)
+	var props: Dictionary = data.get("props", {})
+	control.set_meta("openui_props", props)
+	var display_props := _resolve_bindings(props)
+	library.update_component(control, type_name, display_props)
+	_set_streaming_disabled(control, type_name, display_props)
+	var next_form := str(props.name) if type_name == "Form" and props.has("name") else form_name
+	var content := library.content_host(control, type_name)
+	var children: Array[Dictionary] = []
+	_collect_components(props, path, children)
+	for i in children.size():
+		_reconcile_component(children[i].value, content, children[i].path, next_form, seen, i)
+
+
+func _collect_components(value: Variant, path: String, out: Array[Dictionary]) -> void:
+	if value is Dictionary and value.has("type") and value.has("props"):
+		out.append({"value": value, "path": path})
+		return
+	if value is Array:
+		for i in value.size(): _collect_components(value[i], "%s/%d" % [path, i], out)
+	elif value is Dictionary:
+		for key in value: _collect_components(value[key], "%s/%s" % [path, key], out)
+
+
+func _resolve_bindings(value: Variant) -> Variant:
+	if value is Dictionary:
+		if value.has("$binding"): return _program.state.get(str(value["$binding"])) if _program != null else null
+		var result := {}
+		for key in value: result[key] = _resolve_bindings(value[key])
+		return result
+	if value is Array:
+		var result: Array = []
+		for item in value: result.append(_resolve_bindings(item))
+		return result
+	return value
+
+
+func _place(control: Control, parent: Control, order: int) -> void:
+	var base := 0
+	for child in parent.get_children():
+		if not child.has_meta("openui_managed"): base += 1
+	parent.move_child(control, mini(base + order, parent.get_child_count() - 1))
+
+
+func _connect_control(control: Control, type_name: String) -> void:
+	if type_name == "Button" or type_name == "IconButton":
+		(control as Button).pressed.connect(_on_button.bind(control))
+	elif type_name == "Link":
+		(control as LinkButton).pressed.connect(_on_link.bind(control))
+	elif type_name == "Input":
+		(OpenUIInputComponents.field(control) as LineEdit).text_changed.connect(_on_text_changed.bind(control))
+	elif type_name == "TextArea":
+		(OpenUIInputComponents.field(control) as TextEdit).text_changed.connect(_on_text_area_changed.bind(control))
+	elif type_name == "Select":
+		(OpenUIInputComponents.field(control) as OptionButton).item_selected.connect(_on_item_selected.bind(control))
+	elif type_name == "Checkbox":
+		(control as CheckBox).toggled.connect(_on_value_changed.bind(control))
+	elif type_name == "Slider":
+		(OpenUIInputComponents.field(control) as HSlider).value_changed.connect(_on_value_changed.bind(control))
+
+
+func _set_streaming_disabled(control: Control, type_name: String, props: Dictionary) -> void:
+	if control is BaseButton: (control as BaseButton).disabled = _streaming or bool(props.get("disabled", false))
+	if type_name == "Input": (OpenUIInputComponents.field(control) as LineEdit).editable = not _streaming
+	elif type_name == "TextArea": (OpenUIInputComponents.field(control) as TextEdit).editable = not _streaming
+	elif type_name == "Select": (OpenUIInputComponents.field(control) as OptionButton).disabled = _streaming
+	elif type_name == "Slider": (OpenUIInputComponents.field(control) as HSlider).editable = not _streaming
+
+
+func _reveal(control: Control) -> void:
+	if not reveal_pacing or reduced_motion or not is_inside_tree(): return
+	control.modulate.a = 0.0
+	var tween := control.create_tween()
+	tween.tween_property(control, "modulate:a", 1.0, 0.12)
+
+
+func _on_button(control: Control) -> void:
+	if _streaming: return
+	if not _form_valid(control): return
+	var props: Dictionary = control.get_meta("openui_props", {})
+	var plan: Variant = props.get("action")
+	var label := str(props.get("label", ""))
+	var form_name := str(control.get_meta("openui_form_name", ""))
+	if plan is Dictionary and plan.has("actions"):
+		_run_actions(plan.actions, 0, label, form_name)
+	else:
+		_emit_assistant(label, null, false, form_name)
+
+
+func _on_link(control: Control) -> void:
+	var url := str(control.get_meta("openui_url", ""))
+	if not url.is_empty(): _emit_event("open_url", "", {"url": url}, str(control.get_meta("openui_form_name", "")))
+
+
+func _run_actions(steps: Array, index: int, label: String, form_name: String) -> void:
+	if index >= steps.size(): return
+	var step: Dictionary = steps[index]
+	var name := str(step.get("action", ""))
+	var args: Array = step.get("args", [])
+	match name:
+		"Set":
+			if args.size() >= 2 and _program != null:
+				_program.state[str(args[0])] = args[1]
+				_rerender()
+		"Reset":
+			if _program != null:
+				for target in args: _program.state[str(target)] = _state_defaults.get(str(target))
+				_rerender()
+		"Run":
+			if not args.is_empty():
+				var id := str(args[0])
+				var mutation := _find_call("mutation", id)
+				if not mutation.is_empty():
+					if not _start_mutation(mutation, _run_actions.bind(steps, index + 1, label, form_name)): return
+					return
+				var query := _find_call("query", id)
+				if not query.is_empty(): _fetch_query(query, true)
+		"ToAssistant": _emit_assistant(str(args[0]) if not args.is_empty() else label, args[1] if args.size() > 1 else null, args.size() > 1, form_name)
+		"OpenUrl": _emit_event("open_url", "", {"url": str(args[0]) if not args.is_empty() else ""}, form_name)
+		_:
+			var params := {}
+			var names := library.action_param_names(name)
+			for i in mini(names.size(), args.size()): params[names[i]] = args[i]
+			_emit_event(name, "", params, form_name)
+	_run_actions(steps, index + 1, label, form_name)
+
+
+func _emit_assistant(message: String, context: Variant, has_context: bool, form_name: String) -> void:
+	var params := {}
+	if has_context: params.context = context
+	_emit_event("continue_conversation", message, params, form_name)
+
+
+func _emit_event(type_name: String, message: String, params: Dictionary, form_name: String) -> void:
+	action.emit({
+		"type": type_name,
+		"params": params,
+		"humanFriendlyMessage": message,
+		"formName": form_name if not form_name.is_empty() else null,
+		"formState": _form_payload(form_name),
+	})
+
+
+func _form_payload(form_name: String) -> Dictionary:
+	if not form_name.is_empty(): return {form_name: _form_fields.get(form_name, {}).duplicate(true)}
+	var result := _program.state.duplicate(true) if _program != null else {}
+	result.merge(_page_fields, true)
+	return result
+
+
+func _on_text_changed(value: String, control: Control) -> void:
+	if not _reconciling: _write_input(control, value, "input")
+
+
+func _on_text_area_changed(control: Control) -> void:
+	if not _reconciling: _write_input(control, (OpenUIInputComponents.field(control) as TextEdit).text, "textarea")
+
+
+func _on_item_selected(index: int, control: Control) -> void:
+	if _reconciling: return
+	var select := OpenUIInputComponents.field(control) as OptionButton
+	_write_input(control, select.get_item_metadata(index), "select")
+
+
+func _on_value_changed(value: Variant, control: Control) -> void:
+	if not _reconciling: _write_input(control, value, "checkbox" if control is CheckBox else "slider")
+
+
+func _write_input(control: Control, value: Variant, component_type: String) -> void:
+	var props: Dictionary = control.get_meta("openui_props", {})
+	if str(props.get("type", "")) == "number":
+		value = null if str(value).is_empty() else float(value)
+	var binding := ""
+	for prop_value in props.values():
+		if prop_value is Dictionary and prop_value.has("$binding"):
+			binding = str(prop_value["$binding"])
+			break
+	if not binding.is_empty() and _program != null:
+		_program.state[binding] = value
+	else:
+		var name := str(props.get("name", control.get_meta("openui_statement_id", "field")))
+		var wrapped := {"value": value, "componentType": component_type}
+		var form_name := str(control.get_meta("openui_form_name", ""))
+		if form_name.is_empty(): _page_fields[name] = wrapped
+		else:
+			if not _form_fields.has(form_name): _form_fields[form_name] = {}
+			_form_fields[form_name][name] = wrapped
+	_rerender()
+
+
+func _form_valid(control: Control) -> bool:
+	var form: Control
+	var current := control.get_parent()
+	while current is Control:
+		if str(current.get_meta("openui_type", "")) == "Form":
+			form = current
+			break
+		current = current.get_parent()
+	if form == null: return true
+	for candidate in form.find_children("*", "Control", true, false):
+		var props: Dictionary = candidate.get_meta("openui_props", {})
+		var rules: Variant = props.get("rules")
+		if not rules is Dictionary or rules.is_empty(): continue
+		var value: Variant = null
+		for prop_value in props.values():
+			if prop_value is Dictionary and prop_value.has("$binding"):
+				value = _program.state.get(str(prop_value["$binding"]))
+				break
+		if value == null:
+			var field_name := str(props.get("name", candidate.get_meta("openui_statement_id", "")))
+			var form_name := str(candidate.get_meta("openui_form_name", ""))
+			var fields: Dictionary = _page_fields if form_name.is_empty() else _form_fields.get(form_name, {})
+			value = fields.get(field_name, {}).get("value")
+		if not OpenUIValidation.is_valid(value, rules): return false
+	return true
+
+
+func _rerender() -> void:
+	if _program == null: return
+	last_result = _program.parse(_source)
+	_reconcile(last_result.get("root"), true)
+	_sync_queries()
+
+
+func _sync_queries() -> void:
+	if _program == null or _streaming: return
+	var live := {}
+	for query in _program.runtime_calls("query"):
+		var id := str(query.statementId)
+		live[id] = true
+		if not _query_args.has(id) or _query_args[id] != query.args:
+			_fetch_query(query)
+		_update_query_timer(query)
+	for id in _query_timers.keys().duplicate():
+		if live.has(id): continue
+		(_query_timers[id] as Timer).queue_free()
+		_query_timers.erase(id)
+
+
+func _fetch_query(query: Dictionary, force := false) -> void:
+	var id := str(query.statementId)
+	if not force and _query_args.get(id) == query.args: return
+	_query_args[id] = query.args.duplicate(true) if query.args is Dictionary or query.args is Array else query.args
+	var token := int(_query_tokens.get(id, 0)) + 1
+	_query_tokens[id] = token
+	_call_tool(str(query.tool), query.args if query.args is Dictionary else {}, _query_done.bind(id, token))
+
+
+func _query_done(value: Variant, id: String, token: int) -> void:
+	if _program == null or _query_tokens.get(id) != token: return
+	_program.runtime_values[id] = value
+	_rerender()
+
+
+func _update_query_timer(query: Dictionary) -> void:
+	var id := str(query.statementId)
+	var seconds := float(query.refresh)
+	if seconds <= 0.0:
+		if _query_timers.has(id):
+			(_query_timers[id] as Timer).queue_free()
+			_query_timers.erase(id)
+		return
+	var timer := _query_timers.get(id) as Timer
+	if timer == null:
+		timer = Timer.new()
+		timer.name = "QueryRefresh_" + id.validate_node_name()
+		timer.timeout.connect(_refresh_query.bind(id))
+		add_child(timer)
+		_query_timers[id] = timer
+	timer.wait_time = maxf(seconds, 0.05)
+	timer.start()
+
+
+func _refresh_query(id: String) -> void:
+	var query := _find_call("query", id)
+	if not query.is_empty(): _fetch_query(query, true)
+
+
+func _find_call(kind: String, id: String) -> Dictionary:
+	if _program == null: return {}
+	for call in _program.runtime_calls(kind):
+		if call.statementId == id: return call
+	return {}
+
+
+func _start_mutation(mutation: Dictionary, continuation: Callable) -> bool:
+	var id := str(mutation.statementId)
+	var tool_name := str(mutation.tool)
+	if not _tool_available(tool_name): return false
+	_program.runtime_values[id] = {"status": "loading", "data": null, "error": null}
+	_call_tool(tool_name, mutation.args if mutation.args is Dictionary else {}, _mutation_done.bind(id, continuation))
+	return true
+
+
+func _mutation_done(value: Variant, id: String, continuation: Callable) -> void:
+	if _program == null: return
+	_program.runtime_values[id] = {"status": "success", "data": value, "error": null}
+	_rerender()
+	continuation.call()
+
+
+func _tool_available(name: String) -> bool:
+	return _tools.has(name) or not get_signal_connection_list("tool_call").is_empty()
+
+
+func _call_tool(name: String, args: Dictionary, callback: Callable) -> bool:
+	if not _tool_available(name): return false
+	var called := [false]
+	var once := func(value: Variant) -> void:
+		if called[0]: return
+		called[0] = true
+		callback.call(value)
+	tool_call.emit(name, args, once)
+	if _tools.has(name) and not called[0]:
+		var implementation: Callable = _tools[name]
+		var value: Variant = implementation.call(args)
+		if value is Signal: (value as Signal).connect(once, CONNECT_ONE_SHOT)
+		else: once.call(value)
+	return true

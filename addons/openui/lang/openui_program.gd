@@ -22,10 +22,13 @@ var _unresolved: Array[String] = []
 var _current_statement := ""
 var _scope: Array[Dictionary] = []
 var _state_default_mode := false
+var _include_provenance := false
+var runtime_values: Dictionary = {}
 
 
-func _init(library_spec: Dictionary, functions: Dictionary = {}) -> void:
+func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provenance := false) -> void:
 	library = OpenUILibrary.new(library_spec, functions)
+	_include_provenance = include_provenance
 
 
 func parse(text: String) -> Dictionary:
@@ -113,8 +116,10 @@ func _resolve_statement(id: String, visiting: Array[String]) -> Variant:
 		return MissingValue.new()
 	var statement: Dictionary = _statements[id]
 	if statement.kind == "query":
+		if runtime_values.has(id): return runtime_values[id]
 		return _query_default(statement.expr, visiting)
 	if statement.kind == "mutation":
+		if runtime_values.has(id): return runtime_values[id]
 		return {"status": "idle", "data": null, "error": null}
 	var previous := _current_statement
 	_current_statement = id
@@ -231,7 +236,25 @@ func _component(node: Dictionary, visiting: Array[String]) -> Variant:
 			else:
 				_add_error("missing-required", "parser", name, "/" + param.name)
 				return MissingValue.new()
-	return {"type": name, "props": props}
+	var component := {"type": name, "props": props}
+	if _include_provenance and not _current_statement.is_empty():
+		component["statementId"] = _current_statement
+	return component
+
+
+func runtime_calls(kind: String) -> Array[Dictionary]:
+	var calls: Array[Dictionary] = []
+	for id in _statement_order:
+		var statement: Dictionary = _statements[id]
+		if statement.kind != kind: continue
+		var args: Array = statement.expr.args
+		calls.append({
+			"statementId": id,
+			"tool": str(_eval(args[0])) if not args.is_empty() else "",
+			"args": _eval(args[1]) if args.size() > 1 else {},
+			"refresh": float(_eval(args[3])) if kind == "query" and args.size() > 3 else 0.0,
+		})
+	return calls
 
 
 func _validate_schema(value: Variant, schema: Dictionary, component: String, path: String, ast: Dictionary = {}) -> Dictionary:

@@ -14,12 +14,14 @@ var _completed: Dictionary = {}
 var _order: Array[String] = []
 var _ended := false
 var _result: Dictionary = {}
+var _include_provenance := false
 
 
-func _init(library_spec: Dictionary, functions: Dictionary = {}) -> void:
+func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provenance := false) -> void:
 	_spec = library_spec
 	_functions = functions
-	_program = OpenUIProgram.new(_spec, _functions)
+	_include_provenance = include_provenance
+	_program = OpenUIProgram.new(_spec, _functions, _include_provenance)
 
 
 func push(chunk: String) -> Dictionary:
@@ -53,6 +55,10 @@ func result() -> Dictionary:
 	if _result.is_empty():
 		_result = push("")
 	return _result
+
+
+func program() -> OpenUIProgram:
+	return _program
 
 
 func _refresh() -> void:
@@ -122,4 +128,4 @@ func _reset() -> void:
 	_order.clear()
 	_result.clear()
 	_ended = false
-	_program = OpenUIProgram.new(_spec, _functions)
+	_program = OpenUIProgram.new(_spec, _functions, _include_provenance)
