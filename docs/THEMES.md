@@ -22,7 +22,7 @@ The first implementation is [dungeon/theme.tres](../addons/openui/world3d/themes
 
 The API is intentionally open to host-registered parts. A custom part can expose `set_world_theme(theme)` to consume the same resource; otherwise the renderer still applies the palette fonts to its labels.
 
-The planned `paper` pop-up-book and sci-fi low-poly themes can therefore be developed in parallel as folders only. No new model-facing vocabulary is required.
+The `paper` pop-up-book theme below was built this way (a folder plus one script); a sci-fi low-poly theme can follow the same route. No new model-facing vocabulary is required.
 
 ## Optional theme fields (all additive)
 
@@ -34,10 +34,13 @@ The planned `paper` pop-up-book and sci-fi low-poly themes can therefore be deve
 | `visual_keys(type)` | The model keys a theme dresses for a part type; the inspector builds its model picker from it. |
 | `make_ui_theme(size)` | A Godot `Theme` (panels, buttons, line edits) built from the palette. |
 | `overlay_ink()` | Readable HUD text colour over the 3D view: `palette.hud_ink`, else whichever of `ink`/`surface` contrasts more with `bg`. |
+| `hud_panel()` | Background of HUD chips (the theme picker) over the 3D view: `palette.hud_panel`, else `bg` at 82 %. Border: `palette.hud_border`. |
+| `part_transition` | `"flip"` (default) or `"fold"`: how parts change into or out of this theme during an animated switch. |
+| `release_node(part)` | Called by the view when a part leaves the theme (animated or not), before the next theme dresses it. A theme that adds its own nodes to parts takes them off here; the base does nothing. |
 
 Palette keys the adventure table reads: `table`, `mat`, `mat_line`, `trim` (plus the base `bg`, `surface`, `ink`, `muted`, `outline`, `accent`, `danger`, `success`).
 
-Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave alone), `openui_theme_keep_color` (font only), `openui_font_role` = `display` / `body` / `bold`.
+Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the node and everything under it alone), `openui_theme_keep_color` (font only), `openui_font_role` = `display` / `body` / `bold`.
 
 ### Dungeon `part_styles` keys
 
@@ -46,9 +49,14 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave alone),
 - `PriceTag`: `ink`, `price`, `glow`. `CoinPile`: `scene`, `scene_tint`, `scene_metallic`, `scene_roughness`, `gold`, `glint`, `emission`.
 - `Dice`: `body`, `numbers`, `tray_felt`, `tray_rim`, `chalk_idle`. `MapTable`: `paper`, `paper_dark`, `ink`, `water`, `label`, `pawn`.
 
+### Shared UI `part_styles` keys (any theme)
+
+- `Inspector` (the part inspector panel): colours `panel`, `ink`, `muted`, `rule`, `code`, `string`, `button`, `thumb`, `track`, `knob`, `on_accent`, `danger_ink`, `pressed_ink`, `shadow`; `corner` (radius), `shadow_size`, `shadow_offset` (Vector2), `ruled` (ink rule all round instead of the accent spine). Defaults reproduce the dark dungeon panel. Texture2D model visuals are shown as their own thumbnails.
+- `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`.
+
 ## Switching
 
-`view.set_theme(id_or_resource, animate := true)` flips parts one after another in screen order: each turns edge-on, is reskinned while hidden, and lands in the new look with a burst of the new accent, while the environment, fog and lights cross-fade. Containers, tags and camera cues reskin without a flip. `theme_transition_length()` tells a host how long it takes, and `apply_theme_rig = false` (or a host-owned `WorldEnvironment`) keeps the host's own light. `theme_changed(theme)` lets a host restyle its HUD.
+`view.set_theme(id_or_resource, animate := true)` flips parts one after another in screen order: each turns edge-on, is reskinned while hidden, and lands in the new look with a burst of the new accent, while the environment, fog and lights cross-fade. When either theme has `part_transition = "fold"`, each part instead folds flat into the table (the outgoing theme's `release_node()` animates its own pieces down meanwhile), is reskinned while flat, and stands up in the new look. A host that re-places its anchors in `theme_changed` (the paper stage moves them onto a book) is respected: every part keeps its old size until its own turn, then lands at the new one. Containers, tags and camera cues reskin without a flip. `theme_transition_length()` tells a host how long it takes, and `apply_theme_rig = false` (or a host-owned `WorldEnvironment`) keeps the host's own light. `theme_changed(theme)` lets a host restyle its HUD.
 
 ## Display modes
 
@@ -62,19 +70,25 @@ Every control writes through `view.edit_part(id, changes)`. It rewrites only the
 
 ## Paper (pop-up book)
 
-[paper/theme.tres](../addons/openui/world3d/themes/paper/theme.tres) is the second bundled theme and the one the video uses. Its `part_visuals` are `Texture2D` cutouts instead of PackedScenes; `paper_theme.gd` extends `OpenUIWorldTheme` and overrides `apply_to_node()` to give each generated part a `PaperSkin` child:
+[paper/theme.tres](../addons/openui/world3d/themes/paper/theme.tres) is the second bundled theme. Its `part_visuals` are `Texture2D` cutouts instead of PackedScenes; `paper_theme.gd` extends `OpenUIWorldTheme` and overrides `apply_to_node()` to give each generated part a `PaperSkin` child:
 
 - the part's own meshes and lights are hidden through render layers only, so collisions, focus, tweens and program state are untouched;
-- a paper version is built from the same props (standee on a hinge, name plate, inked HP bar, map sheet with pop-up landmarks, standing choice card, folded letter, paper coins, a real brass d20 in a paper tray);
+- a paper version is built from the same props (standee on a hinge, name plate with an inked HP bar and a vermilion level seal, map sheet with pop-up landmarks, standing choice card, folded letter, paper coins, a real brass d20 in a paper tray); item plates print price and rarity, and a `tint` prints the figure on coloured stock;
 - it folds up when the part's statement completes; parts the model just wrote letter their names in the one vermilion accent until the next statement lands;
 - an unknown model key (`moss_dragon`) becomes a hand-lettered standee reading "Moss Dragon · not yet drawn";
-- switching to another theme folds the skin down, restores the part's meshes and frees the skin.
+- `part_transition = "fold"`: an animated switch folds dungeon parts flat and stands the paper ones up; `release_node()` folds the skin down and gives the part its meshes back (a direct switch removes it in the same call).
+
+It uses the shared API rather than private hooks where one exists: palette (`surface` paper, `ink`, one `accent`, `muted` for secondary lettering, `paper_shadow` for the back of the card, `hud_ink`/`hud_panel`/`hud_border` for ink on paper chips, and `table`/`mat`/`mat_line`/`trim` for hosts that keep their own table), fonts (DM Serif Display, Karla, and Karla at weight 700 as `ui_font_bold`), `make_ui_theme()` (printed card: paper sheet, ink rules, square corners, hard offset shadow), and `part_styles`:
+
+- `Enemy`/`Item`: `height`, `plate_width`; `ChoiceCard`/`Note`: `height`; `MapTable`: `landmark_height`, `label_size`; `Dice`: `d20`, `d6` (die colours).
+- `Stage` (read by the stage hook): `desk`, `cloth`, `lamp_color`, `lamp_energy`, `lamp_angle`, `lamp_falloff`.
+- `Inspector` and `Prompt` as above, so the part inspector is a printed sheet in the book and the buy prompt sits on a paper strip.
 
 The theme also offers optional host hooks. A host that wants the full look calls them from `theme_changed` (the adventure does):
 
 | Hook | Effect |
 |---|---|
-| `dress_stage(host)` / `undress_stage(host)` | hide the host's room, lay an open book on a desk under one warm lamp, move the host's anchors onto the pages, restyle its 2D chrome as ink on paper strips; undress reverts everything |
+| `dress_stage(host)` / `undress_stage(host)` | hide the host's room, lay an open book on a dark desk under one warm lamp, move the host's anchors onto the pages (map on the near half, choice cards along the head of the book), restyle its 2D chrome as ink on paper strips (the inspector, theme picker and stream x-ray style themselves); undress reverts everything |
 | `camera_pose(target)` | the locked 3/4 view over the book, with a small push toward the focused anchor |
 
-Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_theme_paper.gd`.
+Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_theme_paper.gd` (`-- map ambush loot shop edit switch`).
