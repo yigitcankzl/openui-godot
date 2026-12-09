@@ -62,6 +62,12 @@ The addon has been dropped into three pinned Godot games. Each integration keeps
 
 Run `tools/games/setup.sh <name>` to clone the exact upstream commit outside this repository, copy `addons/openui`, apply the small scene patch, and install the integration files.
 
+## Game Kit
+
+A reusable game UI library on top of the renderer: drag-and-drop inventory, item compare tooltips, branching dialogue, quest log, loot window, cooldown buttons, and world-bound `Waypoint` / `Highlight` components that act on your game objects through a small `OpenUIWorld` registry. Themable per game, works with streaming, bindings, actions and tools, and runs offline from recordings in the tavern. See [docs/GAME_KIT.md](docs/GAME_KIT.md).
+
+![Item compare and a highlighted prop on Brom's counter](docs/shots/kit-compare.png)
+
 ## Conformance
 
 Renderer comparisons against OpenUI's official React Intelligent UI renderer are in [docs/PARITY.md](docs/PARITY.md). Recreate them with `tools/parity/run.sh`.
@@ -77,12 +83,12 @@ Streaming equals batch parsing, checked by a seeded fuzz test (`tests/stream_fuz
 
 ```bash
 $GODOT --headless --path . -s tests/stream_fuzz.gd
-# stream fuzz: 12000 streams, 0 mismatches (1710 recovery cases)
+# stream fuzz: 12640 streams, 0 mismatches (1750 recovery cases)
 ```
 
 Benchmark (`tools/bench.gd`, full table in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): 20 / 200 / 2000 statements parse in ~4 / ~25 / ~300 ms and parse + render in ~5 / ~45 / ~700 ms. Each streamed update re-evaluates the whole program (~2 / ~15 / ~200 ms per chunk), so very large streams (thousands of statements) are the known limit.
 
-The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`.
+The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
 
 ## Streaming notes
 

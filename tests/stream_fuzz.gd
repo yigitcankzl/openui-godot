@@ -27,8 +27,9 @@ func _initialize() -> void:
 	_library = OpenUIComponentRegistry.from_file("res://addons/openui/library/intelligent_ui.spec.json")
 	var seeds := _seed_count()
 	var corpus := _corpus()
-	if corpus.size() != 75:
-		_fail("expected 75 programs, found %d" % corpus.size())
+	# Guard against the corpus silently shrinking; new recordings only add to it.
+	if corpus.size() < 79:
+		_fail("expected at least 79 programs, found %d" % corpus.size())
 		return
 	for program_index in corpus.size():
 		var item: Dictionary = corpus[program_index]

@@ -1,0 +1,28 @@
+root = Col([
+  Row([
+    Title("The Barrow Chest", "lg"),
+    Coin(player.gold)
+  ], 16, "center"),
+  DialogueLine("Brom", "Dragged it up from the cellar. Take what ye like, then sort yer pack - drag things about."),
+  Row([
+    LootWindow(loot, $take, Action([@Run(takeLoot), @Run(loot), @Run(player)]), "Chest"),
+    Col([
+      Label("Your pack"),
+      InventoryGrid(player.inventory, 4, $move, Action([@Run(moveItem), @Run(player)]), 12)
+    ], 4)
+  ], 14, "start"),
+  Highlight("chest", "warning")
+])
+
+$take = ""
+$move = null
+
+player = Query("get_player", {}, {gold: 120, hp: 72, max_hp: 100, inventory: []})
+loot = Query("get_loot", {}, [
+  {id: "torch", name: "Torch", icon: "scroll", rarity: "common", count: 3},
+  {id: "silver_ring", name: "Silver Ring", icon: "gem", rarity: "rare", count: 1},
+  {id: "ruby", name: "Ruby", icon: "gem", rarity: "epic", count: 2}
+])
+
+takeLoot = Mutation("take_loot", {item_id: $take})
+moveItem = Mutation("move_item", {from_slot: $move.from_slot, to_slot: $move.to_slot})

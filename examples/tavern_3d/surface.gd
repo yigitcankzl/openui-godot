@@ -23,6 +23,7 @@ var recordings: Array[Dictionary] = []
 var busy := false
 var _last_pixel := Vector2(-1000, -1000)
 var _hovered := false
+var _button_down := false
 var _next_quill_ms := 0
 
 
@@ -77,7 +78,11 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 		replay.chunk_size = 14
 		client.configuration = {"api_base": "http://replay", "api_key": "replay", "model": "recorded"}
 		client.set_transport(replay)
-		view.action.connect(_pick_for_action)
+		# Choose the recording before the session asks, so @ToAssistant buttons branch to their own recording.
+		view.action.disconnect(session._on_action)
+		view.action.connect(func(event: Dictionary) -> void:
+			_pick_for_action(event)
+			session._on_action(event))
 	var mesh := QuadMesh.new()
 	mesh.size = size_m
 	quad.mesh = mesh
@@ -156,6 +161,8 @@ func hover(pixel: Vector2) -> void:
 	motion.position = pixel
 	motion.global_position = pixel
 	motion.relative = pixel - _last_pixel if _hovered else Vector2.ZERO
+	# Held button lets Godot start drag and drop (InventoryGrid) on the 3D surface.
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if _button_down else 0
 	_last_pixel = pixel
 	_hovered = true
 	viewport.push_input(motion)
@@ -171,6 +178,7 @@ func unhover() -> void:
 
 
 func click(pixel: Vector2, button_index: int, pressed: bool) -> void:
+	if button_index == MOUSE_BUTTON_LEFT: _button_down = pressed
 	var event := InputEventMouseButton.new()
 	event.position = pixel
 	event.global_position = pixel
