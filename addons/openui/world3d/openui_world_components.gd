@@ -80,6 +80,7 @@ class WorldPart extends Node3D:
 	signal activated(event: Dictionary)
 
 	var props: Dictionary = {}
+	var world_theme: OpenUIWorldTheme
 	var _outline := StandardMaterial3D.new()
 
 	func _init() -> void:
@@ -94,6 +95,9 @@ class WorldPart extends Node3D:
 
 	func configure(next: Dictionary) -> void:
 		props = next
+
+	func set_world_theme(next: OpenUIWorldTheme) -> void:
+		world_theme = next
 
 	func appear() -> void:
 		if not is_inside_tree(): return
@@ -200,6 +204,11 @@ class AreaPart extends ContainerPart:
 class ItemPart extends WorldPart:
 	var _visual := Node3D.new()
 	var _tag: PriceTagPart
+	var _display_mode := ""
+	var _rarity := ""
+	var _plinth: Node3D
+	var _plinth_top := StandardMaterial3D.new()
+	var _plinth_rim := StandardMaterial3D.new()
 	var asset_registry: RefCounted
 	var _asset_key := ""
 	var _tint_key := "#ffffff"
@@ -259,6 +268,73 @@ class ItemPart extends WorldPart:
 	func set_asset_registry(registry: RefCounted) -> void:
 		asset_registry = registry
 
+	func set_world_theme(next: OpenUIWorldTheme) -> void:
+		world_theme = next
+		if _tag != null: _tag.set_world_theme(next)
+		_style_plinth()
+		if is_node_ready() and not _asset_key.is_empty():
+			_build_model(_asset_key)
+			_apply_tint(_tint_key if not _tint_key.is_empty() else "#ffffff")
+
+	## "tabletop": the ware stands on a small round base with a folded tent card in front
+	## (hosts opt in per anchor with anchor.set_meta("openui_item_display", "tabletop")).
+	## "" keeps the counter look: tag hanging from the counter lip.
+	func set_display_mode(mode: String) -> void:
+		if mode == _display_mode: return
+		_display_mode = mode
+		if mode == "tabletop":
+			if _plinth == null: _build_plinth()
+			_plinth.visible = bool(world_theme.style("Item", "plinth", true)) if world_theme != null else true
+			if _tag != null:
+				_tag.stand_up()
+				_tag.position = Vector3(0.0, 0.0, 0.3)
+				_tag.scale = Vector3.ONE * 0.9
+				_tag.rotation = Vector3.ZERO
+			rotation = Vector3.ZERO
+		elif _plinth != null:
+			_plinth.visible = false
+		if is_node_ready() and not _asset_key.is_empty():
+			_build_model(_asset_key)
+			_apply_tint(_tint_key if not _tint_key.is_empty() else "#ffffff")
+
+	func _build_plinth() -> void:
+		_plinth = Node3D.new()
+		_plinth.name = "Plinth"
+		add_child(_plinth)
+		var top := MeshInstance3D.new()
+		var top_mesh := CylinderMesh.new()
+		top_mesh.top_radius = 0.17
+		top_mesh.bottom_radius = 0.185
+		top_mesh.height = 0.035
+		top_mesh.radial_segments = 36
+		top.mesh = top_mesh
+		top.position.y = 0.0175
+		top.material_override = _plinth_top
+		_plinth.add_child(top)
+		var rim := MeshInstance3D.new()
+		var rim_mesh := CylinderMesh.new()
+		rim_mesh.top_radius = 0.19
+		rim_mesh.bottom_radius = 0.19
+		rim_mesh.height = 0.012
+		rim_mesh.radial_segments = 36
+		rim.mesh = rim_mesh
+		rim.position.y = 0.006
+		rim.material_override = _plinth_rim
+		_plinth.add_child(rim)
+		_style_plinth()
+
+	func _style_plinth() -> void:
+		var base: Variant = world_theme.style("Item", "display_base", null) if world_theme != null else null
+		_plinth_top.albedo_color = base if base is Color else Color("2a2420")
+		_plinth_top.roughness = 0.6
+		_plinth_rim.albedo_color = rarity_color(_rarity, world_theme)
+		# A named rarity glows faintly so it still reads in a dark room.
+		_plinth_rim.emission_enabled = not _rarity.is_empty() and _rarity != "common"
+		_plinth_rim.emission = _plinth_rim.albedo_color
+		_plinth_rim.emission_energy_multiplier = 0.6
+		_plinth_rim.roughness = 0.4
+		_plinth_rim.metallic = 0.3
+
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
 		_sync_exports_from_props()
@@ -274,12 +350,29 @@ class ItemPart extends WorldPart:
 			if not rebuilt and key == _asset_key: _build_model(key)
 			_tint_key = next_tint
 			_apply_tint(next_tint)
+		var next_rarity := str(next.get("rarity", "")).to_lower()
+		if next_rarity != _rarity:
+			_rarity = next_rarity
+			if _plinth != null: _style_plinth()
 		if _tag != null:
 			_tag.configure({
 				"text": str(next.get("name", "Item")),
 				"price": 0 if bool(next.get("owned", false)) else next.get("price", 0),
 				"owned": bool(next.get("owned", false)),
 			})
+
+	## Plinth rim colour for a rarity: a theme may set Item styles "rarity_<name>"; the defaults
+	## climb from muted through success and blue to the accent.
+	static func rarity_color(rarity: String, theme_res: OpenUIWorldTheme) -> Color:
+		var accent := theme_res.color("accent", Color("e8913a")) if theme_res != null else Color("e8913a")
+		if rarity.is_empty(): return accent
+		var themed: Variant = theme_res.style("Item", "rarity_" + rarity, null) if theme_res != null else null
+		if themed is Color: return themed
+		match rarity:
+			"common": return theme_res.color("muted", Color("8a7a66")) if theme_res != null else Color("8a7a66")
+			"fine": return theme_res.color("success", Color("7f9a55")) if theme_res != null else Color("7f9a55")
+			"rare": return Color("5b7fa6")
+		return accent
 
 	func shop_slot_position(index: int, count: int, slot_spacing: float) -> void:
 		if _lifted: return
@@ -288,6 +381,9 @@ class ItemPart extends WorldPart:
 		var arc := [0.04, 0.1, 0.1, 0.04]
 		var z := float(arc[mini(index, arc.size() - 1)]) if count > 2 else 0.04
 		position = Vector3(x, 0.0, z)
+		if _display_mode == "tabletop":
+			rotation = Vector3.ZERO  # the plinth and tent card keep their own pose on every relayout
+			return
 		if _tag != null:
 			_tag.lay_flat(false)
 			_tag.position = Vector3(0.0, -0.085, 0.34 - z)
@@ -386,10 +482,17 @@ class ItemPart extends WorldPart:
 
 	func _build_model(key: String) -> void:
 		for child in _visual.get_children(): child.queue_free()
-		var resolved: Dictionary = asset_registry.call("resolve", key, "crate") if asset_registry != null else _legacy_model(key)
+		var resolved: Dictionary
+		if world_theme != null:
+			var themed := world_theme.visual("Item", key)
+			resolved = {"resource": themed, "key": key} if themed != null else {"resource": null, "key": key, "unknown": true}
+		else:
+			resolved = asset_registry.call("resolve", key, "crate") if asset_registry != null else _legacy_model(key)
 		var config: Dictionary = resolved
 		var packed := config.get("resource") as PackedScene
-		if packed == null: return
+		if packed == null:
+			_build_item_fallback(key)
+			return
 		var model := packed.instantiate() as Node3D
 		model.scale = Vector3.ONE * _item_model_scale(key)
 		model.position = _item_model_offset(key)
@@ -397,8 +500,59 @@ class ItemPart extends WorldPart:
 		if bool(config.get("helmet", false)):
 			for mesh in model.find_children("*", "MeshInstance3D", true, false):
 				(mesh as MeshInstance3D).visible = mesh.name == "Barbarian_Hat"
+		if _display_mode == "tabletop": _tabletop_pose(model, key)
 		_visual.add_child(model)
-		if key == "relic" or key == "sigil": _make_relic_glow(model)
+		if (key == "relic" or key == "sigil") and world_theme == null: _make_relic_glow(model)
+		elif key == "relic" or key == "sigil": _slow_turn(model)
+
+	## On a tabletop base weapons lie across the base, everything else stands on it.
+	func _tabletop_pose(model: Node3D, key: String) -> void:
+		var lift := 0.035 if _plinth != null and _plinth.visible else 0.0
+		match key:
+			"sword", "axe", "staff", "bow":
+				model.rotation = Vector3(deg_to_rad(-90.0), deg_to_rad(-38.0), 0.0)
+				model.position = Vector3(0.1, lift + 0.025, 0.12)
+				model.scale = Vector3.ONE * 0.5
+			"shield":
+				model.rotation = Vector3(deg_to_rad(-62.0), 0.0, 0.0)
+				model.position = Vector3(0.0, lift + 0.12, -0.02)
+			_:
+				model.position.y += lift
+		if world_theme != null and world_theme.has_visual("Item", key):
+			var themed_scale: Variant = world_theme.style("Item", "scale_" + key, null)
+			if themed_scale != null: model.scale = Vector3.ONE * float(themed_scale)
+
+	func _slow_turn(model: Node3D) -> void:
+		if Engine.is_editor_hint() or not is_inside_tree(): return
+		model.create_tween().set_loops().tween_property(model, "rotation:y", TAU, 14.0).as_relative()
+
+	func _build_item_fallback(key: String) -> void:
+		var accent := world_theme.color("accent", Color("d79a3d")) if world_theme != null else Color("d79a3d")
+		var ink := world_theme.color("ink", Color("f2e9d4")) if world_theme != null else Color("f2e9d4")
+		var stand := MeshInstance3D.new()
+		var stand_mesh := BoxMesh.new()
+		stand_mesh.size = Vector3(0.34, 0.42, 0.12)
+		stand.mesh = stand_mesh
+		stand.position = Vector3(0, 0.21, 0)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = accent.darkened(0.28)
+		material.roughness = 0.6
+		stand.material_override = material
+		_visual.add_child(stand)
+		var mark := MeshInstance3D.new()
+		var mark_mesh := CylinderMesh.new()
+		mark_mesh.top_radius = 0.075
+		mark_mesh.bottom_radius = 0.075
+		mark_mesh.height = 0.012
+		mark.mesh = mark_mesh
+		mark.position = Vector3(0, 0.43, 0)
+		var mark_mat := StandardMaterial3D.new()
+		mark_mat.albedo_color = ink
+		mark_mat.emission_enabled = true
+		mark_mat.emission = accent
+		mark_mat.emission_energy_multiplier = 0.4
+		mark.material_override = mark_mat
+		_visual.add_child(mark)
 
 	func _apply_tint(value: String) -> void:
 		var tint_color := Color.from_string(value, Color(1, 1, 1, 1))
@@ -446,6 +600,9 @@ class ItemPart extends WorldPart:
 		return {"resource": load(path) if ResourceLoader.exists(path) else null}
 
 	func _item_model_scale(key: String) -> float:
+		if world_theme != null and world_theme.has_visual("Item", key):
+			var themed: Variant = world_theme.style("Item", "scale_" + key, null)
+			if themed != null: return float(themed)
 		if key == "helmet": return 1.3
 		if key == "potion": return 0.5
 		if key == "shield": return 0.4
@@ -453,7 +610,7 @@ class ItemPart extends WorldPart:
 		return 0.42
 
 	func _item_model_offset(key: String) -> Vector3:
-		if key == "helmet": return Vector3(0, 0.1, 0)
+		if key == "helmet": return Vector3(0, 0.1, 0) if world_theme == null else Vector3.ZERO
 		if key == "shield": return Vector3(0, 0.22, 0)
 		if key == "sword" or key == "axe" or key == "bow" or key == "staff": return Vector3(0, 0.26, 0)
 		return Vector3.ZERO
@@ -584,7 +741,36 @@ class PriceTagPart extends WorldPart:
 		_price_label.font = load(FONT_SC) as Font
 		_price_label.position = Vector3(0, -0.048, 0.004)
 		_price_label.modulate = Color("7a2418")
+		_name_label.set_meta("openui_font_role", "bold")
+		_price_label.set_meta("openui_font_role", "display")
+		for label in [_name_label, _price_label]: label.set_meta("openui_theme_keep_color", true)
 		_build_stamp()
+		_style_from_theme()
+
+	func set_world_theme(next: OpenUIWorldTheme) -> void:
+		world_theme = next
+		if _ready_done: _style_from_theme()
+
+	## Paper tone, ink, price colour and glow come from part_styles.PriceTag (or palette).
+	func _style_from_theme() -> void:
+		if _paper == null: return
+		var material := _paper.material_override as ShaderMaterial
+		var glow: Variant = world_theme.style("PriceTag", "glow", null) if world_theme != null else null
+		material.set_shader_parameter("glow", float(glow) if glow != null else 0.9)
+		if world_theme == null: return
+		var ink: Variant = world_theme.style("PriceTag", "ink", null)
+		var price: Variant = world_theme.style("PriceTag", "price", null)
+		if ink is Color: _name_label.modulate = ink
+		if price is Color: _price_label.modulate = price
+		_name_label.font = world_theme.bold_font()
+		_price_label.font = world_theme.font(true)
+		configure(props)
+
+	## A folded tent card standing on the table in front of a ware (no hook, no cords).
+	func stand_up() -> void:
+		for fitting in _fittings: fitting.visible = false
+		if _paper != null: _paper.position.y = CARD.y * 0.5
+		_pivot.rotation.x = deg_to_rad(-16.0)
 
 	func _box(at: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 		var instance := MeshInstance3D.new()
@@ -678,10 +864,11 @@ class PriceTagPart extends WorldPart:
 		var text := str(next.get("text", ""))
 		var price := int(next.get("price", 0))
 		var owned := bool(next.get("owned", false))
-		_set_text(_name_label, text, 0.30, 92)
+		_set_text(_name_label, text, 0.32, 92)
 		_set_text(_price_label, "%d gold" % price, 0.30, 100)
-		_price_label.visible = not owned
-		_name_label.position.y = 0.045 if owned else 0.03
+		# Loot and gifts carry a name card only: a "0 gold" price would read as a bug.
+		_price_label.visible = not owned and price > 0
+		_name_label.position.y = 0.03 if _price_label.visible else 0.0
 		if owned and not _owned:
 			_owned = true
 			slam_stamp(is_inside_tree() and visible)
@@ -698,7 +885,10 @@ class PriceTagPart extends WorldPart:
 		label.font_size = fit
 
 	func set_focused(on: bool) -> void:
-		if _paper != null: (_paper.material_override as ShaderMaterial).set_shader_parameter("glow", 2.4 if on else 0.9)
+		if _paper == null: return
+		var rest: Variant = world_theme.style("PriceTag", "glow", null) if world_theme != null else null
+		var base := float(rest) if rest != null else 0.9
+		(_paper.material_override as ShaderMaterial).set_shader_parameter("glow", base * 2.6 if on else base)
 
 	## Counter tags hang from a hook; loot on a table lies propped up in front of the object instead.
 	func lay_flat(on: bool) -> void:
@@ -947,6 +1137,8 @@ void fragment() {
 class CoinPilePart extends WorldPart:
 	var _label := Label3D.new()
 	var _built := false
+	var _gold := StandardMaterial3D.new()
+	var _glint := OmniLight3D.new()
 	var _syncing_exports := false
 
 	@export var amount: int = 0:
@@ -966,8 +1158,29 @@ class CoinPilePart extends WorldPart:
 	func _build() -> void:
 		if _built: return
 		_built = true
+		var themed: Variant = world_theme.style("CoinPile", "scene", null) if world_theme != null else null
+		if themed is PackedScene:
+			# A theme can hand over a whole authored pile (e.g. coin stacks) instead of loose coins.
+			var pile := (themed as PackedScene).instantiate() as Node3D
+			pile.name = "ThemedPile"
+			add_child(pile)
+			var tint: Variant = world_theme.style("CoinPile", "scene_tint", null)
+			if tint is Color:
+				for mesh_node in pile.find_children("*", "MeshInstance3D", true, false):
+					var mesh := mesh_node as MeshInstance3D
+					for i in mesh.mesh.get_surface_count():
+						var active := mesh.get_active_material(i) as StandardMaterial3D
+						if active == null: continue
+						var tinted := active.duplicate() as StandardMaterial3D
+						tinted.albedo_color = active.albedo_color * (tint as Color)
+						tinted.roughness = float(world_theme.style("CoinPile", "scene_roughness", maxf(tinted.roughness, 0.45)))
+						tinted.metallic = float(world_theme.style("CoinPile", "scene_metallic", tinted.metallic))
+						mesh.set_surface_override_material(i, tinted)
+			_label.visible = false
+			add_child(_label)
+			return
 		var packed := load(DUNGEON + "coin.gltf.glb") as PackedScene
-		var gold := StandardMaterial3D.new()
+		var gold := _gold
 		gold.albedo_color = Color("f0c640")
 		gold.metallic = 0.55
 		gold.roughness = 0.32
@@ -983,13 +1196,14 @@ class CoinPilePart extends WorldPart:
 			coin.rotation = Vector3(PI * 0.5 + (0.0 if i % 3 == 0 else 0.32 * (1 if i % 2 == 0 else -1)), i * 0.9, 0)
 			for mesh in coin.find_children("*", "MeshInstance3D", true, false): (mesh as MeshInstance3D).material_override = gold
 			add_child(coin)
-		var glint := OmniLight3D.new()
+		var glint := _glint
 		glint.light_color = Color("ffc860")
 		glint.light_energy = 0.45
 		glint.omni_range = 0.9
 		glint.position = Vector3(0, 0.22, 0.12)
 		add_child(glint)
 		for i in 4: _sparkle(i)
+		_style_from_theme()
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_label.pixel_size = 0.0011
 		_label.font_size = 28
@@ -998,6 +1212,35 @@ class CoinPilePart extends WorldPart:
 		_label.position = Vector3(0, 0.3, 0)
 		_label.visible = false # the HUD already shows the purse; a floating number would sit on Brom's face
 		add_child(_label)
+
+	func set_world_theme(next: OpenUIWorldTheme) -> void:
+		var previous := world_theme
+		world_theme = next
+		if not _built: return
+		var old_scene: Variant = previous.style("CoinPile", "scene", null) if previous != null else null
+		var new_scene: Variant = next.style("CoinPile", "scene", null) if next != null else null
+		if old_scene != new_scene:
+			# Different pile construction: rebuild children in place (the node itself survives).
+			for child in get_children():
+				if child != _label: child.queue_free()
+			if _label.get_parent() == self: remove_child(_label)
+			_glint = OmniLight3D.new()
+			_built = false
+			_build()
+			return
+		_style_from_theme()
+
+	## Gold tone, warmth and glint strength come from part_styles.CoinPile.
+	func _style_from_theme() -> void:
+		if world_theme == null: return
+		var gold: Variant = world_theme.style("CoinPile", "gold", null)
+		if gold is Color:
+			_gold.albedo_color = gold
+			_gold.emission = (gold as Color).lightened(0.1)
+		var emission: Variant = world_theme.style("CoinPile", "emission", null)
+		if emission != null: _gold.emission_energy_multiplier = float(emission)
+		var glint: Variant = world_theme.style("CoinPile", "glint", null)
+		if glint != null and is_instance_valid(_glint): _glint.light_energy = float(glint)
 
 	func _sparkle(index: int) -> void:
 		var star := MeshInstance3D.new()

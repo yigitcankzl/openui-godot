@@ -1,0 +1,38 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/coin_stack_large.gltf.glb" id="1_large"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/coin_stack_medium.gltf.glb" id="2_medium"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/coin_stack_small.gltf.glb" id="3_small"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/coin.gltf.glb" id="4_coin"]
+
+[node name="CoinPile" type="Node3D"]
+
+[node name="Large" parent="." instance=ExtResource("1_large")]
+position = Vector3(-0.02, 0, -0.03)
+rotation = Vector3(0, 0, 0)
+scale = Vector3(0.32, 0.32, 0.32)
+
+[node name="Medium" parent="." instance=ExtResource("2_medium")]
+position = Vector3(0.13, 0, 0.04)
+rotation = Vector3(0, 0.6, 0)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[node name="Small" parent="." instance=ExtResource("3_small")]
+position = Vector3(-0.14, 0, 0.07)
+rotation = Vector3(0, -0.8, 0)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[node name="Loose1" parent="." instance=ExtResource("4_coin")]
+position = Vector3(0.06, 0.012, 0.16)
+rotation = Vector3(1.5708, 0.4, 0)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[node name="Loose2" parent="." instance=ExtResource("4_coin")]
+position = Vector3(-0.05, 0.012, 0.18)
+rotation = Vector3(1.5708, 1.9, 0)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[node name="Loose3" parent="." instance=ExtResource("4_coin")]
+position = Vector3(0.2, 0.03, 0.1)
+rotation = Vector3(1.25, 2.6, 0)
+scale = Vector3(0.3, 0.3, 0.3)

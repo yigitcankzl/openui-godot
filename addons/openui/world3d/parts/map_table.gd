@@ -152,12 +152,36 @@ var _font_sc: Font
 
 var _node_points: Dictionary = {}
 var _node_markers: Dictionary = {}
+var _pawn_mat := StandardMaterial3D.new()
 var _syncing_exports := false
+var world_theme: OpenUIWorldTheme
 
 
 func _ready() -> void:
 	_ensure_built()
 	set_process_unhandled_input(true)
+
+
+func set_world_theme(next: OpenUIWorldTheme) -> void:
+	world_theme = next
+	if not _built: return
+	_apply_paper_colors()
+	for label in _node_root.find_children("*", "Label3D", true, false): _style_place_label(label as Label3D)
+
+
+## Paper, ink and water tones come from part_styles.MapTable; labels use the theme's bold UI weight.
+func _apply_paper_colors() -> void:
+	for key in ["paper", "paper_dark", "ink", "water"]:
+		var value: Variant = world_theme.style("MapTable", key, null) if world_theme != null else null
+		if value is Color: _map_material.set_shader_parameter(key, Vector3(value.r, value.g, value.b))
+	var pawn: Variant = world_theme.style("MapTable", "pawn", null) if world_theme != null else null
+	_pawn_mat.albedo_color = pawn if pawn is Color else Color("2c4f9e")
+
+
+func _style_place_label(label: Label3D) -> void:
+	if world_theme != null: label.font = world_theme.bold_font()
+	var ink: Variant = world_theme.style("MapTable", "label", null) if world_theme != null else null
+	label.modulate = ink if ink is Color else Color("2a1609")
 
 
 func configure(props: Dictionary) -> void:
@@ -240,6 +264,7 @@ func _ensure_built() -> void:
 	_font = _load_font(FONT_PATH)
 	_font_sc = _load_font(FONT_SC_PATH)
 	_build_map_surface()
+	_apply_paper_colors()
 	_build_figurine()
 	_build_root_interaction()
 	_rebuild_map()
@@ -313,7 +338,7 @@ func _build_map_surface() -> void:
 
 
 func _build_figurine() -> void:
-	var lacquer := StandardMaterial3D.new()
+	var lacquer := _pawn_mat
 	lacquer.albedo_color = Color("2c4f9e")
 	lacquer.roughness = 0.25
 	lacquer.clearcoat_enabled = true
@@ -526,9 +551,11 @@ func _make_node_marker(id: String, title: String, kind: String, point: Vector3) 
 	var label := Label3D.new()
 	label.text = title.substr(0, 20)
 	label.font = _font_sc
-	label.font_size = 56
-	label.pixel_size = 0.00085
+	label.font_size = 64
+	label.pixel_size = 0.00125
 	label.modulate = Color("2a1609")
+	label.set_meta("openui_theme_skip", true)
+	_style_place_label(label)
 	label.outline_size = 0
 	label.shaded = false
 	label.double_sided = false

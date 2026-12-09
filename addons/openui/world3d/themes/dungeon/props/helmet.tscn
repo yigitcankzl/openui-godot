@@ -1,0 +1,124 @@
+[gd_scene load_steps=10 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m_iron"]
+albedo_color = Color(0.549, 0.529, 0.494, 1.00)
+metallic = 0.5
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="m_dark"]
+albedo_color = Color(0.102, 0.090, 0.078, 1.00)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_brass"]
+albedo_color = Color(0.722, 0.525, 0.247, 1.00)
+metallic = 0.6
+roughness = 0.34
+
+[sub_resource type="CylinderMesh" id="body"]
+top_radius = 0.118
+bottom_radius = 0.128
+height = 0.2
+radial_segments = 28
+
+[sub_resource type="CylinderMesh" id="crown"]
+top_radius = 0.085
+bottom_radius = 0.118
+height = 0.04
+radial_segments = 28
+
+[sub_resource type="CylinderMesh" id="rim"]
+top_radius = 0.132
+bottom_radius = 0.134
+height = 0.022
+radial_segments = 28
+
+[sub_resource type="BoxMesh" id="slit"]
+size = Vector3(0.085, 0.016, 0.03)
+
+[sub_resource type="BoxMesh" id="strip"]
+size = Vector3(0.026, 0.2, 0.02)
+
+[sub_resource type="SphereMesh" id="hole"]
+radius = 0.007
+height = 0.014
+radial_segments = 6
+rings = 3
+
+[node name="GreatHelm" type="Node3D"]
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = SubResource("body")
+material_override = SubResource("m_iron")
+position = Vector3(0, 0.1, 0)
+
+[node name="Crown" type="MeshInstance3D" parent="."]
+mesh = SubResource("crown")
+material_override = SubResource("m_iron")
+position = Vector3(0, 0.22, 0)
+
+[node name="Rim" type="MeshInstance3D" parent="."]
+mesh = SubResource("rim")
+material_override = SubResource("m_brass")
+position = Vector3(0, 0.011, 0)
+
+[node name="Strip" type="MeshInstance3D" parent="."]
+mesh = SubResource("strip")
+material_override = SubResource("m_brass")
+position = Vector3(0, 0.11, 0.121)
+
+[node name="SlitL" type="MeshInstance3D" parent="."]
+mesh = SubResource("slit")
+material_override = SubResource("m_dark")
+position = Vector3(-0.058, 0.15, 0.108)
+rotation = Vector3(0, -0.45, 0)
+
+[node name="SlitR" type="MeshInstance3D" parent="."]
+mesh = SubResource("slit")
+material_override = SubResource("m_dark")
+position = Vector3(0.058, 0.15, 0.108)
+rotation = Vector3(0, 0.45, 0)
+
+[node name="Hole00" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.0573, 0.05, 0.1077)
+
+[node name="Hole01" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.08, 0.05, 0.0921)
+
+[node name="Hole02" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.0987, 0.05, 0.0717)
+
+[node name="Hole10" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.0573, 0.076, 0.1077)
+
+[node name="Hole11" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.08, 0.076, 0.0921)
+
+[node name="Hole12" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.0987, 0.076, 0.0717)
+
+[node name="Hole20" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.0573, 0.102, 0.1077)
+
+[node name="Hole21" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.08, 0.102, 0.0921)
+
+[node name="Hole22" type="MeshInstance3D" parent="."]
+mesh = SubResource("hole")
+material_override = SubResource("m_dark")
+position = Vector3(0.0987, 0.102, 0.0717)
