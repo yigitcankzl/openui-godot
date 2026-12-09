@@ -22,6 +22,12 @@ const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd"
 @export var interaction_enabled := true
 @export var theme: OpenUIWorldTheme = DUNGEON_THEME
 @export var theme_switcher_enabled := true
+## Let the theme install its WorldEnvironment and key/fill lights (skipped automatically when the
+## host scene already has its own WorldEnvironment).
+@export var apply_theme_rig := true
+
+const THEME_FLIP_TIME := 0.46
+const THEME_FLIP_STAGGER := 0.13
 
 var last_result: Dictionary = {}
 var reconciled_count := 0
@@ -49,12 +55,14 @@ var _appeared: Dictionary = {}
 var _fallback_anchor_name := "table"
 var _base_library_spec: Dictionary = {}
 var _theme_picker: CanvasLayer
-var _theme_button: Button
+var _theme_button: Control
 var _theme_paths: Array[String] = []
 var _theme_index := 0
 var _theme_environment: WorldEnvironment
 var _theme_key_light: DirectionalLight3D
 var _theme_fill_light: DirectionalLight3D
+var _theme_generation := 0
+var _placements: Dictionary = {}
 
 
 func _ready() -> void:
@@ -74,7 +82,8 @@ func _ensure_ready() -> void:
 	interactor.process_mode = Node.PROCESS_MODE_INHERIT if interaction_enabled else Node.PROCESS_MODE_DISABLED
 	add_child(interactor)
 	if theme == null: theme = DUNGEON_THEME
-	_apply_theme_rig()
+	# Deferred: by then the host scene has finished building, so a host-owned environment is visible.
+	call_deferred("_apply_theme_rig")
 	_set_theme_picker()
 	set_process_unhandled_input(theme_switcher_enabled)
 
@@ -214,27 +223,25 @@ func statement_node(statement_id: String) -> Node3D:
 
 ## Re-skins the mounted scene in place. No program parse or state reset happens here.
 ## A theme can be a Resource or a theme id found below world3d/themes/.
+## With animate, parts flip edge-on one after another (left to right on screen), swap
+## their look while hidden, and land in the new theme; light and fog cross-fade underneath.
 func set_theme(next: Variant, animate := true) -> bool:
 	var resolved: OpenUIWorldTheme = _resolve_theme(next)
 	if resolved == null: return false
+	var previous := theme
 	theme = resolved
-	_apply_theme_rig()
-	for key in _nodes:
-		var value: Variant = _nodes[key]
-		if not is_instance_valid(value): continue
-		var part := value as Node3D
+	var animated := animate and is_inside_tree() and not Engine.is_editor_hint() and previous != resolved
+	_theme_generation += 1
+	_apply_theme_rig(previous if animated else null)
+	var order: Array[Node3D] = _parts_in_screen_order()
+	var delay := 0.0
+	for part in order:
 		part.set_meta("openui_theme", theme)
-		if part.has_method("set_world_theme"): part.call("set_world_theme", theme)
-		if part.has_method("configure"):
-			part.call("configure", part.get_meta("openui_props", {}).duplicate(true))
-		_set_theme_labels(part)
-		if animate and is_inside_tree() and not Engine.is_editor_hint():
-			var original_scale := part.scale
-			part.scale = original_scale * Vector3(0.94, 0.94, 0.94)
-			part.rotation.y += 0.045
-			var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tween.tween_property(part, "scale", original_scale, 0.22)
-			tween.parallel().tween_property(part, "rotation:y", part.rotation.y - 0.045, 0.22)
+		if not animated or not part.is_visible_in_tree() or not _flippable(part):
+			_reskin_part(part)
+			continue
+		_flip_part(part, delay, _theme_generation)
+		delay += THEME_FLIP_STAGGER
 	_update_theme_picker()
 	theme_changed.emit(theme)
 	return true
@@ -244,30 +251,182 @@ func current_theme() -> OpenUIWorldTheme:
 	return theme
 
 
-func _apply_theme_rig() -> void:
-	if theme == null: return
+## Seconds a full animated theme switch takes for the current scene (0 when nothing animates).
+func theme_transition_length() -> float:
+	var count := 0
+	for part in _parts_in_screen_order():
+		if part.is_visible_in_tree() and _flippable(part): count += 1
+	return 0.0 if count == 0 else (count - 1) * THEME_FLIP_STAGGER + THEME_FLIP_TIME
+
+
+func _reskin_part(part: Node3D) -> void:
+	if not is_instance_valid(part): return
+	part.set_meta("openui_theme", theme)
+	if part.has_method("set_world_theme"): part.call("set_world_theme", theme)
+	if part.has_method("configure"):
+		part.call("configure", part.get_meta("openui_props", {}).duplicate(true))
+	_set_theme_labels(part)
+
+
+func _flippable(part: Node3D) -> bool:
+	var type_name := str(part.get_meta("openui_type", ""))
+	return not type_name in ["Area", "Counter", "Shelf", "Board", "Table", "Say", "CameraFocus", "PriceTag"]
+
+
+func _parts_in_screen_order() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for key in _nodes:
+		var value: Variant = _nodes[key]
+		if is_instance_valid(value): out.append(value as Node3D)
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera != null:
+		out.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+			return camera.unproject_position(a.global_position).x < camera.unproject_position(b.global_position).x)
+	return out
+
+
+## One part's morph: lift and turn edge-on, swap the look at 90 degrees, land in the new theme.
+func _flip_part(part: Node3D, delay: float, _generation: int) -> void:
+	# A switch during a switch restarts from the part's resting pose, never from mid-flip.
+	var running: Variant = part.get_meta("openui_flip_tween", null)
+	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
+	if not part.has_meta("openui_flip_home"):
+		part.set_meta("openui_flip_home", [part.rotation, part.scale, part.position.y])
+	var home: Array = part.get_meta("openui_flip_home")
+	var home_rotation: Vector3 = home[0]
+	var home_scale: Vector3 = home[1]
+	var home_y: float = home[2]
+	part.rotation = home_rotation
+	part.scale = home_scale
+	part.position.y = home_y
+	var half := THEME_FLIP_TIME * 0.5
+	var lift := 0.06 * maxf(home_scale.y, 0.2)
+	var tween := part.create_tween()
+	tween.tween_interval(delay)
+	tween.tween_callback(func() -> void: _theme_burst(part, false))
+	tween.tween_property(part, "rotation:y", home_rotation.y + PI * 0.5, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(part, "position:y", home_y + lift, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(part, "scale", home_scale * Vector3(0.82, 1.08, 0.82), half)
+	tween.tween_callback(func() -> void:
+		_reskin_part(part)
+		part.rotation.y = home_rotation.y - PI * 0.5
+		_theme_burst(part, true))
+	tween.tween_property(part, "rotation:y", home_rotation.y, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(part, "position:y", home_y, half * 1.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(part, "scale", home_scale, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func() -> void:
+		part.remove_meta("openui_flip_home")
+		part.remove_meta("openui_flip_tween"))
+	part.set_meta("openui_flip_tween", tween)
+
+
+## A small ring of motes in the incoming theme's accent marks where a part is changing.
+func _theme_burst(part: Node3D, landing: bool) -> void:
+	if not is_instance_valid(part) or not part.is_inside_tree(): return
+	var accent := theme.color("accent", Color("e8913a")) if theme != null else Color("e8913a")
+	var size := clampf(part.global_basis.get_scale().x, 0.2, 1.6)
+	var particles := CPUParticles3D.new()
+	particles.one_shot = true
+	particles.explosiveness = 0.85
+	particles.amount = 26 if landing else 14
+	particles.lifetime = 0.7
+	particles.local_coords = false
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	particles.emission_ring_axis = Vector3.UP
+	particles.emission_ring_radius = 0.42 * size
+	particles.emission_ring_inner_radius = 0.3 * size
+	particles.emission_ring_height = 0.02
+	particles.direction = Vector3.UP
+	particles.spread = 35.0
+	particles.initial_velocity_min = 0.25 * size
+	particles.initial_velocity_max = 0.7 * size
+	particles.gravity = Vector3(0, -0.35, 0)
+	particles.scale_amount_min = 0.5
+	particles.scale_amount_max = 1.0
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(accent.lightened(0.35), 1.0), Color(accent, 0.0)])
+	particles.color_ramp = ramp
+	var mote := SphereMesh.new()
+	mote.radius = 0.012 * size
+	mote.height = 0.024 * size
+	mote.radial_segments = 6
+	mote.rings = 3
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.emission_enabled = true
+	material.emission = accent
+	material.emission_energy_multiplier = 2.0
+	mote.material = material
+	particles.mesh = mote
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(particles)
+	particles.global_position = part.global_position + Vector3(0, 0.03, 0)
+	particles.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(particles.queue_free)
+
+
+func _apply_theme_rig(previous: OpenUIWorldTheme = null) -> void:
+	if theme == null or not apply_theme_rig: return
+	if _theme_environment == null and _host_owns_environment(): return
 	if theme.environment != null:
 		if _theme_environment == null:
 			_theme_environment = WorldEnvironment.new()
 			_theme_environment.name = "OpenUIThemeEnvironment"
 			add_child(_theme_environment)
-		_theme_environment.environment = theme.environment
+		var old_env := _theme_environment.environment
+		var next_env := theme.environment
+		if previous != null and old_env != null:
+			# Cross-fade a private copy so the theme resource itself is never mutated.
+			next_env = theme.environment.duplicate() as Environment
+			var targets := {
+				"background_color": next_env.background_color,
+				"ambient_light_color": next_env.ambient_light_color,
+				"ambient_light_energy": next_env.ambient_light_energy,
+				"fog_light_color": next_env.fog_light_color,
+				"fog_density": next_env.fog_density,
+			}
+			for property in targets: next_env.set(property, old_env.get(property))
+			var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+			for property in targets: fade.tween_property(next_env, property, targets[property], THEME_FLIP_TIME * 2.0)
+		_theme_environment.environment = next_env
+		_theme_environment.camera_attributes = theme.camera_attributes
 	if _theme_key_light == null:
 		_theme_key_light = DirectionalLight3D.new()
 		_theme_key_light.name = "OpenUIThemeKeyLight"
-		_theme_key_light.rotation_degrees = Vector3(-48, -28, 0)
+		_theme_key_light.rotation_degrees = Vector3(-56, -32, 0)
 		_theme_key_light.shadow_enabled = true
+		_theme_key_light.shadow_blur = 1.4
+		_theme_key_light.directional_shadow_max_distance = 12.0
 		add_child(_theme_key_light)
 	if _theme_fill_light == null:
 		_theme_fill_light = DirectionalLight3D.new()
 		_theme_fill_light.name = "OpenUIThemeFillLight"
-		_theme_fill_light.rotation_degrees = Vector3(-32, 148, 0)
+		_theme_fill_light.rotation_degrees = Vector3(-24, 160, 0)
 		_theme_fill_light.shadow_enabled = false
 		add_child(_theme_fill_light)
+	if previous != null:
+		var lights := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+		var span := THEME_FLIP_TIME * 2.0
+		lights.tween_property(_theme_key_light, "light_color", theme.key_light_color, span)
+		lights.tween_property(_theme_key_light, "light_energy", theme.key_light_energy, span)
+		lights.tween_property(_theme_fill_light, "light_color", theme.fill_light_color, span)
+		lights.tween_property(_theme_fill_light, "light_energy", theme.fill_light_energy, span)
+		return
 	_theme_key_light.light_color = theme.key_light_color
 	_theme_key_light.light_energy = theme.key_light_energy
 	_theme_fill_light.light_color = theme.fill_light_color
 	_theme_fill_light.light_energy = theme.fill_light_energy
+
+
+## A host that already set up its own WorldEnvironment keeps its look; the theme then only
+## restyles parts. Hosts that want the theme to own light and fog leave the environment out.
+func _host_owns_environment() -> bool:
+	if not is_inside_tree(): return false
+	for node in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		if node != _theme_environment and not is_ancestor_of(node): return true
+	return false
 
 
 func statement_text(statement_id: String) -> String:
@@ -277,20 +436,156 @@ func statement_text(statement_id: String) -> String:
 
 
 ## Edit a generated part while keeping OpenUI Lang as the source of truth.
-## Friendly aliases are accepted: colour/color -> tint, size -> scale, variant -> model.
+## Only the changed arguments are rewritten in the statement text, so expressions in the other
+## arguments (bindings such as `game.enemies[0].hp`) survive the edit. Friendly aliases are
+## accepted: colour/color -> tint, size -> scale, variant -> model, title -> name.
+## Placement keys (offset: Vector3 or {x, z}, yaw: degrees) are not part of any signature: they
+## are kept per statement, survive re-renders and theme switches, bake into the .tscn, and are
+## shown as a `# placed` comment by statement_source().
 func edit_part(statement_id: String, changes: Dictionary) -> Dictionary:
 	var part := statement_node(statement_id)
 	if part == null: return {"status": "missing", "statement": ""}
-	var props: Dictionary = part.get_meta("openui_props", {}).duplicate(true)
-	var normalized := _normalize_edit_changes(str(part.get_meta("openui_type", "")), changes)
-	for key in normalized: props[key] = normalized[key]
-	var statement := _serialize_part_statement(statement_id, str(part.get_meta("openui_type", "")), props)
-	if statement.is_empty(): return {"status": "unsupported", "statement": ""}
-	var result := apply_patch(statement)
-	if result.get("errors", []).is_empty():
-		_apply_edit_transform(part, props)
-		part_edited.emit(statement_id, statement, normalized)
-	return {"status": "ok" if result.get("errors", []).is_empty() else "error", "statement": statement, "changes": normalized, "result": result}
+	var type_name := str(part.get_meta("openui_type", ""))
+	var normalized := _normalize_edit_changes(type_name, changes)
+	var placement := {}
+	for key in ["offset", "yaw"]:
+		if normalized.has(key):
+			placement[key] = normalized[key]
+			normalized.erase(key)
+	var statement := statement_text(statement_id)
+	var result := {}
+	if not normalized.is_empty():
+		statement = _rewrite_statement(statement_id, type_name, normalized)
+		if statement.is_empty(): return {"status": "unsupported", "statement": ""}
+		result = apply_patch(statement)
+		if not result.get("errors", []).is_empty():
+			return {"status": "error", "statement": statement, "changes": normalized, "result": result}
+	if not placement.is_empty():
+		var current: Dictionary = _placements.get(statement_id, {"offset": Vector3.ZERO, "yaw": 0.0})
+		if placement.has("offset"): current["offset"] = _as_offset(placement["offset"])
+		if placement.has("yaw"): current["yaw"] = float(placement["yaw"])
+		_placements[statement_id] = current
+		_reposition_anchors()
+	part_edited.emit(statement_id, statement, normalized.merged(placement))
+	return {"status": "ok", "statement": statement, "source": statement_source(statement_id), "changes": normalized, "placement": placement, "result": result}
+
+
+## The statement as written in the program, plus a `# placed` comment when the part was moved
+## or turned by hand. Comments are ignored by the parser, so this text is valid OpenUI Lang.
+func statement_source(statement_id: String) -> String:
+	var raw := statement_text(statement_id)
+	var placed: Dictionary = _placements.get(statement_id, {})
+	if raw.is_empty() or placed.is_empty(): return raw
+	var offset: Vector3 = placed.get("offset", Vector3.ZERO)
+	var yaw := float(placed.get("yaw", 0.0))
+	if offset.is_zero_approx() and is_zero_approx(yaw): return raw
+	return "%s\n# placed by hand: x %+.2f, z %+.2f, turned %d°" % [raw, offset.x, offset.z, roundi(yaw)]
+
+
+func placement_of(statement_id: String) -> Dictionary:
+	return (_placements.get(statement_id, {}) as Dictionary).duplicate()
+
+
+## Ordered parameter names for a part type, read from the library signature.
+func part_parameters(type_name: String) -> Array[String]:
+	var out: Array[String] = []
+	var components: Variant = library.spec.get("components", {}) if library != null else {}
+	var entry: Variant = (components as Dictionary).get(type_name, {}) if components is Dictionary else {}
+	var signature := str((entry as Dictionary).get("signature", "")) if entry is Dictionary else ""
+	var open := signature.find("(")
+	var close := signature.rfind(")")
+	if open < 0 or close <= open: return out
+	for chunk in signature.substr(open + 1, close - open - 1).split(","):
+		var name := chunk.strip_edges().get_slice(":", 0).strip_edges().trim_suffix("?")
+		if not name.is_empty(): out.append(name)
+	return out
+
+
+func _rewrite_statement(statement_id: String, type_name: String, changes: Dictionary) -> String:
+	var order := part_parameters(type_name)
+	var raw := statement_text(statement_id)
+	var args: Array[String] = []
+	var call_open := raw.find("(", raw.find("="))
+	var call_close := _matching_paren(raw, call_open)
+	if raw.is_empty() or call_open < 0 or call_close < 0 or order.is_empty():
+		var props: Dictionary = statement_node(statement_id).get_meta("openui_props", {}).duplicate(true)
+		for key in changes: props[key] = changes[key]
+		return _serialize_part_statement(statement_id, type_name, props)
+	args = _split_args(raw.substr(call_open + 1, call_close - call_open - 1))
+	for key in changes:
+		var index := order.find(str(key))
+		if index < 0: continue
+		while args.size() <= index: args.append("null")
+		args[index] = _literal(changes[key])
+	while not args.is_empty() and args[args.size() - 1] == "null": args.pop_back()
+	return "%s = %s(%s)" % [statement_id, type_name, ", ".join(args)]
+
+
+static func _matching_paren(text: String, open: int) -> int:
+	if open < 0: return -1
+	var depth := 0
+	var quote := ""
+	var i := open
+	while i < text.length():
+		var c := text[i]
+		if not quote.is_empty():
+			if c == "\\": i += 1
+			elif c == quote: quote = ""
+		elif c == "\"" or c == "'": quote = c
+		elif c in ["(", "[", "{"]: depth += 1
+		elif c in [")", "]", "}"]:
+			depth -= 1
+			if depth == 0: return i
+		i += 1
+	return -1
+
+
+static func _split_args(text: String) -> Array[String]:
+	var out: Array[String] = []
+	var depth := 0
+	var quote := ""
+	var current := ""
+	var i := 0
+	while i < text.length():
+		var c := text[i]
+		if not quote.is_empty():
+			current += c
+			if c == "\\" and i + 1 < text.length():
+				i += 1
+				current += text[i]
+			elif c == quote: quote = ""
+		elif c == "\"" or c == "'":
+			quote = c
+			current += c
+		elif c in ["(", "[", "{"]:
+			depth += 1
+			current += c
+		elif c in [")", "]", "}"]:
+			depth -= 1
+			current += c
+		elif c == "," and depth == 0:
+			out.append(current.strip_edges())
+			current = ""
+		else: current += c
+		i += 1
+	if not current.strip_edges().is_empty() or not out.is_empty(): out.append(current.strip_edges())
+	return out
+
+
+static func _as_offset(value: Variant) -> Vector3:
+	if value is Vector3: return value
+	if value is Vector2: return Vector3(value.x, 0, value.y)
+	if value is Dictionary: return Vector3(float(value.get("x", 0.0)), float(value.get("y", 0.0)), float(value.get("z", 0.0)))
+	return Vector3.ZERO
+
+
+func _apply_placements() -> void:
+	for statement_id in _placements:
+		var part := statement_node(statement_id)
+		if part == null or part.has_meta("openui_flip_home"): continue
+		var placed: Dictionary = _placements[statement_id]
+		part.global_position += part.global_basis.orthonormalized() * (placed.get("offset", Vector3.ZERO) as Vector3)
+		part.rotate_object_local(Vector3.UP, deg_to_rad(float(placed.get("yaw", 0.0))))
 
 
 func bake_to_path(path: String, context: Array = []) -> Dictionary:
@@ -383,6 +678,7 @@ func _reconcile(root_value: Variant, final := false) -> void:
 			_appeared.erase(key)
 			if is_instance_valid(old): _remove_part(old as Node3D)
 	_layout_anchor_groups()
+	_apply_placements()
 
 
 func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: Dictionary) -> String:
@@ -453,7 +749,6 @@ func _apply_part(part: Node3D, data: Dictionary) -> void:
 	part.set_meta("openui_theme", theme)
 	if part.has_method("set_world_theme"): part.call("set_world_theme", theme)
 	if part.has_method("configure"): part.call("configure", props)
-	_apply_edit_transform(part, props)
 	_set_theme_labels(part)
 	if part.has_method("lift_to_hand"):
 		var owned := bool(props.get("owned", false))
@@ -496,7 +791,6 @@ func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent
 	if anchor != null and is_instance_valid(anchor):
 		part.global_transform = anchor.global_transform
 	elif parent == _mount and type_name != "Area": part.position = Vector3.ZERO
-	_apply_edit_transform(part, props, true)
 
 
 func _reposition_anchors() -> void:
@@ -506,6 +800,7 @@ func _reposition_anchors() -> void:
 		var part := value as Node3D
 		_place_at_anchor(part, str(_types.get(key, "")), part.get_meta("openui_props", {}), part.get_parent() as Node3D)
 	_layout_anchor_groups()
+	_apply_placements()
 
 
 func _layout_anchor_groups() -> void:
@@ -530,7 +825,10 @@ func _layout_anchor_groups() -> void:
 		if anchor == null or not is_instance_valid(anchor): continue
 		var parts: Array = groups[anchor_name]
 		if anchor_name == "card_row": _layout_row(anchor, parts, 0.46, 1.45)
-		elif anchor_name == "enemy_floor": _layout_row(anchor, parts, 0.9, 1.8)
+		elif anchor_name == "enemy_floor":
+			# Miniature-scale anchors (scale < 1) pack figures proportionally closer.
+			var figure_scale := clampf(anchor.global_basis.get_scale().x, 0.1, 1.0)
+			_layout_row(anchor, parts, 0.9 * figure_scale, 1.8 if figure_scale >= 1.0 else 1.45)
 		elif anchor_name == "counter": _layout_arc(anchor, parts, 0.52, 0.08)
 		elif anchor_name == "loot_spot": _layout_loot(anchor, parts)
 
@@ -553,6 +851,7 @@ func _layout_arc(anchor: Node3D, parts: Array, minimum_spacing: float, depth: fl
 		var part := parts[i] as Node3D
 		if part.has_method("shop_slot_position"):
 			part.call("shop_slot_position", i, count, spacing)
+		if part.has_method("set_display_mode"): part.call("set_display_mode", str(anchor.get_meta("openui_item_display", "")))
 		var x := (i - (count - 1) * 0.5) * spacing
 		var z := depth * (1.0 - absf(i - (count - 1) * 0.5) / maxi((count - 1) * 0.5, 1.0))
 		part.global_position = _anchor_position(anchor, Vector3(x, 0, z))
@@ -560,6 +859,8 @@ func _layout_arc(anchor: Node3D, parts: Array, minimum_spacing: float, depth: fl
 
 func _layout_loot(anchor: Node3D, parts: Array) -> void:
 	var count := parts.size()
+	for part in parts:
+		if (part as Node3D).has_method("set_display_mode"): (part as Node3D).call("set_display_mode", str(anchor.get_meta("openui_item_display", "")))
 	if count == 1:
 		(parts[0] as Node3D).global_position = _anchor_position(anchor, Vector3.ZERO)
 		return
@@ -771,51 +1072,123 @@ func _set_theme_labels(part: Node3D) -> void:
 
 func _set_theme_picker() -> void:
 	if not theme_switcher_enabled or _theme_picker != null: return
-	_theme_paths.clear()
+	_theme_paths = available_themes()
+	_theme_index = maxi(0, _theme_paths.find(theme.id))
+	_theme_picker = CanvasLayer.new()
+	_theme_picker.name = "OpenUIWorldThemePicker"
+	_theme_picker.layer = 40
+	add_child(_theme_picker)
+	# A compact chip, top-right, that grows leftwards so long theme names never clip.
+	var chip := PanelContainer.new()
+	chip.name = "ThemePicker"
+	chip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	chip.offset_right = -20.0
+	chip.offset_left = -20.0
+	chip.offset_top = 18.0
+	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	chip.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_cycle_theme()
+			chip.accept_event())
+	_theme_picker.add_child(chip)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(row)
+	var swatches := HBoxContainer.new()
+	swatches.name = "Swatches"
+	swatches.add_theme_constant_override("separation", 3)
+	swatches.alignment = BoxContainer.ALIGNMENT_CENTER
+	swatches.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in 3:
+		var dot := ColorRect.new()
+		dot.custom_minimum_size = Vector2(8, 8)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		swatches.add_child(dot)
+	row.add_child(swatches)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", -4)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+	var caption := Label.new()
+	caption.name = "Caption"
+	caption.text = "WORLD THEME"
+	caption.set_meta("openui_theme_keep_color", true)
+	text.add_child(caption)
+	var title := Label.new()
+	title.name = "Title"
+	title.set_meta("openui_theme_keep_color", true)
+	text.add_child(title)
+	var key := Label.new()
+	key.name = "KeyCap"
+	key.text = "Y"
+	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	key.custom_minimum_size = Vector2(24, 24)
+	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	key.set_meta("openui_theme_keep_color", true)
+	row.add_child(key)
+	_theme_button = chip
+	_update_theme_picker()
+
+
+## Theme ids found as folders below world3d/themes/ (each holding a theme.tres), sorted.
+func available_themes() -> Array[String]:
+	var out: Array[String] = []
 	var dir := DirAccess.open("res://addons/openui/world3d/themes")
 	if dir != null:
 		dir.list_dir_begin()
 		var entry := dir.get_next()
 		while not entry.is_empty():
 			if dir.current_is_dir() and ResourceLoader.exists("res://addons/openui/world3d/themes/%s/theme.tres" % entry):
-				_theme_paths.append(entry.to_lower())
+				out.append(entry.to_lower())
 			entry = dir.get_next()
 		dir.list_dir_end()
-	_theme_paths.sort()
-	_theme_index = maxi(0, _theme_paths.find(theme.id))
-	_theme_picker = CanvasLayer.new()
-	_theme_picker.name = "OpenUIWorldThemePicker"
-	_theme_picker.layer = 40
-	add_child(_theme_picker)
-	_theme_button = Button.new()
-	_theme_button.name = "ThemeButton"
-	_theme_button.anchor_left = 1.0
-	_theme_button.anchor_right = 1.0
-	_theme_button.offset_left = -240.0
-	_theme_button.offset_right = -16.0
-	_theme_button.offset_top = 18.0
-	_theme_button.offset_bottom = 56.0
-	_theme_button.focus_mode = Control.FOCUS_NONE
-	_theme_button.pressed.connect(_cycle_theme)
-	_theme_picker.add_child(_theme_button)
-	_update_theme_picker()
+	out.sort()
+	return out
 
 
 func _update_theme_picker() -> void:
-	if _theme_button == null: return
-	_theme_button.text = "WORLD  ·  %s  [Y]" % (theme.display_name.to_upper() if theme != null else "THEME")
-	if theme != null:
-		_theme_button.add_theme_font_override("font", theme.font())
-		_theme_button.add_theme_font_size_override("font_size", 14)
-		_theme_button.add_theme_color_override("font_color", theme.color("ink"))
-		var box := StyleBoxFlat.new()
-		box.bg_color = theme.color("surface")
-		box.border_color = theme.color("accent")
-		box.set_border_width_all(1)
-		box.set_corner_radius_all(5)
-		box.set_content_margin_all(8)
-		_theme_button.add_theme_stylebox_override("normal", box)
-		_theme_button.add_theme_stylebox_override("hover", box.duplicate())
+	if _theme_button == null or theme == null: return
+	var chip := _theme_button
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(theme.color("bg"), 0.82)
+	box.border_color = Color(theme.color("accent"), 0.55)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(4)
+	box.content_margin_left = 12
+	box.content_margin_right = 8
+	box.content_margin_top = 5
+	box.content_margin_bottom = 6
+	chip.add_theme_stylebox_override("panel", box)
+	var swatches := chip.find_child("Swatches", true, false)
+	var colors := [theme.color("accent"), theme.color("danger"), theme.color("ink")]
+	for i in swatches.get_child_count():
+		(swatches.get_child(i) as ColorRect).color = colors[i]
+	var caption := chip.find_child("Caption", true, false) as Label
+	caption.add_theme_font_override("font", theme.bold_font())
+	caption.add_theme_font_size_override("font_size", 10)
+	caption.add_theme_color_override("font_color", theme.color("muted"))
+	var title := chip.find_child("Title", true, false) as Label
+	title.text = theme.display_name
+	title.add_theme_font_override("font", theme.font(true))
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", theme.color("ink"))
+	var key := chip.find_child("KeyCap", true, false) as Label
+	key.add_theme_font_override("font", theme.bold_font())
+	key.add_theme_font_size_override("font_size", 12)
+	key.add_theme_color_override("font_color", theme.color("accent"))
+	var key_box := StyleBoxFlat.new()
+	key_box.bg_color = Color(theme.color("surface"), 0.9)
+	key_box.border_color = Color(theme.color("accent"), 0.5)
+	key_box.set_border_width_all(1)
+	key_box.border_width_bottom = 2
+	key_box.set_corner_radius_all(3)
+	key.add_theme_stylebox_override("normal", key_box)
+	chip.tooltip_text = "Switch world theme (%d installed)" % maxi(1, _theme_paths.size())
 
 
 func _cycle_theme() -> void:
@@ -836,24 +1209,15 @@ func _normalize_edit_changes(type_name: String, changes: Dictionary) -> Dictiona
 	for raw_key in changes:
 		var key := str(raw_key)
 		match key.to_lower():
-			"name": normalized["name"] = changes[raw_key]
-			"title": normalized["name"] = changes[raw_key]
+			"name", "title": normalized["title" if type_name == "Note" else "name"] = changes[raw_key]
 			"colour", "color", "tint": normalized["tint"] = str(changes[raw_key])
 			"variant": normalized["model"] = changes[raw_key]
 			"size": normalized["scale"] = float(changes[raw_key])
 			"hp", "max_hp", "model", "sides", "count", "price", "rarity", "text", "body", "reward", "difficulty", "label", "hint", "icon", "amount", "owned", "desc", "speaker", "current", "nodes", "paths", "action", "anchor", "scale": normalized[key] = changes[raw_key]
-			"position", "rotation": normalized[key] = changes[raw_key]
+			"position", "offset", "move": normalized["offset"] = changes[raw_key]
+			"rotation", "yaw", "turn": normalized["yaw"] = float(changes[raw_key].get("y", 0.0)) if changes[raw_key] is Dictionary else float(changes[raw_key])
 			_: normalized[key] = changes[raw_key]
 	return normalized
-
-
-func _apply_edit_transform(part: Node3D, props: Dictionary, preserve_anchor := false) -> void:
-	var offset: Variant = props.get("position", null)
-	if offset is Dictionary:
-		part.position += Vector3(float(offset.get("x", 0.0)), float(offset.get("y", 0.0)), float(offset.get("z", 0.0))) if not preserve_anchor else Vector3.ZERO
-	var rot: Variant = props.get("rotation", null)
-	if rot is Dictionary:
-		part.rotation = Vector3(float(rot.get("x", part.rotation.x)), float(rot.get("y", part.rotation.y)), float(rot.get("z", part.rotation.z)))
 
 
 func _serialize_part_statement(statement_id: String, type_name: String, props: Dictionary) -> String:
@@ -868,7 +1232,8 @@ func _serialize_part_statement(statement_id: String, type_name: String, props: D
 		"PriceTag": order = ["text", "price"]
 		"Say": order = ["speaker", "text", "anchor"]
 		"CoinPile": order = ["amount", "anchor"]
-		_: return ""
+		_: order = part_parameters(type_name)
+	if order.is_empty(): return ""
 	var values: Array[String] = []
 	var last := -1
 	for i in order.size():
