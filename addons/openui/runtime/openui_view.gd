@@ -9,6 +9,8 @@ signal unknown_component(name: String, props: Dictionary)
 @export var library: OpenUIComponentRegistry
 @export var reveal_pacing := true
 @export var reduced_motion := false
+## Wraps the content in a vertical ScrollContainer so tall output scrolls instead of being clipped.
+@export var scroll_overflow := false
 @export_enum("default_dark", "parchment") var theme_preset: String:
 	get: return _theme_preset
 	set(value):
@@ -50,7 +52,15 @@ func _ensure_ready() -> void:
 	_mount.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mount.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(_mount)
+	if scroll_overflow:
+		var scroll := ScrollContainer.new()
+		scroll.name = "OpenUIScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(scroll)
+		scroll.add_child(_mount)
+	else:
+		add_child(_mount)
 
 
 func push(chunk: String) -> Dictionary:

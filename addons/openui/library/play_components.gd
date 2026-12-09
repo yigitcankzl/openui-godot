@@ -9,7 +9,7 @@ class FlashcardControl:
 	var hint := Label.new()
 	var flipped := false
 	func _init() -> void:
-		custom_minimum_size = Vector2(220, 140); mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		custom_minimum_size = Vector2(220, 120); mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var box := VBoxContainer.new(); add_child(box); content.name = "Content"; content.size_flags_vertical = Control.SIZE_EXPAND_FILL; box.add_child(content)
 		text.name = "Text"; text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; text.size_flags_vertical = Control.SIZE_EXPAND_FILL; content.add_child(text)
 		hint.name = "Hint"; hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(hint); gui_input.connect(_input)
