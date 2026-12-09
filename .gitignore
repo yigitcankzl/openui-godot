@@ -3,3 +3,4 @@
 tools/godot
 *.tmp
 export/
+.env
