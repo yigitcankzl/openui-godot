@@ -353,7 +353,8 @@ func _builtin(name: String, args: Array, visiting: Array[String]) -> Variant:
 		var result: Array = []
 		for value in values:
 			_scope.push_front({variable: value})
-			result.append(_eval(args[2], false, visiting))
+			var item := _eval(args[2], false, visiting)
+			if not item is MissingValue: result.append(item)
 			_scope.pop_front()
 		return result
 	var values: Array = []
