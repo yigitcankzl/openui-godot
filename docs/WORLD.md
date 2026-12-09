@@ -16,3 +16,17 @@
 - The inspector's **Ask** field can request replay/live patches using `edit <statementId>: <request>`. Replay includes two recorded patch examples:
   - `make Ashbone stronger` (raises HP, enlarges and renames the skeleton)
   - `golden sword` (recolors loot into a golden sword)
+
+## Add your own part
+
+- Register a host part with `OpenUIWorldView.register_part(name, script_or_scene, schema)`.
+- `script_or_scene` can be a `GDScript`, a `PackedScene`, or a loadable path.
+- The part should implement the same contract as built-ins: `configure`, `appear`, `disappear`, `set_focused`, and emit `activated(event)` from `activate`.
+- `schema` is a JSON-schema-like props definition (`properties`, `required`, `additionalProperties`) plus optional `signature` and `description`.
+- Call `world_view.library_prompt()` after registration and pass that text to your model prompt so it learns the custom signature.
+- Example (`examples/custom_part/custom_part.tscn`) registers:
+  - `Campfire(intensity?: number, action?: ActionExpression, anchor?: string)`
+  - A tiny part with flame particles + light
+  - `E` interaction mapped to `activate` and `activated`
+- Example recording: `examples/custom_part/recordings/campfire.oui`.
+- Smoke test: `tests/custom_part_smoke.gd`.

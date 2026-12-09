@@ -4,6 +4,7 @@ extends RefCounted
 
 const PARTS := "res://addons/openui/world3d/parts/"
 const WORLD_ASSETS := preload("res://addons/openui/world3d/openui_world_assets.gd")
+const WORLD_PART_EXTENSIONS := preload("res://addons/openui/world3d/openui_world_part_extensions.gd")
 const ITEMS := "res://assets/kaykit_adventurers/items/"
 const DUNGEON := "res://assets/kaykit_dungeon/"
 const CHARACTERS := "res://assets/kaykit_adventurers/characters/"
@@ -21,6 +22,7 @@ const BUILT_INS := {
 }
 
 var assets: RefCounted = WORLD_ASSETS.new()
+var part_extensions: OpenUIWorldPartExtensions = WORLD_PART_EXTENSIONS.new()
 
 
 func create(type_name: String) -> Node3D:
@@ -28,6 +30,11 @@ func create(type_name: String) -> Node3D:
 		var built_in: Node3D = BUILT_INS[type_name].new()
 		_configure_assets(built_in)
 		return built_in
+	if part_extensions.supports(type_name):
+		var custom: Variant = part_extensions.create(type_name)
+		if custom is Node3D:
+			_configure_assets(custom as Node3D)
+			return custom as Node3D
 	var path := PARTS + type_name.to_snake_case() + ".gd"
 	if ResourceLoader.exists(path):
 		var script := load(path) as GDScript
@@ -43,13 +50,27 @@ func register_asset(key: String, resource: Resource) -> void:
 	assets.register_asset(key, resource)
 
 
+func register_part(name: String, script_or_scene: Variant, schema: Dictionary) -> bool:
+	return part_extensions.register_part(name, script_or_scene, schema)
+
+
+func extend_spec(base_spec: Dictionary) -> Dictionary:
+	return part_extensions.extend_spec(base_spec)
+
+
+func prompt_addendum() -> String:
+	return part_extensions.prompt_addendum()
+
+
 func _configure_assets(part: Node3D) -> void:
 	if part.has_method("set_asset_registry"):
 		part.call("set_asset_registry", assets)
 
 
 func supports(type_name: String) -> bool:
-	return BUILT_INS.has(type_name) or ResourceLoader.exists(PARTS + type_name.to_snake_case() + ".gd")
+	return BUILT_INS.has(type_name) \
+		or part_extensions.supports(type_name) \
+		or ResourceLoader.exists(PARTS + type_name.to_snake_case() + ".gd")
 
 
 class WorldPart extends Node3D:

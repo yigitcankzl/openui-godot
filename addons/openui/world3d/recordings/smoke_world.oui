@@ -1,0 +1,6 @@
+root = Area([focus, item, note, say])
+focus = CameraFocus("table")
+action = Action([@ToAssistant("I warm my hands by the fire.")])
+item = Item("Copper Lantern", "lantern", 12, "A steady light for wet roads.", action, false, "table")
+note = Note("Camp Watch", "Keep the lantern lit until dawn.", "4 gold", "Easy", action, "table")
+say = Say("Guide", "The lantern glows while the camp settles.", "table")

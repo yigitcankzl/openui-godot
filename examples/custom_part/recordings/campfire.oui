@@ -1,0 +1,6 @@
+root = Area([focus, fire, say])
+focus = CameraFocus("hearth")
+stoke = Mutation("stoke_fire", {delta: 0.25})
+stokeAction = Action([@Run(stoke), @ToAssistant("I stoke the campfire.")])
+fire = Campfire(1.35, stokeAction, "hearth")
+say = Say("Guide", "A quiet campfire keeps the room warm.", "storyteller")
