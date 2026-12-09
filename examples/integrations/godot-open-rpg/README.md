@@ -15,5 +15,5 @@ Run `tools/games/setup.sh godot-open-rpg` to clone the pinned commit, copy
 OpenUI, apply the patch, and install these files. The `.oui` recording works
 offline; live LLM use remains optional through the existing client.
 
-Integration game-side code: 0 patched lines; 74 lines of new integration
+Integration game-side code: 0 patched lines; 77 lines of new integration
 GDScript (panel, replay stream, inventory Query, and shop Mutation tools).

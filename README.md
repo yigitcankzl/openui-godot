@@ -50,6 +50,16 @@ Set up the shell once: `source tools/env.sh` (puts Godot at `$GODOT` and keeps u
 
 All examples work with no network and no key: when no LLM is configured they replay recorded model output through the same streaming path as a live response.
 
+## Works in existing games
+
+The addon has been dropped into three pinned Godot games. Each integration keeps the original game scene and adds a small host bridge plus an offline `.oui` replay:
+
+- [Godot TPS demo](examples/integrations/tps-demo/README.md) — in-world armory terminal; 152 integration lines + 3 patched gameplay lines. [Screenshot](docs/shots/game-tps-demo-terminal.png)
+- [GDQuest Open RPG](examples/integrations/godot-open-rpg/README.md) — Smith shop bound to the real inventory resource; 77 integration lines. [Screenshot](docs/shots/game-godot-open-rpg-shop.png)
+- [Kenney Starter Kit City Builder](examples/integrations/Starter-Kit-City-Builder/README.md) — advisor cards select the real Builder preview; 76 integration lines. [Screenshot](docs/shots/game-Starter-Kit-City-Builder-advisor.png)
+
+Run `tools/games/setup.sh <name>` to clone the exact upstream commit outside this repository, copy `addons/openui`, apply the small scene patch, and install the integration files.
+
 ## Conformance
 
 ```bash
