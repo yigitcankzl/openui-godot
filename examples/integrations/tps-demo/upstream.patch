@@ -1,0 +1,37 @@
+diff --git a/player/player.gd b/player/player.gd
+index 42b6c3d..c2887dc 100644
+--- a/player/player.gd
++++ b/player/player.gd
+@@ -130,7 +130,7 @@ func apply_input(delta: float) -> void:
+ 
+ 		root_motion = Transform3D(animation_tree.get_root_motion_rotation(), animation_tree.get_root_motion_position())
+ 
+-		if player_input.shooting and fire_cooldown.time_left == 0:
++		if player_input.shooting and fire_cooldown.time_left == 0 and int(get_meta("openui_ammo", 30)) > 0:
+ 			var shoot_origin: Vector3 = shoot_from.global_transform.origin
+ 			var shoot_dir: Vector3 = (player_input.shoot_target - shoot_origin).normalized()
+ 
+@@ -140,6 +140,8 @@ func apply_input(delta: float) -> void:
+ 			# If we don't rotate the bullets there is no useful way to control the particles ..
+ 			bullet.look_at(shoot_origin + shoot_dir)
+ 			bullet.add_collision_exception_with(self)
++			bullet.set_meta("damage", int(get_meta("openui_damage", 10)))
++			set_meta("openui_ammo", int(get_meta("openui_ammo", 30)) - 1)
+ 			shoot.rpc()
+ 
+ 	else: # Not in air or aiming, idle.
+ 
+diff --git a/project.godot b/project.godot
+index a089692..f7be97e 100644
+--- a/project.godot
++++ b/project.godot
+@@ -12,7 +12,7 @@ config_version=5
+ 
+ config/name="Godot Third-Person Shooter Demo"
+ config/description="Godot Third Person Shooter with high quality assets and lighting"
+-run/main_scene="res://main/main.tscn"
++run/main_scene="res://examples/integrations/tps-demo/main.tscn"
+ config/features=PackedStringArray("4.7")
+ config/icon="res://icon.png"
+ 
+ [audio]

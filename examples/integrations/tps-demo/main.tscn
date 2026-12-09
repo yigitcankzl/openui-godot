@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://level/level.tscn" id="1_level"]
+[ext_resource type="Script" path="res://examples/integrations/tps-demo/integration.gd" id="2_script"]
+
+[node name="OpenUITPSDemo" type="Node3D"]
+script = ExtResource("2_script")
+
+[node name="Level" parent="." instance=ExtResource("1_level")]
