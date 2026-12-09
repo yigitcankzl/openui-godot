@@ -15,5 +15,10 @@ OpenUI code. Run `tools/games/setup.sh tps-demo` from the OpenUI repository to
 clone the pinned commit, copy the addon, apply the patch, and install these
 files. Launch with `-- replay` for an offline recording.
 
-Integration game-side code: 3 patched lines in `player/player.gd`; 152 lines
-of new integration GDScript (the terminal, replay stream, tools, and HUD).
+Integration game-side code: 3 patched lines in `player/player.gd`; 237 lines
+of new integration GDScript (terminal framing, replay stream, tools, HUD delta,
+and shot staging hooks).
+
+Showcase shots:
+- `docs/shots/game-tps-demo-before.png`
+- `docs/shots/game-tps-demo-after.png`

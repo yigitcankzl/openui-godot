@@ -1,6 +1,7 @@
 class_name OpenUILayoutComponents
 extends RefCounted
 
+const FLEX_CONTAINER_SCRIPT := preload("res://addons/openui/library/flex_container.gd")
 
 class CarouselControl:
 	extends ScrollContainer
@@ -39,12 +40,10 @@ class PopoverControl:
 
 
 class ListControl:
-	extends OpenUIFlexContainer
+	extends VBoxContainer
 	var raw_items: Array = []
 	var marker := "bullet"
 	var timeline := false
-	func _init() -> void:
-		vertical = true
 	func rebuild_raw_items() -> void:
 		for child in get_children():
 			if not child.has_meta("openui_managed"): child.free()
@@ -89,11 +88,11 @@ static func supports(type_name: String) -> bool:
 static func create(type_name: String) -> Control:
 	match type_name:
 		"Col", "Form", "Stack":
-			var column := OpenUIFlexContainer.new(); column.vertical = true; return column
+			var column := FLEX_CONTAINER_SCRIPT.new(); column.vertical = true; return column
 		"List": return ListControl.new()
 		"Row":
-			var row := OpenUIFlexContainer.new(); row.vertical = false; return row
-		"Box": return OpenUIFlexContainer.new()
+			var row := FLEX_CONTAINER_SCRIPT.new(); row.vertical = false; return row
+		"Box": return FLEX_CONTAINER_SCRIPT.new()
 		"Grid": return GridControl.new()
 		"Carousel": return CarouselControl.new()
 		"Popover": return PopoverControl.new()
@@ -124,8 +123,8 @@ static func create(type_name: String) -> Control:
 static func update(control: Control, type_name: String, props: Dictionary, palette: OpenUITheme) -> void:
 	# gap is a spacing step (x palette.gap px); models often send pixel-sized values, so cap the result.
 	var gap_value := mini(int(float(props.get("gap", 2)) * palette.gap), MAX_GAP)
-	if control is OpenUIFlexContainer:
-		var flex := control as OpenUIFlexContainer
+	if control.get_script() == FLEX_CONTAINER_SCRIPT:
+		var flex := control
 		flex.separation = gap_value
 		flex.vertical = type_name != "Row" and str(props.get("direction", "col")) != "row"
 		flex.wrap = bool(props.get("wrap", false))

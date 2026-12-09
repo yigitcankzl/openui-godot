@@ -1,12 +1,14 @@
 root = Col([
-  Title("CITY ADVISOR", "xl"),
-  DialogueLine("Advisor", "Your treasury is healthy. What should we build next?"),
-  Text("Cash and selection are live", "sm", "muted"),
-  Card([Title("SMALL HOUSE A", "lg"), Text("A compact home for the next neighborhood.", "md"), Text("50 cash", "sm", "muted"), Button("SELECT HOUSE", Action([@Run(selectHouse), @Run(city)]), "solid", "primary", "md", "house", false, true)], "soft", 10, 16),
-  Card([Title("ROAD WITH LIGHTS", "lg"), Text("A lit road to connect the new district.", "md"), Text("25 cash", "sm", "muted"), Button("SELECT ROAD", Action([@Run(selectRoad), @Run(city)]), "outline", "primary", "md", "road", false, true)], "soft", 10, 16),
-  Text("Choosing a card selects the game's real Builder preview; place it with left click.", "sm", "muted")
+  Title("CITY ADVISOR", "lg"),
+  DialogueLine("Planner", "The district has momentum. Let's choose the next structure."),
+  Row([Badge("CASH " + city.cash, "warning"), Badge("SELECTED " + city.selected_index, "info"), Text("Builder link is live", "sm", "muted")], 2),
+  Card([Title("SMALL HOUSE A", "md"), Text("Compact housing to fill a quiet block.", "sm"), Text("50 cash", "sm", "muted"), Button("SELECT HOUSE", Action([@Run(selectHouse), @Run(city)]), "solid", "primary", "md", "house", false, true)], "soft", 8, 10),
+  Card([Title("ROAD WITH LIGHTS", "md"), Text("Connect homes with a lit avenue.", "sm"), Text("25 cash", "sm", "muted"), Button("SELECT ROAD", Action([@Run(selectRoad), @Run(city)]), "outline", "primary", "md", "road", false, true)], "soft", 8, 10),
+  Card([Title("GARAGE", "md"), Text("Service lot for delivery traffic.", "sm"), Text("90 cash", "sm", "muted"), Button("SELECT GARAGE", Action([@Run(selectGarage), @Run(city)]), "outline", "primary", "md", "tool", false, true)], "soft", 8, 10),
+  Text("Select updates the real in-world builder preview instantly.", "sm", "muted")
 ])
 
 city = Query("get_city_state", {}, {cash: 10000, selected_index: 7, structures: []})
 selectHouse = Mutation("select_structure", {index: 7})
 selectRoad = Mutation("select_structure", {index: 2})
+selectGarage = Mutation("select_structure", {index: 11})
