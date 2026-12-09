@@ -5,6 +5,12 @@ signal action(event: Dictionary)
 signal tool_call(name: String, args: Dictionary, callback: Callable)
 signal stream_finished
 signal unknown_component(name: String, props: Dictionary)
+## Emitted for every raw model/replay delta before it is parsed.
+signal chunk_pushed(text: String)
+## Emitted once when a streamed statement reaches a complete newline.
+signal statement_completed(id: String)
+## Emitted when a whole program is installed without chunk streaming.
+signal source_changed(text: String)
 
 @export var library: OpenUIComponentRegistry
 @export var reveal_pacing := true
@@ -39,6 +45,7 @@ var _query_timers: Dictionary = {}
 var _unknown_reported: Dictionary = {}
 var _reconciling := false
 var _animating_patch := false
+var _emitted_completed: Dictionary = {}
 
 
 func _ready() -> void:
@@ -74,10 +81,14 @@ func push(chunk: String) -> Dictionary:
 		_stream.program().state = previous_state
 		_source = ""
 		_streaming = true
+		_emitted_completed.clear()
+		source_changed.emit(_source)
 	_source += chunk
+	chunk_pushed.emit(chunk)
 	last_result = _stream.push(chunk)
 	_program = _stream.program()
 	_reconcile(last_result.get("root"))
+	_emit_completed(_stream.completed_ids())
 	return last_result
 
 
@@ -92,6 +103,7 @@ func end_stream() -> Dictionary:
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
+	_emit_completed(last_result.get("statements", []))
 	stream_finished.emit()
 	return last_result
 
@@ -108,6 +120,8 @@ func set_program(text: String) -> Dictionary:
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
+	source_changed.emit(_source)
+	_emit_completed(last_result.get("statements", []))
 	return last_result
 
 
@@ -123,6 +137,8 @@ func apply_patch(text: String) -> Dictionary:
 	_reconcile(last_result.get("root"), true)
 	_animating_patch = false
 	_sync_queries()
+	source_changed.emit(_source)
+	_emit_completed(last_result.get("statements", []))
 	return last_result
 
 
@@ -145,6 +161,15 @@ func reset() -> void:
 	_stream = null
 	_program = null
 	_streaming = false
+	_emitted_completed.clear()
+
+
+func _emit_completed(ids: Array) -> void:
+	for raw_id in ids:
+		var id := str(raw_id)
+		if id.is_empty() or _emitted_completed.has(id): continue
+		_emitted_completed[id] = true
+		statement_completed.emit(id)
 
 
 ## Re-runs every Query so the UI follows host state changes without a model call.
