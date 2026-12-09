@@ -44,10 +44,11 @@ class SvgControl:
 					if fill.a > 0 and path.size() >= 3: draw_colored_polygon(path, fill)
 					if stroke.a > 0 and path.size() >= 2: draw_polyline(path, stroke, width, true)
 			"SvgText":
-				var font_size := int(p.get("size", 16)); var text := str(p.get("text", "")); var x := float(p.get("x", 0)); var anchor := str(p.get("anchor", "start")); var text_width := ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+				var font_size := int(p.get("size", 16)); var text := str(p.get("text", "")); var x := float(p.get("x", 0)); var anchor := str(p.get("anchor", "start")); var font: Font = ThemeDB.fallback_font; var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 				if anchor == "middle": x -= text_width / 2
 				elif anchor == "end": x -= text_width
-				draw_string(ThemeDB.fallback_font, Vector2(x, float(p.get("y", 0))), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fill if fill.a > 0 else Color.WHITE)
+				var draw_color := fill if fill.a > 0 else Color.WHITE; var baseline := Vector2(x, float(p.get("y", 0))); draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, draw_color)
+				if str(p.get("weight", "normal")) != "normal": draw_string(font, baseline + Vector2(0.7, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, draw_color)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 	func _ellipse(center: Vector2, radii: Vector2, fill: Color, stroke: Color, width: float) -> void:
 		var points := PackedVector2Array(); for i in 49: var angle := TAU * i / 48.0; points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
@@ -75,13 +76,14 @@ static func create(type_name: String) -> Control:
 	var node := SvgNode.new(); node.kind = type_name; node.mouse_filter = Control.MOUSE_FILTER_IGNORE; return node
 static func update(control: Control, type_name: String, props: Dictionary, palette: OpenUITheme) -> void:
 	if control is SvgControl:
-		control.props = props; control.palette = palette; var width := _length(props.get("width", 240), 240); var height := _length(props.get("height", 180), 180); control.custom_minimum_size = Vector2(width, height); control.tooltip_text = str(props.get("label", "")); control.queue_redraw()
+		control.props = props; control.palette = palette; var width := _length(props.get("width", 240), 240, control.get_parent_area_size().x); var height := _length(props.get("height", 180), 180, control.get_parent_area_size().y); control.custom_minimum_size = Vector2(width, height); control.tooltip_text = str(props.get("label", "")); control.queue_redraw()
 	else: (control as SvgNode).props = props; (control as SvgNode).changed()
 
 
-static func _length(value: Variant, fallback: float) -> float:
+static func _length(value: Variant, fallback: float, percentage_base := 0.0) -> float:
 	if value is int or value is float: return float(value)
-	var text := str(value).trim_suffix("px"); return float(text) if text.is_valid_float() else fallback
+	var text := str(value).strip_edges(); if text.ends_with("%"): return percentage_base * float(text.trim_suffix("%")) / 100.0 if percentage_base > 0 else fallback
+	text = text.trim_suffix("px"); return float(text) if text.is_valid_float() else fallback
 static func _color(value: Variant, fallback: Color) -> Color:
 	var text := str(value); return fallback if text.is_empty() or text == "none" else Color.from_string(text, fallback)
 static func _numbers(text: String) -> Array[float]:

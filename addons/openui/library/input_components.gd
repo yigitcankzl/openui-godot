@@ -25,15 +25,23 @@ static func create(type_name: String) -> Control:
 static func update(control: Control, type_name: String, props: Dictionary, _palette: OpenUITheme) -> void:
 	match type_name:
 		"Button":
-			(control as Button).text = str(props.get("label", "Button"))
-			(control as Button).disabled = bool(props.get("disabled", false))
+			var button := control as Button
+			button.text = str(props.get("label", "Button")); button.icon = _icon(str(props.get("icon", ""))); button.disabled = bool(props.get("disabled", false))
+			_apply_button_variant(button, props, _palette)
 			control.size_flags_horizontal = Control.SIZE_EXPAND_FILL if bool(props.get("block", false)) else Control.SIZE_SHRINK_BEGIN
 		"IconButton":
-			(control as Button).text = str(props.get("label", props.get("icon", "Button")))
-			(control as Button).tooltip_text = str(props.get("label", props.get("icon", "")))
+			var icon_button := control as Button
+			icon_button.text = ""; icon_button.icon = _icon(str(props.get("icon", "")))
+			icon_button.tooltip_text = str(props.get("label", props.get("icon", ""))); icon_button.custom_minimum_size = Vector2(40, 40)
+			_apply_button_variant(icon_button, props, _palette)
 		"Checkbox":
-			(control as CheckBox).text = str(props.get("label", ""))
-			(control as CheckBox).button_pressed = bool(props.get("checked", false))
+			var check := control as CheckBox; var check_label := check.get_node_or_null("OpenUILabel") as Label
+			if check_label == null:
+				check_label = Label.new(); check_label.name = "OpenUILabel"; check_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; check.add_child(check_label)
+			check.text = ""; check_label.text = str(props.get("label", "")); check_label.position = Vector2(28, 2); check_label.size = Vector2(260, 28); check_label.add_theme_color_override("font_color", _palette.ink)
+			check_label.add_theme_constant_override("outline_size", 0)
+			if bool(props.get("lineThrough", false)) and bool(props.get("checked", false)): check_label.text = "̶" + check_label.text
+			check.button_pressed = bool(props.get("checked", false)); check.custom_minimum_size.x = maxf(80, check_label.get_theme_font("font").get_string_size(check_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 34)
 		"Input":
 			_update_label(control, props)
 			var input := field(control) as LineEdit
@@ -66,10 +74,38 @@ static func update(control: Control, type_name: String, props: Dictionary, _pale
 			slider.max_value = _number(props.get("max"), 100.0)
 			slider.step = _number(props.get("step"), 1.0)
 			slider.value = _number(props.get("value"), slider.min_value)
+			var value_label := control.get_node_or_null("Value") as Label
+			if value_label == null: value_label = Label.new(); value_label.name = "Value"; control.add_child(value_label)
+			var shown_value := String.num(slider.value, 2).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+			value_label.text = "%s%s" % [shown_value, str(props.get("unit", ""))]
+			var marks := control.get_node_or_null("Marks") as HBoxContainer
+			if marks == null: marks = HBoxContainer.new(); marks.name = "Marks"; control.add_child(marks)
+			for child in marks.get_children(): child.queue_free()
+			for mark in props.get("marks", []):
+				var mark_label := Label.new(); mark_label.text = str(mark.get("label", mark.get("value", ""))) if mark is Dictionary else str(mark); mark_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL; marks.add_child(mark_label)
 
 
 static func _number(value: Variant, fallback: float) -> float:
 	return float(value) if value is float or value is int or (value is String and str(value).is_valid_float()) else fallback
+
+
+static func _icon(name: String) -> Texture2D:
+	var path := "res://addons/openui/icons/%s.svg" % name
+	return load(path) as Texture2D if not name.is_empty() and ResourceLoader.exists(path) else null
+
+
+static func _apply_button_variant(button: Button, props: Dictionary, palette: OpenUITheme) -> void:
+	var color := palette.chart1
+	match str(props.get("color", "primary")):
+		"danger": color = palette.danger
+		"success": color = palette.success
+	var variant := str(props.get("variant", "solid"))
+	var normal := palette._box(color, palette.radius, 8)
+	if variant == "outline": normal = palette._outlined_box(Color.TRANSPARENT, color, palette.radius, 8)
+	elif variant == "soft": normal = palette._box(Color(color, 0.2), palette.radius, 8)
+	elif variant == "ghost": normal = palette._box(Color.TRANSPARENT, palette.radius, 8)
+	button.add_theme_stylebox_override("normal", normal); button.add_theme_stylebox_override("hover", palette._outlined_box(color.lightened(0.16), color, palette.radius, 8)); button.add_theme_stylebox_override("pressed", palette._box(color.darkened(0.15), palette.radius, 8))
+	button.add_theme_color_override("font_color", palette.ink)
 
 
 static func field(control: Control) -> Control:

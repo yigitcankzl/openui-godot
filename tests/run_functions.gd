@@ -5,6 +5,7 @@ const MARKDOWN_FIXTURE := "../vendor/openui/packages/libraries/intelligent-ui-sw
 
 
 func _initialize() -> void:
+	_native_function_checks()
 	var spec: Dictionary = _json("res://addons/openui/library/intelligent_ui.spec.json")
 	var fixture: Dictionary = _external_json(FIXTURE)
 	var implementations := OpenUIFunctions.all()
@@ -21,6 +22,15 @@ func _initialize() -> void:
 	print("markdown: %d/%d" % [markdown_passed, markdown.get("cases", []).size()])
 	print("functions: %d/%d" % [passed, implementations.size()])
 	quit(0 if implementations.size() == 59 and passed == 59 and markdown_passed == markdown.get("cases", []).size() else 1)
+
+
+func _native_function_checks() -> void:
+	var functions := OpenUIFunctions.all()
+	assert(functions["Remove"].call({"list": [{"id": 1}, {"id": 2}], "field": "id", "value": 1}).size() == 1, "Remove field matching")
+	assert(functions["Take"].call({"list": [1, 2, 3], "n": -2}) == [2, 3], "Take negative count")
+	assert(functions["Slice"].call({"list": [0, 1, 2, 3], "start": -3, "end": -1}) == [1, 2], "Slice negative bounds")
+	assert(functions["GroupBy"].call({"rows": [{"team": "A", "score": 2}, {"team": "A", "score": 4}], "key": "team", "field": "score", "agg": "avg"})[0].value == 3, "GroupBy average")
+	assert(functions["Histogram"].call({"values": [0, 1, 2, 3], "bins": 2})[0].value == 2, "Histogram bins")
 
 
 func _matches_fixture(name: String, definition: Dictionary, cases: Array, implementation: Callable) -> bool:

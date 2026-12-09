@@ -5,9 +5,23 @@ extends RefCounted
 class CarouselControl:
 	extends ScrollContainer
 	var row := HBoxContainer.new()
+	var item_width := 240.0
+	var idle_time := 0.0
+	var last_scroll := 0
 	func _init() -> void:
 		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		row.name = "Content"; add_child(row)
+		row.name = "Content"; add_child(row); set_process(true)
+		row.resized.connect(_fit_items)
+	func _fit_items() -> void:
+		for child in row.get_children():
+			if child is Control: (child as Control).custom_minimum_size.x = item_width
+	func _process(delta: float) -> void:
+		if scroll_horizontal != last_scroll: last_scroll = scroll_horizontal; idle_time = 0.0; return
+		if idle_time < 0.2: idle_time += delta; return
+		var spacing := item_width + float(row.get_theme_constant("separation")); if spacing <= 0 or row.get_child_count() == 0: return
+		var target := int(round(float(scroll_horizontal) / spacing) * spacing)
+		if abs(target - scroll_horizontal) > 1: create_tween().tween_property(self, "scroll_horizontal", target, 0.12)
+		idle_time = -100.0
 
 
 class PopoverControl:
@@ -17,7 +31,35 @@ class PopoverControl:
 	var content := VBoxContainer.new()
 	func _init() -> void:
 		trigger.name = "Trigger"; add_child(trigger); panel.name = "Panel"; panel.visible = false; add_child(panel); content.name = "Content"; panel.add_child(content)
-		trigger.pressed.connect(func() -> void: panel.visible = not panel.visible)
+		panel.set_as_top_level(true)
+		trigger.pressed.connect(func() -> void:
+			panel.visible = not panel.visible
+			if panel.visible: panel.global_position = trigger.global_position + Vector2(0, trigger.size.y + 4)
+		)
+
+
+class ListControl:
+	extends OpenUIFlexContainer
+	var raw_items: Array = []
+	var marker := "bullet"
+	var timeline := false
+	func _init() -> void:
+		vertical = true
+	func rebuild_raw_items() -> void:
+		for child in get_children():
+			if not child.has_meta("openui_managed"): child.free()
+		var number := 1
+		for item in raw_items:
+			if item is Dictionary: continue
+			var label := Label.new(); label.name = "OpenUIRaw%d" % number
+			label.text = ("%d.  " % number if marker == "number" else "•  " if marker == "bullet" else "") + str(item)
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; add_child(label); number += 1
+		queue_sort(); queue_redraw()
+	func _draw() -> void:
+		if timeline:
+			var x := 8.0; draw_line(Vector2(x, 12), Vector2(x, maxf(12, size.y - 12)), Color("6d7480"), 2.0, true)
+			for child in get_children():
+				if child is Control and child.visible: draw_circle(Vector2(x, child.position.y + 12), 4.0, Color("d7ad58"))
 
 
 ## Equal columns that share the width; with min_child_width the column count drops when the grid is narrow.
@@ -37,14 +79,6 @@ class GridControl:
 		if next != columns: columns = next
 
 
-## A Row whose panel children (cards, boxes) share the width instead of shrinking to their content.
-class RowControl:
-	extends HBoxContainer
-	func _init() -> void:
-		child_entered_tree.connect(func(child: Node) -> void:
-			if child is PanelContainer: (child as Control).size_flags_horizontal |= Control.SIZE_EXPAND_FILL)
-
-
 const MAX_GAP := 24
 
 
@@ -54,9 +88,12 @@ static func supports(type_name: String) -> bool:
 
 static func create(type_name: String) -> Control:
 	match type_name:
-		"Col", "List", "Form", "Stack": return VBoxContainer.new()
-		"Row": return RowControl.new()
-		"Box": return BoxContainer.new()
+		"Col", "Form", "Stack":
+			var column := OpenUIFlexContainer.new(); column.vertical = true; return column
+		"List": return ListControl.new()
+		"Row":
+			var row := OpenUIFlexContainer.new(); row.vertical = false; return row
+		"Box": return OpenUIFlexContainer.new()
 		"Grid": return GridControl.new()
 		"Carousel": return CarouselControl.new()
 		"Popover": return PopoverControl.new()
@@ -87,9 +124,22 @@ static func create(type_name: String) -> Control:
 static func update(control: Control, type_name: String, props: Dictionary, palette: OpenUITheme) -> void:
 	# gap is a spacing step (x palette.gap px); models often send pixel-sized values, so cap the result.
 	var gap_value := mini(int(float(props.get("gap", 2)) * palette.gap), MAX_GAP)
-	if control is BoxContainer: control.add_theme_constant_override("separation", gap_value)
-	if type_name == "Box" and control is BoxContainer:
-		(control as BoxContainer).vertical = str(props.get("direction", "col")) != "row"
+	if control is OpenUIFlexContainer:
+		var flex := control as OpenUIFlexContainer
+		flex.separation = gap_value
+		flex.vertical = type_name != "Row" and str(props.get("direction", "col")) != "row"
+		flex.wrap = bool(props.get("wrap", false))
+		flex.align = str(props.get("align", "stretch"))
+		flex.justify = str(props.get("justify", "start"))
+		flex.padding = float(props.get("padding", 0)) * palette.gap if props.has("padding") else 0.0
+		flex.stylebox = null
+		if type_name == "Box" and props.has("background"):
+			var fill := palette.color(props.get("background"), palette.surface)
+			var box := palette._box(fill, palette.radius, int(flex.padding))
+			if bool(props.get("border", false)):
+				box.set_border_width_all(1); box.border_color = palette.faint
+			flex.stylebox = box
+		flex.queue_sort(); flex.queue_redraw()
 	if type_name == "Grid":
 		var grid := control as GridControl
 		grid.max_columns = clampi(int(props.get("columns", 2)), 1, 12)
@@ -98,13 +148,22 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 		grid.add_theme_constant_override("v_separation", gap_value)
 		grid.fit_columns()
 	if type_name == "Card":
-		control.add_theme_stylebox_override("panel", palette.panel(str(props.get("variant", "outline")) == "soft"))
+		var card_box := palette.panel(str(props.get("variant", "outline")) == "soft")
+		var card_padding := int(float(props.get("padding", 0)) * palette.gap)
+		if card_padding > 0:
+			card_box.content_margin_left = card_padding; card_box.content_margin_right = card_padding; card_box.content_margin_top = card_padding; card_box.content_margin_bottom = card_padding
+		control.add_theme_stylebox_override("panel", card_box)
+	if type_name == "List":
+		var list := control as ListControl; list.raw_items = props.get("items", []); list.marker = str(props.get("marker", "bullet")); list.timeline = bool(props.get("timeline", false)); list.rebuild_raw_items()
 	if type_name == "Carousel":
-		(control as CarouselControl).row.add_theme_constant_override("separation", gap_value)
+		var carousel := control as CarouselControl
+		carousel.row.add_theme_constant_override("separation", gap_value)
+		carousel.item_width = float(props.get("itemWidth", 240))
+		carousel._fit_items()
 		control.custom_minimum_size.y = 120
 	if type_name == "Popover":
 		var popover := control as PopoverControl; popover.trigger.text = str(props.get("trigger", "Open")) if props.get("trigger") is String else "Open"
-		popover.panel.add_theme_stylebox_override("panel", palette.panel(true))
+		popover.panel.add_theme_stylebox_override("panel", palette.panel(true)); popover.panel.custom_minimum_size = Vector2(220, 0)
 	if type_name == "ListItem":
 		var marker := str(props.get("marker", ""))
 		var title := str(props.get("title", ""))
