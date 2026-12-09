@@ -117,7 +117,12 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 		var option: Variant = options[i]; var value := str(option.get("value", "")) if option is Dictionary else str(option); var text := str(option.get("label", value)) if option is Dictionary else value
 		var button := group.buttons.get_child(i) as Button if i < group.buttons.get_child_count() else Button.new()
 		if button.get_parent() == null: group.buttons.add_child(button); button.pressed.connect(func() -> void: group.value_changed.emit(button.get_meta("value")))
-		button.text = text; button.set_meta("value", value); button.toggle_mode = true; button.button_pressed = value == selected; button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if bool(props.get("block", false)) else Control.SIZE_SHRINK_BEGIN
+		var description := str(option.get("description", "")) if option is Dictionary else ""
+		button.text = text + ("\n" + description if not description.is_empty() else ""); button.set_meta("value", value); button.toggle_mode = true; button.button_pressed = value == selected; button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if bool(props.get("block", false)) or str(props.get("variant", "list")) != "list" else Control.SIZE_SHRINK_BEGIN
+		button.custom_minimum_size.y = 42.0 if not description.is_empty() or str(props.get("variant", "list")) == "cards" else 32.0
+		var variant := str(props.get("variant", "list"))
+		if variant == "pills": button.add_theme_stylebox_override("normal", palette._outlined_box(palette.surface, palette.faint, palette.radius * 2.0, 7)); button.add_theme_stylebox_override("pressed", palette._box(palette.info, palette.radius * 2.0, 7))
+		elif variant == "cards": button.add_theme_stylebox_override("normal", palette.panel(false)); button.add_theme_stylebox_override("pressed", palette._box(Color(palette.info, 0.22), palette.radius, 8))
 
 
 static func content(control: Control, type_name: String) -> Control:

@@ -35,9 +35,33 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 	elif type_name == "Quote":
 		var cite := str(props.get("cite", "")); rich.text = "[indent][i]%s[/i]%s[/indent]" % [_escape(str(props.get("text", ""))), "\n[color=%s]— %s[/color]" % [palette.muted.to_html(), _escape(cite)] if not cite.is_empty() else ""]
 	else:
-		rich.text = "[code]%s[/code]" % _escape(str(props.get("tex", "")))
-		rich.tooltip_text = "TeX source (native Godot has no TeX layout engine)"
+		rich.text = tex_to_bbcode(str(props.get("tex", "")), bool(props.get("inline", false)))
+		rich.tooltip_text = "Common TeX rendered natively; advanced TeX is shown as text"
 	rich.add_theme_color_override("default_color", palette.ink)
+
+
+static func tex_to_bbcode(source: String, inline := false) -> String:
+	var text := _escape(source)
+	var replacements := {
+		"\\alpha": "α", "\\beta": "β", "\\gamma": "γ", "\\delta": "δ", "\\theta": "θ", "\\lambda": "λ", "\\mu": "μ", "\\pi": "π", "\\sigma": "σ", "\\phi": "φ", "\\omega": "ω",
+		"\\times": "×", "\\cdot": "·", "\\leq": "≤", "\\geq": "≥", "\\neq": "≠", "\\infty": "∞", "\\pm": "±", "\\rightarrow": "→", "\\to": "→", "\\sum": "∑", "\\int": "∫"
+	}
+	for key in replacements: text = text.replace(key, replacements[key])
+	var fraction := RegEx.new(); fraction.compile("\\\\frac\\{([^{}]*)\\}\\{([^{}]*)\\}")
+	var m := fraction.search(text)
+	while m != null:
+		text = text.replace(m.get_string(), "[font_size=12][center]%s[/center][/font_size]⁄[font_size=12][center]%s[/center][/font_size]" % [m.get_string(1), m.get_string(2)])
+		m = fraction.search(text)
+	var root := RegEx.new(); root.compile("\\\\sqrt\\{([^{}]*)\\}"); m = root.search(text)
+	while m != null:
+		text = text.replace(m.get_string(), "√(%s)" % m.get_string(1)); m = root.search(text)
+	var superscript := RegEx.new(); superscript.compile("\\^\\{([^{}]*)\\}|\\^([A-Za-z0-9])"); m = superscript.search(text)
+	while m != null:
+		var value := m.get_string(1) if not m.get_string(1).is_empty() else m.get_string(2); text = text.replace(m.get_string(), "[sup]%s[/sup]" % value); m = superscript.search(text)
+	var subscript := RegEx.new(); subscript.compile("_\\{([^{}]*)\\}|_([A-Za-z0-9])"); m = subscript.search(text)
+	while m != null:
+		var sub := m.get_string(1) if not m.get_string(1).is_empty() else m.get_string(2); text = text.replace(m.get_string(), "[sub]%s[/sub]" % sub); m = subscript.search(text)
+	return "[font_size=%d]%s[/font_size]" % [18 if inline else 24, text]
 
 
 static func markdown_to_bbcode(source: String) -> String:

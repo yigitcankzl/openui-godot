@@ -2,12 +2,32 @@ class_name OpenUITextComponents
 extends RefCounted
 
 
+class StyledTextControl:
+	extends Label
+	var line_through := false
+	func _draw() -> void:
+		if line_through and not text.is_empty(): draw_line(Vector2(0, size.y * 0.52), Vector2(size.x, size.y * 0.52), get_theme_color("font_color"), 1.5, true)
+
+
+class BadgeControl:
+	extends PanelContainer
+	var box := HBoxContainer.new()
+	var icon := TextureRect.new()
+	var label := Label.new()
+	func _init() -> void:
+		box.name = "Content"; box.add_theme_constant_override("separation", 5); add_child(box)
+		icon.custom_minimum_size = Vector2(14, 14); icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.name = "Icon"; box.add_child(icon)
+		label.name = "Label"; box.add_child(label)
+
+
 static func supports(type_name: String) -> bool:
 	return ["Title", "Text", "Caption", "Label", "Badge", "Link", "Tag", "Metric"].has(type_name)
 
 
 static func create(type_name: String) -> Control:
 	if type_name == "Link": return LinkButton.new()
+	if type_name == "Text": return StyledTextControl.new()
+	if type_name == "Badge": return BadgeControl.new()
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if ["Title", "Text", "Caption", "Label"].has(type_name): label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -17,6 +37,14 @@ static func create(type_name: String) -> Control:
 static func update(control: Control, type_name: String, props: Dictionary, palette: OpenUITheme) -> void:
 	var text := str(props.get("text", props.get("label", props.get("value", ""))))
 	if type_name == "Metric": text = "%s  %s" % [props.get("label", ""), props.get("value", "")]
+	if type_name == "Badge":
+		var badge := control as BadgeControl
+		var badge_color := palette.color(props.get("color", "faint"), palette.faint)
+		badge.label.text = text
+		var icon_name := str(props.get("icon", "")); var icon_path := "res://addons/openui/icons/%s.svg" % icon_name
+		badge.icon.texture = load(icon_path) as Texture2D if not icon_name.is_empty() and ResourceLoader.exists(icon_path) else null
+		badge.icon.visible = badge.icon.texture != null
+		badge.add_theme_stylebox_override("panel", palette._box(badge_color.darkened(0.55), palette.radius * 2.0, 6)); badge.label.add_theme_color_override("font_color", badge_color.lightened(0.3)); return
 	if control is LinkButton:
 		(control as LinkButton).text = text
 		control.set_meta("openui_url", str(props.get("url", "")))
@@ -28,13 +56,17 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 	var size_name := str(props.get("size", "md"))
 	var font_size := palette.font_size({"xs": 12, "sm": 14, "md": 18 if type_name == "Title" else 16, "lg": 22, "xl": 28, "2xl": 36, "3xl": 46}.get(size_name, 16))
 	control.add_theme_font_size_override("font_size", font_size)
+	if control is StyledTextControl:
+		var styled := control as StyledTextControl
+		# Only weight/italic need a system font; otherwise the theme's font (e.g. tavern parchment) stays.
+		if str(props.get("weight", "normal")) != "normal" or bool(props.get("italic", false)):
+			var font := SystemFont.new(); font.font_names = ["DejaVu Sans", "Noto Sans"]
+			font.font_weight = {"normal": 400, "medium": 500, "semibold": 600}.get(str(props.get("weight", "normal")), 400)
+			font.font_italic = bool(props.get("italic", false)); styled.add_theme_font_override("font", font)
+		styled.line_through = bool(props.get("lineThrough", false)); styled.max_lines_visible = maxi(0, int(props.get("maxLines", 0))); styled.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if type_name == "Title":
 		control.add_theme_color_override("font_color", palette.faint if palette.preset_name == "tavern_board" else palette.ink)
 		if palette.display_font != null: control.add_theme_font_override("font", palette.display_font)
-	if type_name == "Badge":
-		var badge_color := palette.color(props.get("color", "faint"), palette.faint)
-		control.add_theme_stylebox_override("normal", palette._box(badge_color.darkened(0.55), palette.radius * 2.0, 6))
-		control.add_theme_color_override("font_color", badge_color.lightened(0.3))
 
 
 static func _set_label_text(label: Label, value: String, animate: bool) -> void:

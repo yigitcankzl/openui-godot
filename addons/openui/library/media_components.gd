@@ -54,7 +54,10 @@ class TableControl:
 			var item := create_item(root); var row: Variant = rows_data[row_index]
 			for column in columns_data.size():
 				var value: Variant = row[column] if row is Array and column < row.size() else row.get(str(columns_data[column]), "") if row is Dictionary else ""
-				item.set_text(column, str(value)); if row_index % 2 == 1: item.set_custom_bg_color(column, Color(1, 1, 1, 0.035))
+				item.set_text(column, _cell_text(value)); if value is int or value is float: item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT); if row_index % 2 == 1: item.set_custom_bg_color(column, Color(1, 1, 1, 0.035))
+	func _cell_text(value: Variant) -> String:
+		if value is Dictionary and value.has("props"): return str(value.props.get("text", value.props.get("label", value.props.get("value", ""))))
+		return str(value)
 	func _sort(column: int, _button: int) -> void:
 		descending = not descending if sort_column == column else false; sort_column = column
 		rows_data.sort_custom(func(a: Variant, b: Variant) -> bool:
@@ -88,8 +91,13 @@ class ChartControl:
 		for s in series.size():
 			var points := PackedVector2Array(); var color := _chart_color(s)
 			for i in count:
-				var value := float(data[i].get(series[s], 0)); var point := Vector2(plot.position.x + step * (i + 0.5), plot.end.y - plot.size.y * value / maximum * animation); points.append(point)
-				if chart_type == "bar": var width := step * 0.68 / series.size(); draw_rect(Rect2(point.x - step * 0.34 + s * width, point.y, width - 2, plot.end.y - point.y), color)
+				var value := float(data[i].get(series[s], 0)); var x_value := float(i)
+				if chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is int or chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is float: x_value = float(data[i].get(str(props.get("x", "")), i))
+				var point := Vector2(plot.position.x + (plot.size.x * x_value / maxf(1.0, _x_max(data, props))), plot.end.y - plot.size.y * value / maximum * animation); points.append(point)
+				if chart_type == "bar":
+					var width := step * 0.68 / series.size(); var base := 0.0
+					if bool(props.get("stacked", false)): for prior in s: base += float(data[i].get(series[prior], 0))
+					var top := plot.end.y - plot.size.y * (base + value) / maximum * animation; var bottom := plot.end.y - plot.size.y * base / maximum * animation; draw_rect(Rect2(point.x - step * 0.34 + s * width, top, width - 2, bottom - top), color)
 				elif chart_type == "scatter": draw_circle(point, 4, color)
 			if chart_type == "line" or chart_type == "area":
 				if chart_type == "area" and points.size() > 1: var polygon := PackedVector2Array(points); polygon.append(Vector2(points[-1].x, plot.end.y)); polygon.append(Vector2(points[0].x, plot.end.y)); draw_colored_polygon(polygon, Color(color, 0.2))
@@ -111,7 +119,14 @@ class ChartControl:
 		for key in data[0]: if key != str(props.get("x", "")) and (data[0][key] is int or data[0][key] is float): selected.append(key)
 		return selected
 	func _maximum(data: Array, series: Array) -> float:
-		var maximum := 0.0; for row in data: for field in series: maximum = maxf(maximum, float(row.get(field, 0)))
+		var maximum := 0.0
+		for row in data:
+			var total := 0.0
+			for field in series: total += float(row.get(field, 0)) if bool(props.get("stacked", false)) else 0.0; maximum = maxf(maximum, total)
+			if not bool(props.get("stacked", false)): for field in series: maximum = maxf(maximum, float(row.get(field, 0)))
+		return maxf(1.0, maximum)
+	func _x_max(data: Array, _unused: Dictionary) -> float:
+		var maximum := 0.0; var x_key := str(props.get("x", "")); for i in data.size(): maximum = maxf(maximum, float(data[i].get(x_key, i)))
 		return maxf(1.0, maximum)
 	func _chart_color(index: int) -> Color: return [palette.chart1, palette.chart2, palette.chart3, palette.chart4, palette.chart5, palette.chart6][index % 6]
 	func _tooltip(position: Vector2) -> String:
