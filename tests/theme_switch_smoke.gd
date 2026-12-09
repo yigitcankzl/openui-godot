@@ -65,14 +65,39 @@ func _check_paper(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	for mesh in warden.find_children("*", "MeshInstance3D", true, false):
 		if not skin.is_ancestor_of(mesh) and (mesh as MeshInstance3D).layers == 0: hidden += 1
 	_check(hidden > 0, "paper did not hide the part's own meshes")
+	# A direct (non-animated) switch back must take the paper off in the same call: no skin,
+	# no paper pieces riding the part's own nodes, every mesh visible again.
 	view.set_theme("dungeon", false)
-	await create_timer(0.5).timeout
-	_check(warden.get_node_or_null("PaperSkin") == null, "paper skin stayed after switching back")
-	var still_hidden := 0
-	for mesh in warden.find_children("*", "MeshInstance3D", true, false):
-		if (mesh as MeshInstance3D).layers == 0: still_hidden += 1
-	_check(still_hidden == 0, "%d meshes stayed hidden after leaving paper" % still_hidden)
+	_check(_paper_left(warden) == 0 and _paper_left(relic) == 0, "direct switch to dungeon left paper on the parts")
+	_check(_hidden_meshes(warden) == 0, "%d meshes stayed hidden after leaving paper" % _hidden_meshes(warden))
 	_check(view.state_snapshot() == before_state, "round trip changed program state")
+	# Animated round trip: paper folds in (part_transition = "fold"), then folds back out.
+	_check(str(view.current_theme().part_transition) == "flip" and (load("res://addons/openui/world3d/themes/paper/theme.tres") as OpenUIWorldTheme).part_transition == "fold", "paper should fold, dungeon should flip")
+	view.set_theme("paper", true)
+	await create_timer(view.theme_transition_length() + 0.6).timeout
+	_check(warden.get_node_or_null("PaperSkin") != null and relic.get_node_or_null("PaperSkin") != null, "animated switch did not dress the parts in paper")
+	_check(warden.scale.is_equal_approx(Vector3.ONE) and not warden.has_meta("openui_flip_home"), "fold did not land the part at rest: %s" % warden.scale)
+	view.set_theme("dungeon", true)
+	await create_timer(view.theme_transition_length() + 0.6).timeout
+	_check(_paper_left(warden) == 0 and _paper_left(relic) == 0, "animated switch to dungeon left paper on the parts")
+	_check(_hidden_meshes(warden) == 0, "meshes stayed hidden after the animated switch")
+	_check(warden.scale.is_equal_approx(Vector3.ONE), "fold out did not restore the part's size: %s" % warden.scale)
+	_check(view.state_snapshot() == before_state, "animated round trip changed program state")
+
+
+## Paper nodes still attached to a part (its skin and pieces parented to the part's own nodes).
+func _paper_left(part: Node3D) -> int:
+	var count := 0
+	for node in part.find_children("*", "", true, false):
+		if node.is_in_group("paper_skin") and not node.is_queued_for_deletion(): count += 1
+	return count
+
+
+func _hidden_meshes(part: Node3D) -> int:
+	var count := 0
+	for mesh in part.find_children("*", "MeshInstance3D", true, false):
+		if (mesh as MeshInstance3D).layers == 0: count += 1
+	return count
 
 
 func _check(condition: bool, message: String) -> void:

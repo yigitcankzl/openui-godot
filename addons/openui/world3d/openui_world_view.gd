@@ -226,25 +226,39 @@ func statement_node(statement_id: String) -> Node3D:
 ## A theme can be a Resource or a theme id found below world3d/themes/.
 ## With animate, parts flip edge-on one after another (left to right on screen), swap
 ## their look while hidden, and land in the new theme; light and fog cross-fade underneath.
+## When either theme sets part_transition = "fold", parts fold flat into the table and
+## stand up again instead (pop-up book style).
 func set_theme(next: Variant, animate := true) -> bool:
 	var resolved: OpenUIWorldTheme = _resolve_theme(next)
 	if resolved == null: return false
 	var previous := theme
 	theme = resolved
 	var animated := animate and is_inside_tree() and not Engine.is_editor_hint() and previous != resolved
+	var fold := animated and (theme.part_transition == "fold" or (previous != null and previous.part_transition == "fold"))
 	_theme_generation += 1
 	_apply_theme_rig(previous if animated else null)
 	var order: Array[Node3D] = _parts_in_screen_order()
+	var moving: Array[Node3D] = []
 	var delay := 0.0
 	for part in order:
 		part.set_meta("openui_theme", theme)
 		if not animated or not part.is_visible_in_tree() or not _flippable(part):
 			_reskin_part(part)
 			continue
-		_flip_part(part, delay, _theme_generation)
+		if fold: _fold_part(part, delay, previous)
+		else: _flip_part(part, delay, _theme_generation)
+		moving.append(part)
 		delay += THEME_FLIP_STAGGER
+	var sizes := {}
+	for part in moving: sizes[part] = part.scale
 	_update_theme_picker()
 	theme_changed.emit(theme)
+	# A host may re-place its anchors for the new theme (a book instead of a table). Parts still
+	# waiting for their turn keep their old size until they are reskinned, then take the new one.
+	for part in moving:
+		if not is_instance_valid(part) or part.scale.is_equal_approx(sizes[part]): continue
+		part.set_meta("openui_theme_target_scale", part.scale)
+		part.scale = sizes[part]
 	return true
 
 
@@ -286,39 +300,93 @@ func _parts_in_screen_order() -> Array[Node3D]:
 	return out
 
 
+## Undo a running switch animation on a part, so a switch during a switch starts from rest.
+func _stop_part_transition(part: Node3D) -> void:
+	var running: Variant = part.get_meta("openui_flip_tween") if part.has_meta("openui_flip_tween") else null
+	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
+	if part.has_meta("openui_flip_home"):
+		var home: Array = part.get_meta("openui_flip_home")
+		part.rotation = home[0]
+		part.scale = home[1]
+		part.position.y = home[2]
+	for key in ["openui_flip_home", "openui_flip_tween", "openui_theme_target_scale"]:
+		if part.has_meta(key): part.remove_meta(key)
+
+
+## The resting pose a part lands in, read when its turn comes (after the host re-placed anchors).
+func _capture_flip_home(part: Node3D) -> Array:
+	var target: Vector3 = part.get_meta("openui_theme_target_scale", part.scale)
+	if part.has_meta("openui_theme_target_scale"): part.remove_meta("openui_theme_target_scale")
+	var home := [part.rotation, target, part.position.y]
+	part.set_meta("openui_flip_home", home)
+	return home
+
+
+func _end_part_transition(part: Node3D) -> void:
+	if not is_instance_valid(part): return
+	for key in ["openui_flip_home", "openui_flip_tween"]:
+		if part.has_meta(key): part.remove_meta(key)
+
+
 ## One part's morph: lift and turn edge-on, swap the look at 90 degrees, land in the new theme.
 func _flip_part(part: Node3D, delay: float, _generation: int) -> void:
-	# A switch during a switch restarts from the part's resting pose, never from mid-flip.
-	var running: Variant = part.get_meta("openui_flip_tween", null)
-	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
-	if not part.has_meta("openui_flip_home"):
-		part.set_meta("openui_flip_home", [part.rotation, part.scale, part.position.y])
-	var home: Array = part.get_meta("openui_flip_home")
-	var home_rotation: Vector3 = home[0]
-	var home_scale: Vector3 = home[1]
-	var home_y: float = home[2]
-	part.rotation = home_rotation
-	part.scale = home_scale
-	part.position.y = home_y
+	_stop_part_transition(part)
 	var half := THEME_FLIP_TIME * 0.5
-	var lift := 0.06 * maxf(home_scale.y, 0.2)
 	var tween := part.create_tween()
-	tween.tween_interval(delay)
-	tween.tween_callback(func() -> void: _theme_burst(part, false))
-	tween.tween_property(part, "rotation:y", home_rotation.y + PI * 0.5, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(part, "position:y", home_y + lift, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(part, "scale", home_scale * Vector3(0.82, 1.08, 0.82), half)
-	tween.tween_callback(func() -> void:
-		_reskin_part(part)
-		part.rotation.y = home_rotation.y - PI * 0.5
-		_theme_burst(part, true))
-	tween.tween_property(part, "rotation:y", home_rotation.y, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(part, "position:y", home_y, half * 1.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(part, "scale", home_scale, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(func() -> void:
-		part.remove_meta("openui_flip_home")
-		part.remove_meta("openui_flip_tween"))
 	part.set_meta("openui_flip_tween", tween)
+	tween.tween_interval(delay)
+	tween.tween_callback(func() -> void:
+		if not is_instance_valid(part): return
+		var home := _capture_flip_home(part)
+		var home_rotation: Vector3 = home[0]
+		var home_scale: Vector3 = home[1]
+		var home_y: float = home[2]
+		var lift := 0.06 * maxf(home_scale.y, 0.2)
+		_theme_burst(part, false)
+		var motion := part.create_tween()
+		part.set_meta("openui_flip_tween", motion)
+		motion.tween_property(part, "rotation:y", home_rotation.y + PI * 0.5, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		motion.parallel().tween_property(part, "position:y", home_y + lift, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		motion.parallel().tween_property(part, "scale", part.scale * Vector3(0.82, 1.08, 0.82), half)
+		motion.tween_callback(func() -> void:
+			_reskin_part(part)
+			part.rotation.y = home_rotation.y - PI * 0.5
+			part.scale = home_scale * Vector3(0.82, 1.08, 0.82)
+			_theme_burst(part, true))
+		motion.tween_property(part, "rotation:y", home_rotation.y, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		motion.parallel().tween_property(part, "position:y", home_y, half * 1.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		motion.parallel().tween_property(part, "scale", home_scale, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		motion.tween_callback(_end_part_transition.bind(part)))
+
+
+## Pop-up morph: the part folds flat into the table (a theme with release_node() animates its
+## own pieces down meanwhile), is reskinned while flat, and stands up in the new look. A fold
+## theme stands its own pieces up, so the part itself only gets its new size back.
+func _fold_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
+	_stop_part_transition(part)
+	var down := THEME_FLIP_TIME * 0.42
+	var up := THEME_FLIP_TIME * 0.58
+	var tween := part.create_tween()
+	part.set_meta("openui_flip_tween", tween)
+	tween.tween_interval(delay)
+	tween.tween_callback(func() -> void:
+		if not is_instance_valid(part): return
+		var home := _capture_flip_home(part)
+		var home_scale: Vector3 = home[1]
+		_theme_burst(part, false)
+		if previous != null: previous.release_node(part)
+		var motion := part.create_tween()
+		part.set_meta("openui_flip_tween", motion)
+		motion.tween_property(part, "scale", part.scale * Vector3(1.04, 0.03, 1.04), down).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		motion.tween_callback(func() -> void:
+			_reskin_part(part)
+			_theme_burst(part, true)
+			part.scale = home_scale if theme.part_transition == "fold" else home_scale * Vector3(1.0, 0.03, 1.0))
+		if theme.part_transition != "fold":
+			motion.tween_property(part, "scale", home_scale, up).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		else:
+			motion.tween_interval(up)
+		motion.tween_callback(_end_part_transition.bind(part)))
 
 
 ## A small ring of motes in the incoming theme's accent marks where a part is changing.
@@ -1076,6 +1144,10 @@ func _resolve_theme(value: Variant) -> OpenUIWorldTheme:
 
 func _set_theme_labels(part: Node3D) -> void:
 	if theme == null: return
+	# The theme that dressed this part last gets to take its own pieces off first.
+	var before: Variant = part.get_meta("openui_theme_applied") if part.has_meta("openui_theme_applied") else null
+	if before is OpenUIWorldTheme and before != theme: (before as OpenUIWorldTheme).release_node(part)
+	part.set_meta("openui_theme_applied", theme)
 	theme.apply_to_node(part)
 	# The theme is also applied to the interaction prompt, which is a sibling of parts.
 	if interactor != null and interactor.has_method("set_world_theme"):
@@ -1167,8 +1239,8 @@ func _update_theme_picker() -> void:
 	if _theme_button == null or theme == null: return
 	var chip := _theme_button
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(theme.color("bg"), 0.82)
-	box.border_color = Color(theme.color("accent"), 0.55)
+	box.bg_color = theme.hud_panel()
+	box.border_color = theme.color("hud_border", Color(theme.color("accent"), 0.55))
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(4)
 	box.content_margin_left = 12
