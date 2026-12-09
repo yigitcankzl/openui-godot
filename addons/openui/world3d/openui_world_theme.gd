@@ -87,6 +87,16 @@ func color(name: String, fallback := Color.WHITE) -> Color:
 	return value as Color if value is Color else fallback
 
 
+## Text colour for HUD drawn over the dark 3D view: palette "hud_ink" if set, otherwise
+## whichever of ink and surface stands out more from bg (a paper theme's ink is dark).
+func overlay_ink() -> Color:
+	if palette.get("hud_ink") is Color: return palette["hud_ink"]
+	var bg := color("bg", Color.BLACK)
+	var ink := color("ink")
+	var surface := color("surface", ink)
+	return ink if absf(ink.get_luminance() - bg.get_luminance()) >= absf(surface.get_luminance() - bg.get_luminance()) else surface
+
+
 func font(display := false) -> Font:
 	var value := display_font if display else ui_font
 	return value if value != null else ThemeDB.fallback_font

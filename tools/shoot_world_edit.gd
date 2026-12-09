@@ -22,8 +22,7 @@ func _run() -> void:
 	await create_timer(2.0).timeout  # let the CameraFocus glance finish so both shots share a camera
 	await process_frame
 	root.get_texture().get_image().save_png("res://docs/shots/edit-ingame-panel.png")
-	scene._edit_overlay._ask_input.text = "make Ashbone stronger"
-	scene._edit_overlay._submit_ask()
+	scene._edit_overlay._on_ask("ashbone", "make Ashbone stronger")
 	await create_timer(1.2).timeout
 	await process_frame
 	root.get_texture().get_image().save_png("res://docs/shots/edit-ask-patch.png")

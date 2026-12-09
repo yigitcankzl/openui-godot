@@ -26,8 +26,8 @@ const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd"
 ## host scene already has its own WorldEnvironment).
 @export var apply_theme_rig := true
 
-const THEME_FLIP_TIME := 0.46
-const THEME_FLIP_STAGGER := 0.13
+const THEME_FLIP_TIME := 0.6
+const THEME_FLIP_STAGGER := 0.24
 
 var last_result: Dictionary = {}
 var reconciled_count := 0
@@ -167,6 +167,7 @@ func reset() -> void:
 	_state_defaults.clear()
 	_emitted_completed.clear()
 	_appeared.clear()
+	_placements.clear()
 	_source = ""
 	last_result.clear()
 	_stream = null
@@ -452,6 +453,10 @@ func edit_part(statement_id: String, changes: Dictionary) -> Dictionary:
 		if normalized.has(key):
 			placement[key] = normalized[key]
 			normalized.erase(key)
+	# Parts without a scale parameter keep their size as a hand placement instead.
+	if normalized.has("scale") and not part_parameters(type_name).has("scale"):
+		placement["size"] = float(normalized["scale"])
+		normalized.erase("scale")
 	var statement := statement_text(statement_id)
 	var result := {}
 	if not normalized.is_empty():
@@ -464,6 +469,7 @@ func edit_part(statement_id: String, changes: Dictionary) -> Dictionary:
 		var current: Dictionary = _placements.get(statement_id, {"offset": Vector3.ZERO, "yaw": 0.0})
 		if placement.has("offset"): current["offset"] = _as_offset(placement["offset"])
 		if placement.has("yaw"): current["yaw"] = float(placement["yaw"])
+		if placement.has("size"): current["size"] = clampf(float(placement["size"]), 0.2, 4.0)
 		_placements[statement_id] = current
 		_reposition_anchors()
 	part_edited.emit(statement_id, statement, normalized.merged(placement))
@@ -478,8 +484,13 @@ func statement_source(statement_id: String) -> String:
 	if raw.is_empty() or placed.is_empty(): return raw
 	var offset: Vector3 = placed.get("offset", Vector3.ZERO)
 	var yaw := float(placed.get("yaw", 0.0))
-	if offset.is_zero_approx() and is_zero_approx(yaw): return raw
-	return "%s\n# placed by hand: x %+.2f, z %+.2f, turned %d°" % [raw, offset.x, offset.z, roundi(yaw)]
+	var size := float(placed.get("size", 1.0))
+	var notes: Array[String] = []
+	if not offset.is_zero_approx(): notes.append("moved x %+.2f z %+.2f" % [offset.x, offset.z])
+	if not is_zero_approx(yaw): notes.append("turned %d°" % roundi(yaw))
+	if not is_equal_approx(size, 1.0): notes.append("size %.2f×" % size)
+	if notes.is_empty(): return raw
+	return "%s\n# placed by hand: %s" % [raw, ", ".join(notes)]
 
 
 func placement_of(statement_id: String) -> Dictionary:
@@ -586,6 +597,7 @@ func _apply_placements() -> void:
 		var placed: Dictionary = _placements[statement_id]
 		part.global_position += part.global_basis.orthonormalized() * (placed.get("offset", Vector3.ZERO) as Vector3)
 		part.rotate_object_local(Vector3.UP, deg_to_rad(float(placed.get("yaw", 0.0))))
+		part.scale *= float(placed.get("size", 1.0))
 
 
 func bake_to_path(path: String, context: Array = []) -> Dictionary:
@@ -1165,7 +1177,7 @@ func _update_theme_picker() -> void:
 	box.content_margin_bottom = 6
 	chip.add_theme_stylebox_override("panel", box)
 	var swatches := chip.find_child("Swatches", true, false)
-	var colors := [theme.color("accent"), theme.color("danger"), theme.color("ink")]
+	var colors := [theme.color("accent"), theme.color("danger"), theme.overlay_ink()]
 	for i in swatches.get_child_count():
 		(swatches.get_child(i) as ColorRect).color = colors[i]
 	var caption := chip.find_child("Caption", true, false) as Label
@@ -1176,7 +1188,7 @@ func _update_theme_picker() -> void:
 	title.text = theme.display_name
 	title.add_theme_font_override("font", theme.font(true))
 	title.add_theme_font_size_override("font_size", 19)
-	title.add_theme_color_override("font_color", theme.color("ink"))
+	title.add_theme_color_override("font_color", theme.overlay_ink())
 	var key := chip.find_child("KeyCap", true, false) as Label
 	key.add_theme_font_override("font", theme.bold_font())
 	key.add_theme_font_size_override("font_size", 12)
@@ -1225,7 +1237,7 @@ func _serialize_part_statement(statement_id: String, type_name: String, props: D
 	match type_name:
 		"Enemy": order = ["name", "model", "hp", "max_hp", "action", "anchor", "scale"]
 		"Dice": order = ["sides", "count", "action", "seed", "anchor"]
-		"Item": order = ["name", "model", "price", "desc", "action", "owned", "anchor", "tint"]
+		"Item": order = ["name", "model", "price", "desc", "action", "owned", "anchor", "tint", "rarity"]
 		"Note": order = ["title", "body", "reward", "difficulty", "action", "anchor"]
 		"MapTable": order = ["nodes", "paths", "current", "action", "anchor"]
 		"ChoiceCard": order = ["label", "hint", "icon", "action", "anchor"]
