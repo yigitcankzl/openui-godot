@@ -1,0 +1,460 @@
+extends Node3D
+
+## The tavern: a small 3D room whose quest board and shop sign are live OpenUI surfaces.
+
+const POLY := "res://assets/polyhaven/"
+const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?"]
+const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?"]
+const WELCOME := """root = Col([title, hint], 3)
+title = Title("%s", "xl")
+hint = Text("%s", "md", "muted")"""
+const LOCATIONS := {
+	"door": {"position": Vector3(3.5, 0.0, 3.4), "label": "the front door"},
+	"cellar": {"position": Vector3(-4.0, 0.0, -2.6), "label": "the cellar hatch"},
+}
+
+@export var force_replay := false
+
+var state: TavernGameState
+var player := TavernPlayer.new()
+var mara: TavernNPC
+var brom: TavernNPC
+var board: TavernSurface
+var shop: TavernSurface
+var markers: Array[Node3D] = []
+
+var _materials: Dictionary = {}
+var _hover_surface: TavernSurface
+var _talk_npc: TavernNPC
+var _talk_layer := CanvasLayer.new()
+var _talk_panel := PanelContainer.new()
+var _talk_title := Label.new()
+var _talk_input := LineEdit.new()
+var _talk_buttons := HBoxContainer.new()
+var _hint := Label.new()
+var _crosshair := Control.new()
+var _surfaces: Array[TavernSurface] = []
+var _time := 0.0
+
+
+func _ready() -> void:
+	state = get_node("/root/GameState") as TavernGameState
+	state.reset()
+	force_replay = force_replay or OS.get_cmdline_user_args().has("replay")
+	_build_environment()
+	_build_room()
+	_build_furniture()
+	_build_lights()
+	_build_npcs_and_surfaces()
+	_build_player()
+	_build_hud()
+	state.quest_accepted.connect(_spawn_marker)
+	player.capture_mouse()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	for npc: TavernNPC in [mara, brom]:
+		var near: bool = npc.global_position.distance_to(player.global_position) < 4.0
+		if near: npc.face(player.global_position, delta * 3.0)
+	_update_pointer()
+	_update_hint()
+	for marker in markers:
+		if not is_instance_valid(marker): continue
+		marker.get_node("Beam").rotation.y += delta
+		marker.get_node("Label").position.y = 2.1 + sin(_time * 2.2) * 0.08
+
+
+# ---------------------------------------------------------------- world
+
+func _build_environment() -> void:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("120c08")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("a8744a")
+	environment.ambient_light_energy = 0.55
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.1
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.5
+	environment.glow_bloom = 0.08
+	environment.fog_enabled = true
+	environment.fog_light_color = Color("5a3a22")
+	environment.fog_density = 0.012
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+
+
+func _material(set_name: String, scale_value: float, tint := Color.WHITE) -> StandardMaterial3D:
+	var key := "%s:%s" % [set_name, scale_value]
+	if _materials.has(key): return _materials[key]
+	var base := POLY + set_name + "/textures/" + set_name
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(base + "_diff_1k.jpg")
+	material.albedo_color = tint
+	material.normal_enabled = true
+	material.normal_texture = load(base + "_nor_gl_1k.jpg")
+	var rough := base + "_rough_1k.jpg" if ResourceLoader.exists(base + "_rough_1k.jpg") else base + "_arm_1k.jpg"
+	material.roughness_texture = load(rough)
+	if rough.contains("_arm_"): material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE * scale_value
+	_materials[key] = material
+	return material
+
+
+func _box(position_value: Vector3, size: Vector3, material: Material, solid := true) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = position_value
+	add_child(instance)
+	if solid: _collider(position_value, size)
+	return instance
+
+
+func _collider(position_value: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.position = position_value
+	body.add_child(shape)
+	add_child(body)
+
+
+func _build_room() -> void:
+	var floor_material := _material("oak_wood_planks", 0.8, Color("d8c0a0"))
+	var wall_material := _material("medieval_wall_01", 0.5, Color("b8a48a"))
+	var wood := _material("medieval_wood", 0.6, Color("9a7a58"))
+	_box(Vector3(0, -0.15, 0), Vector3(12, 0.3, 10), floor_material)
+	_box(Vector3(0, 3.55, 0), Vector3(12, 0.3, 10), wood)
+	_box(Vector3(0, 1.7, -5.15), Vector3(12.6, 3.4, 0.3), wall_material)
+	_box(Vector3(0, 1.7, 5.15), Vector3(12.6, 3.4, 0.3), wall_material)
+	_box(Vector3(-6.15, 1.7, 0), Vector3(0.3, 3.4, 10), wall_material)
+	_box(Vector3(6.15, 1.7, 0), Vector3(0.3, 3.4, 10), wall_material)
+	for z: float in [-3.6, -1.2, 1.2, 3.6]: _box(Vector3(0, 3.28, z), Vector3(11.9, 0.28, 0.3), wood, false)
+	for x: float in [-5.9, 5.9]:
+		for z: float in [-4.9, 4.9]: _box(Vector3(x, 1.7, z), Vector3(0.3, 3.4, 0.3), wood, false)
+	_box(Vector3(0, 0.12, -4.97), Vector3(11.9, 0.24, 0.06), wood, false)
+	# Door in the south wall and cellar hatch in the floor, both targets of quest markers.
+	_box(Vector3(3.5, 1.1, 4.98), Vector3(1.3, 2.2, 0.08), _material("medieval_wood", 0.9, Color("6a4a2c")), false)
+	_box(Vector3(3.5, 2.28, 4.96), Vector3(1.5, 0.16, 0.12), wood, false)
+	_box(Vector3(-4.0, 0.02, -2.6), Vector3(1.0, 0.04, 1.0), _material("medieval_wood", 0.9, Color("5a3d24")), false)
+	var rug := _box(Vector3(0, 0.012, 0.3), Vector3(3.4, 0.02, 4.2), _flat(Color("6e2a2a"), 0.95), false)
+	rug.name = "Rug"
+
+
+func _flat(color: Color, rough := 0.8) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = rough
+	return material
+
+
+func _model(model_name: String, position_value: Vector3, yaw := 0.0, scale_value := 1.0, solid_size := Vector3.ZERO) -> Node3D:
+	var scene: PackedScene = load(POLY + model_name + "/" + model_name + "_1k.gltf")
+	var node := scene.instantiate() as Node3D
+	node.position = position_value
+	node.rotation.y = yaw
+	node.scale = Vector3.ONE * scale_value
+	add_child(node)
+	if solid_size != Vector3.ZERO: _collider(position_value + Vector3(0, solid_size.y * 0.5, 0), solid_size)
+	return node
+
+
+func _build_furniture() -> void:
+	var counter_wood := _material("medieval_wood", 0.7, Color("8a6a48"))
+	# Brom's counter, shield wall and chest (east side).
+	_box(Vector3(3.0, 0.5, -2.2), Vector3(3.4, 1.0, 0.9), counter_wood)
+	_box(Vector3(3.0, 1.03, -2.2), Vector3(3.6, 0.08, 1.1), _material("oak_wood_planks", 0.9, Color("c8aa80")), false)
+	_model("kite_shield", Vector3(2.6, 2.0, -4.97), PI, 1.1)
+	_model("kite_shield", Vector3(4.1, 1.9, -4.97), PI, 0.8)
+	_model("treasure_chest", Vector3(4.7, 0.0, -4.2), 0.0, 1.3, Vector3(1.2, 0.8, 0.7))
+	# Tavern floor.
+	for table_position: Vector3 in [Vector3(-1.8, 0, 1.2), Vector3(1.6, 0, 1.8), Vector3(-3.6, 0, 3.0)]:
+		_model("round_wooden_table_01", table_position, randf() * TAU, 1.0, Vector3(1.4, 1.0, 1.4))
+		for k in 3:
+			var angle := k * TAU / 3.0 + table_position.x
+			_model("painted_wooden_stool", table_position + Vector3(cos(angle), 0, sin(angle)) * 1.05, angle + PI * 0.5, 1.0, Vector3(0.4, 0.58, 0.4))
+	# Barrels.
+	for p: Vector3 in [Vector3(-5.4, 0, 4.2), Vector3(-4.6, 0, 4.4), Vector3(-5.5, 0, 3.3), Vector3(5.4, 0, 3.8), Vector3(5.5, 0, 2.9)]:
+		_model("barrel_03", p, randf() * TAU, 1.0, Vector3(0.65, 0.93, 0.65))
+	for p: Vector3 in [Vector3(-5.4, 0, -1.4), Vector3(-5.4, 0, -0.5), Vector3(5.4, 0, 0.3)]:
+		_model("wine_barrel_01", p, randf() * TAU, 1.0, Vector3(0.75, 0.87, 0.75))
+
+
+func _build_lights() -> void:
+	for p: Vector3 in [Vector3(-2.0, 0, 0.8), Vector3(2.4, 0, 1.2), Vector3(0.0, 0, -2.4), Vector3(-3.6, 0, -2.0)]:
+		var hanging := _model("lantern_chandelier_01", Vector3(p.x, 3.42, p.z), 0.0, 1.0)
+		hanging.name = "Chandelier"
+		var light := OmniLight3D.new()
+		light.light_color = Color("ffb867")
+		light.light_energy = 2.2
+		light.omni_range = 7.0
+		light.omni_attenuation = 1.4
+		light.position = Vector3(p.x, 2.7, p.z)
+		add_child(light)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.0
+	add_child(sun)
+
+
+# ---------------------------------------------------------------- npcs and surfaces
+
+func _build_npcs_and_surfaces() -> void:
+	# Quest board: the chalkboard's front face is replaced by a live viewport quad.
+	var chalk := _model("standing_chalkboard_01", Vector3(-3.0, 0.0, -3.7), 0.18, 1.5)
+	var bottom_left := Vector3(-0.371, 0.3188, 0.2654)
+	var top_right := Vector3(0.398, 1.4287, 0.0295)
+	var up := (top_right - Vector3(0.398, 0.3188, 0.2654)).normalized()
+	var across := Vector3.RIGHT
+	var normal := across.cross(up).normalized()
+	var center := (bottom_left + top_right) * 0.5 + normal * 0.006
+	var width := top_right.x - bottom_left.x
+	var height := (top_right - Vector3(0.398, 0.3188, 0.2654)).length()
+	board = TavernSurface.new()
+	board.name = "QuestBoard"
+	add_child(board)
+	board.setup(Vector2(width, height), Vector2i(640, int(640.0 * height / width)), TavernTools.MARA_PERSONA, state, force_replay)
+	board.transform = chalk.transform * Transform3D(Basis(across, up, normal), center)
+	_collider(Vector3(-3.0, 0.8, -3.7), Vector3(1.3, 1.6, 0.9))
+	board.show_program(WELCOME % ["Quest Board", "Ask Mara what work is posted. Press E next to her."])
+	board.recordings = [
+		{"match": [], "file": "res://examples/tavern_3d/recordings/mara_quests.oui"},
+		{"match": ["danger", "pays", "hard", "best"], "file": "res://examples/tavern_3d/recordings/mara_dangerous.oui"},
+		{"match": ["easy", "quick", "simple", "safe"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui"},
+	]
+	mara = TavernNPC.make("Mara", "Innkeeper", "mara")
+	mara.position = Vector3(-1.5, 0.0, -3.3)
+	mara.rotation.y = 0.4
+	mara.surface = board
+	add_child(mara)
+	_collider(mara.position + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
+	# Shop sign standing on the counter in front of Brom.
+	shop = TavernSurface.new()
+	shop.name = "ShopSign"
+	add_child(shop)
+	shop.setup(Vector2(1.5, 1.05), Vector2i(940, 658), TavernTools.BROM_PERSONA, state, force_replay)
+	shop.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(3.0, 1.62, -2.42))
+	shop.show_program(WELCOME % ["Brom's Forge", "Ask Brom what he has for sale. Press E next to him."])
+	shop.recordings = [
+		{"match": [], "file": "res://examples/tavern_3d/recordings/brom_shop.oui"},
+		{"match": ["weapon", "sword", "best", "attack"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
+		{"match": ["afford", "gold", "cheap", "budget"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui"},
+	]
+	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _material("medieval_wood", 0.8, Color("7a5a3a")), false)
+	frame.rotation.x = deg_to_rad(-14.0)
+	_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _material("medieval_wood", 0.8, Color("6a4a2c")), false)
+	brom = TavernNPC.make("Brom", "Blacksmith", "brom")
+	brom.position = Vector3(3.0, 0.0, -3.45)
+	brom.surface = shop
+	add_child(brom)
+	_surfaces = [board, shop]
+	for surface in _surfaces:
+		var light := OmniLight3D.new()
+		light.light_color = Color("ffcf8a")
+		light.light_energy = 0.9
+		light.omni_range = 3.0
+		add_child(light)
+		light.global_position = surface.global_position + surface.global_basis.z * 1.2 + Vector3(0, 0.4, 0)
+
+
+func _build_player() -> void:
+	player.position = Vector3(0.4, 0.0, 2.6)
+	player.collision_layer = 2
+	add_child(player)
+	player.look_at_point(Vector3(0, 1.4, -3.0))
+	player.pointer_button.connect(_pointer_button)
+	player.interact_pressed.connect(_interact)
+
+
+# ---------------------------------------------------------------- pointer and interaction
+
+func _update_pointer() -> void:
+	var best: TavernSurface
+	var best_hit := {}
+	if player.is_captured() and not player.frozen:
+		var ray := player.ray()
+		for surface in _surfaces:
+			var hit := surface.hit_test(ray.origin, ray.direction)
+			if hit.hit and hit.distance < 4.2 and (best == null or hit.distance < best_hit.distance):
+				best = surface
+				best_hit = hit
+	if _hover_surface != null and _hover_surface != best: _hover_surface.unhover()
+	_hover_surface = best
+	if best != null: best.hover(best_hit.pixel)
+	_crosshair.modulate = Color("ffd36a") if best != null else Color(1, 1, 1, 0.8)
+
+
+func _pointer_button(button_index: int, pressed: bool) -> void:
+	if _hover_surface == null: return
+	var ray := player.ray()
+	var hit := _hover_surface.hit_test(ray.origin, ray.direction)
+	if hit.hit: _hover_surface.click(hit.pixel, button_index, pressed)
+
+
+func nearest_npc() -> TavernNPC:
+	var best: TavernNPC
+	var best_score := 0.0
+	var ray := player.ray()
+	for npc: TavernNPC in [mara, brom]:
+		var to_npc: Vector3 = npc.global_position + Vector3(0, 1.2, 0) - ray.origin
+		var distance := to_npc.length()
+		var facing := to_npc.normalized().dot(ray.direction)
+		if distance < 3.4 and facing > 0.6 and facing / maxf(distance, 0.5) > best_score:
+			best = npc
+			best_score = facing / maxf(distance, 0.5)
+	return best
+
+
+func _update_hint() -> void:
+	var npc := nearest_npc() if not player.frozen else null
+	_hint.visible = npc != null
+	if npc != null: _hint.text = "[E]  Talk to %s" % npc.npc_name
+
+
+func _interact() -> void:
+	var npc := nearest_npc()
+	if npc != null: begin_talk(npc)
+
+
+func begin_talk(npc: TavernNPC) -> void:
+	_talk_npc = npc
+	player.frozen = true
+	player.release_mouse()
+	_talk_title.text = "Talking to %s - Esc to cancel" % npc.npc_name
+	_talk_input.text = ""
+	_talk_input.placeholder_text = "Ask %s anything..." % npc.npc_name
+	var questions := MARA_QUESTIONS if npc == mara else BROM_QUESTIONS
+	for i in _talk_buttons.get_child_count():
+		(_talk_buttons.get_child(i) as Button).text = questions[i]
+	_talk_panel.visible = true
+	_talk_input.grab_focus()
+
+
+func end_talk() -> void:
+	_talk_panel.visible = false
+	_talk_npc = null
+	player.frozen = false
+	player.capture_mouse()
+
+
+func say(message: String) -> bool:
+	if _talk_npc == null: return false
+	var npc := _talk_npc
+	end_talk()
+	return npc.surface.ask(message)
+
+
+func talk_to(npc: TavernNPC, message: String) -> bool:
+	return npc.surface.ask(message)
+
+
+func _input(event: InputEvent) -> void:
+	if _talk_panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		end_talk()
+		get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- quest markers
+
+func _spawn_marker(quest: Dictionary) -> void:
+	var spot: Dictionary = LOCATIONS.get(str(quest.location), LOCATIONS.door)
+	var marker := Node3D.new()
+	marker.name = "Marker_" + str(quest.id)
+	marker.position = spot.position
+	add_child(marker)
+	var beam := MeshInstance3D.new()
+	beam.name = "Beam"
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.28
+	mesh.bottom_radius = 0.42
+	mesh.height = 2.6
+	mesh.radial_segments = 6
+	beam.mesh = mesh
+	beam.position.y = 1.3
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.78, 0.25, 0.28)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.emission_enabled = true
+	material.emission = Color("ffbf40")
+	material.emission_energy_multiplier = 2.2
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.material_override = material
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.add_child(beam)
+	var light := OmniLight3D.new()
+	light.light_color = Color("ffbf40")
+	light.light_energy = 2.5
+	light.omni_range = 4.0
+	light.position.y = 1.2
+	marker.add_child(light)
+	var label := Label3D.new()
+	label.name = "Label"
+	label.text = "%s\n%s - %d gold" % [quest.title, spot.label, int(quest.reward)]
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.004
+	label.font_size = 56
+	label.outline_size = 20
+	label.modulate = Color("ffe08a")
+	label.no_depth_test = true
+	label.position.y = 2.1
+	marker.add_child(label)
+	markers.append(marker)
+
+
+# ---------------------------------------------------------------- hud
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_crosshair.draw.connect(func() -> void:
+		_crosshair.draw_circle(Vector2.ZERO, 3.0, Color.WHITE)
+		_crosshair.draw_arc(Vector2.ZERO, 8.0, 0.0, TAU, 24, Color(1, 1, 1, 0.5), 1.5))
+	layer.add_child(_crosshair)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.position = Vector2(-110, -150)
+	_hint.add_theme_font_size_override("font_size", 22)
+	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	_hint.add_theme_constant_override("outline_size", 8)
+	_hint.visible = false
+	layer.add_child(_hint)
+	add_child(_talk_layer)
+	_talk_panel.visible = false
+	_talk_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_talk_panel.custom_minimum_size = Vector2(760, 0)
+	_talk_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_talk_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_talk_panel.position.y = -28
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("2a2117", 0.92)
+	box.border_color = Color("b88a45")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(8)
+	box.set_content_margin_all(14)
+	_talk_panel.add_theme_stylebox_override("panel", box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_talk_panel.add_child(column)
+	_talk_title.add_theme_color_override("font_color", Color("ffe0a0"))
+	column.add_child(_talk_title)
+	_talk_input.text_submitted.connect(func(text: String) -> void: if not text.strip_edges().is_empty(): say(text))
+	column.add_child(_talk_input)
+	_talk_buttons.add_theme_constant_override("separation", 8)
+	column.add_child(_talk_buttons)
+	for i in 3:
+		var button := Button.new()
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(func() -> void: say((_talk_buttons.get_child(i) as Button).text))
+		_talk_buttons.add_child(button)
+	_talk_layer.add_child(_talk_panel)

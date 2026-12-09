@@ -1,0 +1,18 @@
+root = Col([
+  Title("Quest Board", "xl"),
+  DialogueLine("Mara", "Got something quick for you, traveler — no blood, no bones, just a little trouble."),
+  QuestCard(quests[0].title, quests[0].giver, quests[0].reward, quests[0].difficulty, quests[0].description, Action([@Run(acceptRats), @Run(quests)]), quests[0].accepted),
+  QuestCard(quests[1].title, quests[1].giver, quests[1].reward, quests[1].difficulty, quests[1].description, Action([@Run(acceptWolves), @Run(quests)]), quests[1].accepted),
+  QuestCard(quests[2].title, quests[2].giver, quests[2].reward, quests[2].difficulty, quests[2].description, Action([@Run(acceptDelivery), @Run(quests)]), quests[2].accepted)
+])
+
+quests = Query("get_quests", {}, [
+  {id: "rats_cellar", title: "Rats in the Cellar", giver: "Mara", reward: 35, difficulty: "easy", description: "Clear the cellar of vermin.", location: "cellar", accepted: false},
+  {id: "wolves_gate", title: "Wolves at the Gate", giver: "Town Guard", reward: 45, difficulty: "easy", description: "Scare off the wolves near the gate.", location: "gate", accepted: false},
+  {id: "iron_delivery", title: "Iron Delivery", giver: "Blacksmith", reward: 50, difficulty: "easy", description: "Bring the iron ingot to the forge.", location: "forge", accepted: false},
+  {id: "barrow_lord", title: "Bargain with the Barrow Lord", giver: "Old Crone", reward: 120, difficulty: "hard", description: "Negotiate the relic’s release.", location: "barrow", accepted: false}
+])
+
+acceptRats = Mutation("accept_quest", {quest_id: "rats_cellar"})
+acceptWolves = Mutation("accept_quest", {quest_id: "wolves_gate"})
+acceptDelivery = Mutation("accept_quest", {quest_id: "iron_delivery"})

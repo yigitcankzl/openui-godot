@@ -1,0 +1,19 @@
+root = Col([
+  Title("Quest Board", "2xl"),
+  DialogueLine("Mara", "Dangerous? Aye. Pays well? Only if you live to spend it."),
+  QuestCard(quests[0].title, quests[0].giver, quests[0].reward, quests[0].difficulty, quests[0].description, Action([@Run(acceptRats), @Run(quests)]), quests[0].accepted),
+  QuestCard(quests[1].title, quests[1].giver, quests[1].reward, quests[1].difficulty, quests[1].description, Action([@Run(acceptWolves), @Run(quests)]), quests[1].accepted),
+  QuestCard(quests[2].title, quests[2].giver, quests[2].reward, quests[2].difficulty, quests[2].description, Action([@Run(acceptIron), @Run(quests)]), quests[2].accepted)
+])
+
+quests = Query("get_quests", {}, [
+  {id: "rats_cellar", title: "Rats in the Cellar", giver: "Mara", reward: 35, difficulty: "easy", description: "Clear the cellar of vermin.", location: "cellar", accepted: false},
+  {id: "wolves_gate", title: "Wolves at the Gate", giver: "Town Guard", reward: 120, difficulty: "hard", description: "Drive off the wolf pack near the east gate.", location: "east gate", accepted: false},
+  {id: "iron_delivery", title: "Iron Delivery to Blacksmith", giver: "Blacksmith Orlan", reward: 85, difficulty: "medium", description: "Deliver 3 ingots to the forge before dusk.", location: "blacksmith", accepted: false},
+  {id: "barrow_lord", title: "Bargain with the Barrow Lord", giver: "Whispering Shadow", reward: 250, difficulty: "hard", description: "Retrieve the lost amulet from the ancient barrow.", location: "barrow", accepted: false}
+])
+
+acceptRats = Mutation("accept_quest", {quest_id: "rats_cellar"})
+acceptWolves = Mutation("accept_quest", {quest_id: "wolves_gate"})
+acceptIron = Mutation("accept_quest", {quest_id: "iron_delivery"})
+acceptBarrow = Mutation("accept_quest", {quest_id: "barrow_lord"})

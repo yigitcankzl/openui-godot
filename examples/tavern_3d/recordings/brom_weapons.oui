@@ -1,0 +1,26 @@
+root = Col([
+  Row([
+    Title("Brom's Forge", "xl"),
+    Coin(player.gold)
+  ], 16, "center"),
+  StatBar("HP", player.hp, player.max_hp, "danger"),
+  DialogueLine("Brom", "Ye want the finest weapons? Here's what I've forged."),
+  Grid([
+    @Each(stock, "item", ItemSlot(item.id, item.name, item.price, item.stat, item.icon, Action([@Run(buyItem), @Run(stock), @Run(player)]), item.owned))
+  ], 2, 240, 16)
+])
+
+$gold = player.gold
+$hp = player.hp
+$maxHp = player.max_hp
+
+player = Query("get_player", {}, {gold: 120, hp: 72, max_hp: 100, inventory: []})
+stock = Query("get_shop_stock", {}, [
+  {id: "iron_sword", name: "Iron Sword", price: 60, stat: "+8 ATK", icon: "sword", owned: false},
+  {id: "oak_shield", name: "Oak Shield", price: 45, stat: "+12 DEF", icon: "shield", owned: false},
+  {id: "healing_potion", name: "Healing Potion", price: 25, stat: "+30 HP", icon: "potion", owned: false},
+  {id: "steel_helm", name: "Steel Helm", price: 80, stat: "+15 DEF", icon: "helmet", owned: false},
+  {id: "lockpick_set", name: "Lockpick Set", price: 70, stat: "Stealth Tools", icon: "key", owned: false}
+])
+
+buyItem = Mutation("buy_item", {item_id: "iron_sword"})
