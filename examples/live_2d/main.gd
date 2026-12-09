@@ -14,6 +14,11 @@ hintBody = Text("A blacksmith shop · A weekly workout plan · A sales summary",
 @onready var session: OpenUISession = $Session
 @onready var client: OpenUILLMClient = $LLMClient
 
+## Forces recorded answers even when an LLM is configured (also: pass `replay` after `--`).
+@export var force_replay := false
+## The prompt sent automatically in replay mode.
+@export var start_prompt := "A blacksmith shop with 3 items and gold"
+
 var _replay: OpenUIReplayTransport
 
 
@@ -24,13 +29,13 @@ func _ready() -> void:
 	session.status_changed.connect(_status_changed)
 	session.failed.connect(_failed)
 	view.set_program(WELCOME)
-	if OpenUILLMClient.is_configured():
+	if OpenUILLMClient.is_configured() and not force_replay and not OS.get_cmdline_user_args().has("replay"):
 		status.text = session.model_name()
 	else:
 		_replay = OpenUIReplayTransport.new()
 		client.configuration = {"api_base": "http://replay", "api_key": "replay", "model": "recorded"}
 		client.set_transport(_replay)
-		call_deferred("_submit", "A blacksmith shop with 3 items and gold")
+		call_deferred("_submit", start_prompt)
 
 
 func _submit(message: String) -> void:

@@ -56,6 +56,7 @@ text = "offline"
 
 [node name="CanvasPanel" type="PanelContainer" parent="Layout"]
 layout_mode = 2
+clip_contents = true
 size_flags_vertical = 3
 
 [node name="CanvasMargin" type="MarginContainer" parent="Layout/CanvasPanel"]

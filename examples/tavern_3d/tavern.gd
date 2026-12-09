@@ -401,9 +401,11 @@ func _spawn_marker(quest: Dictionary) -> void:
 	label.name = "Label"
 	label.text = "%s\n%s - %d gold" % [quest.title, spot.label, int(quest.reward)]
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.004
-	label.font_size = 56
-	label.outline_size = 20
+	label.pixel_size = 0.0011
+	label.fixed_size = true
+	label.font_size = 48
+	label.outline_size = 10
+	label.line_spacing = 6.0
 	label.modulate = Color("ffe08a")
 	label.no_depth_test = true
 	label.position.y = 2.1
