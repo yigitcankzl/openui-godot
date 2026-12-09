@@ -68,6 +68,8 @@ func _initialize() -> void:
 			_check(source != null and baked is Control, "snapshot node missing: %s" % statement_id)
 			if source == null or not baked is Control: continue
 			_check(_classes_match(source as Control, baked as Control), "snapshot type mismatch: %s" % statement_id)
+			_check((source as Control).get_global_rect().size.length() > 2.0, "live node has no layout rect: %s" % statement_id)
+			_check((baked as Control).get_global_rect().size.length() > 2.0, "snapshot node has no layout rect: %s" % statement_id)
 			if _has_property(source, "text") and _has_property(baked, "text"):
 				_check(str((baked as Object).get("text")) == str((source as Object).get("text")), "snapshot text mismatch: %s" % statement_id)
 		var equip := _statement_node_in(baked_root, "equip")
