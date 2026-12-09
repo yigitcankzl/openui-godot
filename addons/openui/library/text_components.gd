@@ -10,6 +10,7 @@ static func create(type_name: String) -> Control:
 	if type_name == "Link": return LinkButton.new()
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if ["Title", "Text", "Caption", "Label"].has(type_name): label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label
 
 

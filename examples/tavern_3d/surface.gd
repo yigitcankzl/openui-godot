@@ -31,7 +31,6 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	viewport.size = pixels
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.transparent_bg = false
-	viewport.msaa_2d = Viewport.MSAA_2X
 	add_child(viewport)
 	var paper := Panel.new()
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,7 +43,7 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	viewport.add_child(paper)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 28)
+	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 20)
 	viewport.add_child(margin)
 	view = OpenUIView.new()
 	view.library = OpenUIComponentRegistry.from_file(GAME_SPEC)

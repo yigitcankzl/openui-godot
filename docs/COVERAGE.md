@@ -128,3 +128,7 @@ The fixture runner loads the shared Swift-port replay JSON and finds a matching 
 - Components: 27 full, 23 partial, 0 missing.
 - Functions: 25 full, 34 partial, 0 missing.
 - Themes: `default_dark` and `parchment`; switching updates existing nodes without rebuilding their identities.
+
+## Game library (`game.spec.json`)
+
+Extends Intelligent UI with `QuestCard`, `ItemSlot`, `InventoryGrid`, `StatBar`, `Coin` and `DialogueLine` (native Controls, parchment styling). Regenerate with `node tools/gen_game_spec.mjs addons/openui/library/intelligent_ui.spec.json addons/openui/library/game.spec.json` then `node tools/gen_prompt.mjs addons/openui/library/game.spec.json addons/openui/library/game.prompt.txt`. The tavern demo is `examples/tavern_3d/`; record fresh model streams with `tools/record_tavern.gd`.

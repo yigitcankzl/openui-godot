@@ -130,7 +130,7 @@ func _collider(position_value: Vector3, size: Vector3) -> void:
 
 
 func _build_room() -> void:
-	var floor_material := _material("oak_wood_planks", 0.8, Color("d8c0a0"))
+	var floor_material := _material("oak_wood_planks", 0.8, Color("b09a84"))
 	var wall_material := _material("medieval_wall_01", 0.5, Color("b8a48a"))
 	var wood := _material("medieval_wood", 0.6, Color("9a7a58"))
 	_box(Vector3(0, -0.15, 0), Vector3(12, 0.3, 10), floor_material)
@@ -211,18 +211,18 @@ func _build_lights() -> void:
 func _build_npcs_and_surfaces() -> void:
 	# Quest board: the chalkboard's front face is replaced by a live viewport quad.
 	var chalk := _model("standing_chalkboard_01", Vector3(-3.0, 0.0, -3.7), 0.18, 1.5)
-	var bottom_left := Vector3(-0.371, 0.3188, 0.2654)
-	var top_right := Vector3(0.398, 1.4287, 0.0295)
-	var up := (top_right - Vector3(0.398, 0.3188, 0.2654)).normalized()
+	var bottom_left := Vector3(-0.371, 0.3257, 0.2981)
+	var top_right := Vector3(0.398, 1.4357, 0.0622)
+	var up := (top_right - Vector3(0.398, 0.3257, 0.2981)).normalized()
 	var across := Vector3.RIGHT
 	var normal := across.cross(up).normalized()
 	var center := (bottom_left + top_right) * 0.5 + normal * 0.006
 	var width := top_right.x - bottom_left.x
-	var height := (top_right - Vector3(0.398, 0.3188, 0.2654)).length()
+	var height := (top_right - Vector3(0.398, 0.3257, 0.2981)).length()
 	board = TavernSurface.new()
 	board.name = "QuestBoard"
 	add_child(board)
-	board.setup(Vector2(width, height), Vector2i(640, int(640.0 * height / width)), TavernTools.MARA_PERSONA, state, force_replay)
+	board.setup(Vector2(width, height), Vector2i(470, int(470.0 * height / width)), TavernTools.MARA_PERSONA, state, force_replay)
 	board.transform = chalk.transform * Transform3D(Basis(across, up, normal), center)
 	_collider(Vector3(-3.0, 0.8, -3.7), Vector3(1.3, 1.6, 0.9))
 	board.show_program(WELCOME % ["Quest Board", "Ask Mara what work is posted. Press E next to her."])
@@ -241,7 +241,7 @@ func _build_npcs_and_surfaces() -> void:
 	shop = TavernSurface.new()
 	shop.name = "ShopSign"
 	add_child(shop)
-	shop.setup(Vector2(1.5, 1.05), Vector2i(940, 658), TavernTools.BROM_PERSONA, state, force_replay)
+	shop.setup(Vector2(1.5, 1.05), Vector2i(720, 504), TavernTools.BROM_PERSONA, state, force_replay)
 	shop.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(3.0, 1.62, -2.42))
 	shop.show_program(WELCOME % ["Brom's Forge", "Ask Brom what he has for sale. Press E next to him."])
 	shop.recordings = [

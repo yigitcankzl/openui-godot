@@ -122,6 +122,7 @@ class CardControl:
 	var coin := CoinControl.new()
 	var button := Button.new()
 	func _init(with_icon: bool) -> void:
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_theme_constant_override("separation", 10)
 		add_child(body)
 		if with_icon: body.add_child(icon)
