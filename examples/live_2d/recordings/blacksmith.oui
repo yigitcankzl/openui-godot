@@ -1,0 +1,28 @@
+root = Col([
+  Title("Blacksmith's Forge", "2xl", "ink"),
+  Text("Welcome to the forge. Choose your weapon.", "md", "muted"),
+  Box([
+    Grid([
+      Card([
+        Title("Iron Sword", "lg", "ink"),
+        Text("A sharp blade forged in fire.", "sm", "muted"),
+        Text("150 gold", "lg", "info"),
+        Button("Buy", @ToAssistant("I buy the Iron Sword for 150 gold."), "solid", "primary", "md")
+      ], "soft", 8, 12),
+      Card([
+        Title("Steel Axe", "lg", "ink"),
+        Text("Heavy and reliable for chopping.", "sm", "muted"),
+        Text("200 gold", "lg", "info"),
+        Button("Buy", @ToAssistant("I buy the Steel Axe for 200 gold."), "solid", "primary", "md")
+      ], "soft", 8, 12),
+      Card([
+        Title("Bronze Shield", "lg", "ink"),
+        Text("Sturdy defense against enemy blows.", "sm", "muted"),
+        Text("120 gold", "lg", "info"),
+        Button("Buy", @ToAssistant("I buy the Bronze Shield for 120 gold."), "solid", "primary", "md")
+      ], "soft", 8, 12)
+    ], 3, 240, 16)
+  ], "col", 24, 20, "surface", "md", true, "100%", 500),
+  Divider(),
+  Text("Current gold: 500", "lg", "chart1")
+])

@@ -1,0 +1,8 @@
+root = Col([Title("Offline Sales Summary", "lg"), kpis, chart, table], 2)
+kpis = Grid([kpi1, kpi2, kpi3], 3, 240, 12)
+kpi1 = Card([Title("$37,000", "xl"), Caption("Revenue")], "soft", 2, 8)
+kpi2 = Card([Title("189", "xl"), Caption("Orders")], "soft", 2, 8)
+kpi3 = Card([Title("4.2", "xl"), Caption("Avg Order Value")], "soft", 2, 8)
+chart = Chart("bar", salesData, "month", ["sales"], "number", false, 220)
+table = Table(["Month", "Sales", "Orders"], @Each(salesData, "row", [row.month, row.sales, row.orders]))
+salesData = [{"month": "Jan", "sales": 12000, "orders": 56}, {"month": "Feb", "sales": 9500, "orders": 48}, {"month": "Mar", "sales": 15500, "orders": 85}]

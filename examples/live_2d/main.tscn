@@ -1,0 +1,104 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://examples/live_2d/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://addons/openui/runtime/openui_view.gd" id="2_view"]
+[ext_resource type="Script" path="res://addons/openui/llm/openui_llm_client.gd" id="3_client"]
+[ext_resource type="Script" path="res://addons/openui/runtime/openui_session.gd" id="4_session"]
+
+[node name="Live2D" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.063, 0.082, 1)
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 20.0
+offset_right = -28.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="HBoxContainer" parent="Layout"]
+layout_mode = 2
+
+[node name="Brand" type="Label" parent="Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "OPENUI  /  LIVE CANVAS"
+vertical_alignment = 1
+
+[node name="StatusPill" type="PanelContainer" parent="Layout/Header"]
+layout_mode = 2
+
+[node name="Status" type="Label" parent="Layout/Header/StatusPill"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "offline"
+
+[node name="CanvasPanel" type="PanelContainer" parent="Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CanvasMargin" type="MarginContainer" parent="Layout/CanvasPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="OpenUIView" type="Control" parent="Layout/CanvasPanel/CanvasMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_view")
+
+[node name="PromptPanel" type="PanelContainer" parent="Layout"]
+layout_mode = 2
+
+[node name="PromptMargin" type="MarginContainer" parent="Layout/PromptPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="PromptRow" type="HBoxContainer" parent="Layout/PromptPanel/PromptMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Prompt" type="LineEdit" parent="Layout/PromptPanel/PromptMargin/PromptRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Ask anything… Try a blacksmith shop, workout plan, or sales summary"
+clear_button_enabled = true
+
+[node name="Send" type="Button" parent="Layout/PromptPanel/PromptMargin/PromptRow"]
+layout_mode = 2
+text = "Create"
+
+[node name="LLMClient" type="Node" parent="."]
+script = ExtResource("3_client")
+
+[node name="Session" type="Node" parent="."]
+script = ExtResource("4_session")
+view_path = NodePath("../Layout/CanvasPanel/CanvasMargin/OpenUIView")
+client_path = NodePath("../LLMClient")

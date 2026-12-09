@@ -1,0 +1,17 @@
+root = Col([
+  Title("Weekly Workout Plan", "xl"),
+  Spacer(),
+  Grid([
+    Flashcard("Morning Stretch", "5 min dynamic stretches\nShoulders, hips, spine"),
+    Flashcard("Cardio Day", "20 min brisk walk or jog\nKeep heart rate up"),
+    Flashcard("Upper Body", "Push-ups: 3x10\nDumbbell rows: 3x12"),
+    Flashcard("Core Focus", "Plank: 3x45s\nLeg raises: 3x15"),
+    Flashcard("Lower Body", "Squats: 3x15\nLunges: 3x10 per leg"),
+    Flashcard("Yoga Flow", "15 min calming poses\nChild’s pose, downward dog"),
+    Flashcard("Rest & Reflect", "5 min breathing\nJournal 1 win today")
+  ], 3, 240, 16),
+  Spacer(),
+  Timer($seconds, "Workout timer")
+], 24, "center")
+
+$seconds = 1800
