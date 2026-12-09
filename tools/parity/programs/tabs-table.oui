@@ -1,0 +1,9 @@
+$tab = "Overview"
+root = Col([heading, tabs, summary, table], 3)
+heading = Title("Sales workspace", "xl")
+tabs = Row([overview, orders, customers], 1)
+overview = Button("Overview", null, "solid", "primary", "sm")
+orders = Button("Orders", null, "outline", "primary", "sm")
+customers = Button("Customers", null, "outline", "primary", "sm")
+summary = Text("Overview · the latest orders and their fulfillment status", "md", "muted")
+table = Table(["Order", "Customer", "Total", "Status"], [["#1048", "Mina Patel", "$240", "Shipped"], ["#1047", "Jon Bell", "$128", "Processing"], ["#1046", "Sofia Kim", "$89", "Delivered"], ["#1045", "Leo Martin", "$312", "Shipped"]])

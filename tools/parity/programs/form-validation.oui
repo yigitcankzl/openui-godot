@@ -1,0 +1,12 @@
+$name = "Ada Lovelace"
+$email = "ada@example.com"
+$role = "engineering"
+root = Col([heading, intro, form, note], 3)
+heading = Title("Create an account", "xl")
+intro = Text("A compact form with required, email, and length validation rules.", "md", "muted")
+form = Form([name, email, role, submit])
+name = Input($name, "Full name", "text", "Ada Lovelace", {required: true, minLength: 2})
+email = Input($email, "Work email", "text", "name@company.com", {required: true, email: true})
+role = Select($role, [{value: "engineering", label: "Engineering"}, {value: "design", label: "Design"}, {value: "research", label: "Research"}], "Team")
+submit = Button("Create account", null, "solid", "primary", "md")
+note = Text("All fields are checked before the form action is sent.", "sm", "muted", "normal", true)

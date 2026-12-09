@@ -3,6 +3,9 @@
 .home/
 tools/godot
 tools/node_modules/
+tools/parity/web/node_modules/
+tools/parity/web/parity.js
+tools/parity/web/parity.css
 *.tmp
 export/
 .env

@@ -1,0 +1,8 @@
+root = Col([heading, intro, products], 3)
+heading = Title("Featured gear", "xl")
+intro = Text("Built for the next adventure · In stock", "md", "muted")
+products = Grid([sword, shield, boots, lantern], 4, 190, 2)
+sword = Card([Badge("Popular", "info"), Title("Iron sword", "lg"), Text("Balanced blade for everyday quests.", "sm", "muted"), Text("150 gold", "md", "info"), Button("Add to cart", null, "solid", "primary", "sm")], "soft", 2, 10)
+shield = Card([Badge("-20%", "danger"), Title("Oak shield", "lg"), Text("Reliable protection at the gate.", "sm", "muted"), Text("80 gold", "md", "success"), Button("Add to cart", null, "outline", "primary", "sm")], "soft", 2, 10)
+boots = Card([Badge("New", "purple"), Title("Swift boots", "lg"), Text("Move quickly through the wilds.", "sm", "muted"), Text("120 gold", "md", "info"), Button("Add to cart", null, "solid", "primary", "sm")], "soft", 2, 10)
+lantern = Card([Badge("Limited", "warning"), Title("Moon lantern", "lg"), Text("A warm light for dark roads.", "sm", "muted"), Text("65 gold", "md", "success"), Button("Add to cart", null, "outline", "primary", "sm")], "soft", 2, 10)

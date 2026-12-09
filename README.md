@@ -4,6 +4,8 @@ A pure-GDScript renderer for [OpenUI Lang](https://github.com/thesysdev/openui):
 
 ![A live quest board in the 3D tavern](docs/shots/tavern-board.png)
 
+![React and Godot renderer parity](docs/parity/parity-grid.png)
+
 **59/59** L1 conformance · **12/12** L2 conformance · **50** Intelligent UI components · **59** functions · no GDExtension, no C#, no web view. Godot 4.7.
 
 ## Why it is interesting
@@ -51,6 +53,8 @@ Set up the shell once: `source tools/env.sh` (puts Godot at `$GODOT` and keeps u
 All examples work with no network and no key: when no LLM is configured they replay recorded model output through the same streaming path as a live response.
 
 ## Conformance
+
+Renderer comparisons against OpenUI's official React Intelligent UI renderer are in [docs/PARITY.md](docs/PARITY.md). Recreate them with `tools/parity/run.sh`.
 
 ```bash
 source tools/env.sh
