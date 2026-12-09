@@ -38,6 +38,7 @@ var _query_args: Dictionary = {}
 var _query_tokens: Dictionary = {}
 var _query_timers: Dictionary = {}
 var _emitted_completed: Dictionary = {}
+var _appeared: Dictionary = {}
 var _fallback_anchor_name := "table"
 var _base_library_spec: Dictionary = {}
 
@@ -138,6 +139,7 @@ func reset() -> void:
 	_query_timers.clear()
 	_state_defaults.clear()
 	_emitted_completed.clear()
+	_appeared.clear()
 	_source = ""
 	last_result.clear()
 	_stream = null
@@ -218,6 +220,7 @@ func _emit_completed(ids: Array) -> void:
 		var id := str(raw_id)
 		if id.is_empty() or _emitted_completed.has(id): continue
 		_emitted_completed[id] = true
+		_appear_part(id)
 		statement_completed.emit(id)
 
 
@@ -244,6 +247,7 @@ func _reconcile(root_value: Variant, final := false) -> void:
 			_nodes.erase(key)
 			_types.erase(key)
 			_applied.erase(key)
+			_appeared.erase(key)
 			if is_instance_valid(old): _remove_part(old as Node3D)
 	_layout_anchor_groups()
 
@@ -274,7 +278,8 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 		parent.add_child(part)
 		if part.has_signal("activated"): part.connect("activated", _on_part_activated.bind(part))
 		_apply_part(part, data)
-		if part.has_method("appear"): part.call_deferred("appear")
+		if _streaming and not _emitted_completed.has(statement_id): part.visible = false
+		else: _appear_part(key)
 	else:
 		if part.get_parent() != parent: part.reparent(parent)
 		if _applied.get(key) != data: _apply_part(part, data)
@@ -294,6 +299,15 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 	if part.has_method("layout"): part.call("layout", child_parts, child_keys)
 	_place_at_anchor(part, type_name, props, parent)
 	return key
+
+
+func _appear_part(key: String) -> void:
+	if _appeared.has(key): return
+	var part := statement_node(key)
+	if part == null: return
+	_appeared[key] = true
+	part.visible = true
+	if part.has_method("appear"): part.call_deferred("appear")
 
 
 func _apply_part(part: Node3D, data: Dictionary) -> void:
@@ -422,6 +436,7 @@ func _anchor_position(anchor: Node3D, offset: Vector3) -> Vector3:
 
 
 func _remove_part(part: Node3D) -> void:
+	_appeared.erase(str(part.get_meta("openui_key", "")))
 	if part.has_method("disappear"): part.call("disappear")
 	else: part.queue_free()
 
@@ -433,6 +448,14 @@ func _on_part_activated(event: Dictionary, part: Node3D) -> void:
 	var plan: Variant = event.get("action", props.get("action"))
 	var label := str(event.get("label", props.get("name", props.get("label", ""))))
 	if plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label, event)
+	elif _program != null and _program.runtime_calls("mutation").size() == 1:
+		# shortcut: recover one unambiguous direct Mutation used as an Action, require an explicit Action when multiple mutations exist.
+		var mutation: Dictionary = _program.runtime_calls("mutation")[0]
+		var routed := event.duplicate(true)
+		routed["tool"] = str(mutation.tool)
+		routed["tool_args"] = mutation.args.duplicate(true) if mutation.args is Dictionary else {}
+		routed["via_tool"] = true
+		_start_mutation(mutation, func() -> void: _emit_assistant(label, null, false, routed), routed)
 	else: _emit_assistant(label, null, false, event)
 
 

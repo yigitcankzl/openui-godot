@@ -6,8 +6,9 @@ The exact component signatures in the current library are authoritative. Ignore 
 older example that names a component or function absent from those signatures. Return
 only openui-lang, with positional arguments and no fences or prose. Query and Mutation
 must be top-level statements with ordinary identifiers (never $query = Query(...)).
-For a fresh answer, start with root = Col([...]); define every reference, keep every
-definition reachable, and use defaults with the same types as the fields rendered.
+For a fresh panel answer, start with root = Col([...]); for a physical world answer,
+start with root = Area([...]). Define every reference, keep every definition reachable,
+and use defaults with the same types as the fields rendered.
 Use only host tools explicitly listed by the host. A button that changes data must run
 a declared Mutation, then refresh affected Queries in the same Action. In edit mode,
 return only changed/new statements and preserve the existing root. For Select use
