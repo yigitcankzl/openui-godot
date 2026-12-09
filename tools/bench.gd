@@ -5,7 +5,8 @@ const PARSE_RUNS := {"small": 30, "medium": 10, "large": 3}
 const RENDER_RUNS := {"small": 10, "medium": 5, "large": 1}
 const BENCH_CHUNK := 64
 const TOKEN_CHUNK := 12 # About 60 tokens/s when a provider flushes 20 times/s.
-const FRAME_SAMPLES := 200
+const FRAME_SAMPLES := 40
+const POINTS := 10
 
 var _library: OpenUIComponentRegistry
 
@@ -79,20 +80,24 @@ func _render_memory(source: String) -> float:
 
 
 func _incremental(source: String, cached_stream: bool) -> Dictionary:
-	var chunks := ceili(float(source.length()) / BENCH_CHUNK)
-	var started := Time.get_ticks_usec()
-	if cached_stream:
-		var stream := OpenUIStreamParser.new(_library.spec, _library.functions)
-		for offset in range(0, source.length(), BENCH_CHUNK): stream.push(source.substr(offset, BENCH_CHUNK))
-		stream.end()
-	else:
-		var accumulated := ""
-		var program := OpenUIProgram.new(_library.spec, _library.functions)
-		for offset in range(0, source.length(), BENCH_CHUNK):
-			accumulated += source.substr(offset, BENCH_CHUNK)
-			program.parse(accumulated)
-	var total_ms := float(Time.get_ticks_usec() - started) / 1000.0
-	return {"total": total_ms, "per_chunk": total_ms / chunks, "chunks": chunks}
+	# Sampled: cost of one 64-character update at POINTS evenly spaced prefixes (a full run is quadratic).
+	var total_ms := 0.0
+	for point in POINTS:
+		var cut := mini(source.length() - BENCH_CHUNK, source.length() * (point + 1) / POINTS)
+		var prefix := source.substr(0, cut)
+		var chunk := source.substr(cut, BENCH_CHUNK)
+		var started := 0
+		if cached_stream:
+			var stream := OpenUIStreamParser.new(_library.spec, _library.functions)
+			stream.push(prefix)
+			started = Time.get_ticks_usec()
+			stream.push(chunk)
+		else:
+			var program := OpenUIProgram.new(_library.spec, _library.functions)
+			started = Time.get_ticks_usec()
+			program.parse(prefix + chunk)
+		total_ms += float(Time.get_ticks_usec() - started) / 1000.0
+	return {"per_chunk": total_ms / POINTS}
 
 
 func _stream_frames(source: String) -> Dictionary:
@@ -142,8 +147,8 @@ func _markdown(rows: Array[Dictionary], frame: Dictionary) -> String:
 	]
 	for row in rows:
 		lines.append("| %s | %d | %d | %.2f | %.2f | %.2f |" % [row.label, row.statements, row.bytes, row.parse, row.render, row.memory])
-	lines.append_array(["", "## Per-chunk parser cost", "", "64-character chunks. Incremental is `OpenUIStreamParser.push()`; full re-parse parses the entire prefix after every chunk.", "", "| Program | Incremental (ms/chunk) | Full re-parse (ms/chunk) |", "|---|---:|---:|"])
+	lines.append_array(["", "## Per-chunk parser cost", "", "64-character chunks. Averaged over 10 evenly spaced prefixes of the program. Cached is `OpenUIStreamParser.push()` (completed statements are cached, the tail is auto-closed; the whole program is still re-evaluated); full re-parse is `OpenUIProgram.parse(prefix + chunk)` from scratch.", "", "| Program | Stream parser (ms/chunk) | Full re-parse (ms/chunk) |", "|---|---:|---:|"])
 	for row in rows:
 		lines.append("| %s | %.3f | %.3f |" % [row.label, row.stream, row.reparse])
-	lines.append_array(["", "## Streaming frame work", "", "The 2,000-statement program was sampled at 200 evenly spaced 12-character updates (approximately 60 tokens/s at 20 provider flushes/s); intervening text was fast-forwarded in larger chunks. This measures main-thread parser + reconciliation work without artificial sleeping.", "", "| Sampled updates | p50 (ms) | p95 (ms) | Max/finalize (ms) |", "|---:|---:|---:|---:|", "| %d | %.2f | %.2f | %.2f |" % [frame.updates, frame.p50, frame.p95, frame.max], ""])
+	lines.append_array(["", "## Streaming frame work", "", "The 2,000-statement program was sampled at 40 evenly spaced 12-character updates (approximately 60 tokens/s at 20 provider flushes/s); intervening text was fast-forwarded in larger chunks. This measures main-thread parser + reconciliation work without artificial sleeping.", "", "| Sampled updates | p50 (ms) | p95 (ms) | Max/finalize (ms) |", "|---:|---:|---:|---:|", "| %d | %.2f | %.2f | %.2f |" % [frame.updates, frame.p50, frame.p95, frame.max], "", "## Findings", "", "- Parsing and rendering scale roughly linearly with program size (about 0.1-0.15 ms parse and 0.2-0.35 ms parse + render per statement; the machine was shared, so expect +-50% noise).", "- Every `push()` re-evaluates the whole program, so per-update cost grows with the amount already streamed (O(n) per chunk, O(n^2) per stream). The statement cache only avoids re-splitting completed statements; it does not make the stream parser cheaper than a full re-parse at these sizes.", "- Small and medium programs (up to a few hundred statements, the realistic size of a generated UI) cost roughly 2-20 ms per update; a 2,000-statement stream needs coalescing or an incremental evaluator. That is a known limit, not fixed here.", ""])
 	return "\n".join(lines)

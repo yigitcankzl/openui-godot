@@ -59,6 +59,15 @@ $GODOT --headless --path . -s tests/run_conformance.gd
 # L2 conformance: 12/12
 ```
 
+Streaming equals batch parsing, checked by a seeded fuzz test (`tests/stream_fuzz.gd`: random chunk splits of every fixture and recording, truncated streams, malformed model output):
+
+```bash
+$GODOT --headless --path . -s tests/stream_fuzz.gd
+# stream fuzz: 12000 streams, 0 mismatches (1710 recovery cases)
+```
+
+Benchmark (`tools/bench.gd`, full table in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): 20 / 200 / 2000 statements parse in ~4 / ~25 / ~300 ms and parse + render in ~5 / ~45 / ~700 ms. Each streamed update re-evaluates the whole program (~2 / ~15 / ~200 ms per chunk), so very large streams (thousands of statements) are the known limit.
+
 The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`.
 
 ## Streaming notes
