@@ -1,6 +1,7 @@
 .godot/
 .home/
 tools/godot
+tools/node_modules/
 *.tmp
 export/
 .env
