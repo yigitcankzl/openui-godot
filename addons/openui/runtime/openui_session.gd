@@ -8,6 +8,9 @@ signal tool_call(name: String, args: Dictionary, callback: Callable)
 
 @export var view_path: NodePath
 @export var client_path: NodePath
+@export_file("*.txt") var prompt_path := "res://addons/openui/library/intelligent_ui.prompt.txt"
+## Extra instructions appended to the system prompt (for example an NPC persona).
+@export_multiline var persona := ""
 
 var current_program := ""
 var history: Array[Dictionary] = []
@@ -44,7 +47,9 @@ func ask(message: String, context: Variant = null) -> bool:
 	_editing = not current_program.is_empty()
 	_pending_history = message
 	if context != null: _pending_history += "\ncontext and form values = " + JSON.stringify(context)
-	var messages: Array[Dictionary] = [{"role": "system", "content": FileAccess.get_file_as_string("res://addons/openui/library/intelligent_ui.prompt.txt")}]
+	var system_prompt := FileAccess.get_file_as_string(prompt_path)
+	if not persona.is_empty(): system_prompt += "\n\n" + persona
+	var messages: Array[Dictionary] = [{"role": "system", "content": system_prompt}]
 	var start := maxi(0, history.size() - 6)
 	for index in range(start, history.size()): messages.append(history[index])
 	var request := _pending_history

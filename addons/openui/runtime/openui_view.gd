@@ -132,6 +132,12 @@ func reset() -> void:
 	_streaming = false
 
 
+## Re-runs every Query so the UI follows host state changes without a model call.
+func refresh_queries() -> void:
+	if _program == null or _streaming: return
+	for query in _program.runtime_calls("query"): _fetch_query(query, true)
+
+
 func register_tool(name: String, implementation: Callable) -> void:
 	_tools[name] = implementation
 	_query_args.clear()
@@ -265,6 +271,8 @@ func _place(control: Control, parent: Control, order: int) -> void:
 func _connect_control(control: Control, type_name: String) -> void:
 	if type_name == "Button" or type_name == "IconButton" or type_name == "Pressable":
 		(control as Button).pressed.connect(_on_button.bind(control))
+	elif type_name == "QuestCard" or type_name == "ItemSlot":
+		control.activated.connect(_on_button.bind(control))
 	elif type_name == "Link":
 		(control as LinkButton).pressed.connect(_on_link.bind(control))
 	elif type_name == "Input":
@@ -286,6 +294,7 @@ func _on_advanced_value_changed(value: Variant, control: Control, type_name: Str
 
 
 func _set_streaming_disabled(control: Control, type_name: String, props: Dictionary) -> void:
+	if control.has_method("set_actions_disabled"): control.call("set_actions_disabled", _streaming)
 	if control is BaseButton: (control as BaseButton).disabled = _streaming or bool(props.get("disabled", false))
 	if type_name == "Input": (OpenUIInputComponents.field(control) as LineEdit).editable = not _streaming
 	elif type_name == "TextArea": (OpenUIInputComponents.field(control) as TextEdit).editable = not _streaming

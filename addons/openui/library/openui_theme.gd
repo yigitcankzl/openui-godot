@@ -66,7 +66,7 @@ func build() -> Theme:
 	result.set_constant("separation", "VBoxContainer", gap * 2)
 	result.set_constant("separation", "HBoxContainer", gap * 2)
 	result.set_stylebox("normal", "Button", _box(chart1, radius, 10))
-	result.set_stylebox("hover", "Button", _box(chart1.lightened(0.1), radius, 10))
+	result.set_stylebox("hover", "Button", _outlined_box(chart1.lightened(0.28), ink, radius, 9, 2))
 	result.set_stylebox("pressed", "Button", _box(chart1.darkened(0.12), radius, 10))
 	result.set_stylebox("disabled", "Button", _box(surface.lightened(0.08), radius, 10))
 	result.set_color("font_color", "Button", ink if surface.get_luminance() > 0.5 else Color("16191d"))
@@ -117,11 +117,11 @@ func _box(color_value: Color, radius_value: float, padding: int) -> StyleBoxFlat
 	return box
 
 
-func _outlined_box(color_value: Color, border_color_value: Color, radius_value: float, padding: int) -> StyleBoxFlat:
+func _outlined_box(color_value: Color, border_color_value: Color, radius_value: float, padding: int, border := 1) -> StyleBoxFlat:
 	var box := _box(color_value, radius_value, padding)
-	box.border_width_left = 1
-	box.border_width_top = 1
-	box.border_width_right = 1
-	box.border_width_bottom = 1
+	box.border_width_left = border
+	box.border_width_top = border
+	box.border_width_right = border
+	box.border_width_bottom = border
 	box.border_color = border_color_value
 	return box
