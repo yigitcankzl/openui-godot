@@ -23,3 +23,22 @@ The first implementation is [dungeon/theme.tres](../addons/openui/world3d/themes
 The API is intentionally open to host-registered parts. A custom part can expose `set_world_theme(theme)` to consume the same resource; otherwise the renderer still applies the palette fonts to its labels.
 
 The planned `paper` pop-up-book and sci-fi low-poly themes can therefore be developed in parallel as folders only. No new model-facing vocabulary is required.
+
+## Paper (pop-up book)
+
+[paper/theme.tres](../addons/openui/world3d/themes/paper/theme.tres) is the second bundled theme and the one the video uses. Its `part_visuals` are `Texture2D` cutouts instead of PackedScenes; `paper_theme.gd` extends `OpenUIWorldTheme` and overrides `apply_to_node()` to give each generated part a `PaperSkin` child:
+
+- the part's own meshes and lights are hidden through render layers only, so collisions, focus, tweens and program state are untouched;
+- a paper version is built from the same props (standee on a hinge, name plate, inked HP bar, map sheet with pop-up landmarks, standing choice card, folded letter, paper coins, a real brass d20 in a paper tray);
+- it folds up when the part's statement completes; parts the model just wrote letter their names in the one vermilion accent until the next statement lands;
+- an unknown model key (`moss_dragon`) becomes a hand-lettered standee reading "Moss Dragon · not yet drawn";
+- switching to another theme folds the skin down, restores the part's meshes and frees the skin.
+
+The theme also offers optional host hooks. A host that wants the full look calls them from `theme_changed` (the adventure does):
+
+| Hook | Effect |
+|---|---|
+| `dress_stage(host)` / `undress_stage(host)` | hide the host's room, lay an open book on a desk under one warm lamp, move the host's anchors onto the pages, restyle its 2D chrome as ink on paper strips; undress reverts everything |
+| `camera_pose(target)` | the locked 3/4 view over the book, with a small push toward the focused anchor |
+
+Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_theme_paper.gd`.
