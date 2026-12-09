@@ -36,6 +36,7 @@ var _query_args: Dictionary = {}
 var _query_tokens: Dictionary = {}
 var _query_timers: Dictionary = {}
 var _emitted_completed: Dictionary = {}
+var _fallback_anchor_name := "table"
 
 
 func _ready() -> void:
@@ -157,7 +158,8 @@ func refresh_queries() -> void:
 
 
 func statement_node(statement_id: String) -> Node3D:
-	return _nodes.get(statement_id) as Node3D
+	var value: Variant = _nodes.get(statement_id)
+	return value as Node3D if is_instance_valid(value) else null
 
 
 func rendered_node_count() -> int:
@@ -214,7 +216,9 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 	var key := statement_id if not statement_id.is_empty() and not seen.has(statement_id) else path
 	seen[key] = true
 	reconciled_count += 1
-	var part := _nodes.get(key) as Node3D
+	var part: Node3D
+	var existing: Variant = _nodes.get(key)
+	if is_instance_valid(existing): part = existing as Node3D
 	if part == null or not is_instance_valid(part) or _types.get(key) != type_name:
 		if is_instance_valid(part): _remove_part(part)
 		part = _components.create(type_name)
@@ -235,14 +239,16 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 	else:
 		if part.get_parent() != parent: part.reparent(parent)
 		if _applied.get(key) != data: _apply_part(part, data)
-	var props: Dictionary = data.get("props", {})
+	var raw_props: Variant = data.get("props", {})
+	var props: Dictionary = raw_props if raw_props is Dictionary else {}
 	var children: Array[Dictionary] = []
 	_collect_components(props, path, children)
 	var child_parts: Array[Node3D] = []
 	var child_keys: Array[String] = []
 	for child in children:
 		var child_key := _reconcile_component(child.value, part, child.path, seen)
-		var child_part := _nodes.get(child_key) as Node3D
+		var child_value: Variant = _nodes.get(child_key)
+		var child_part: Node3D = child_value as Node3D if is_instance_valid(child_value) else null
 		if child_part != null:
 			child_parts.append(child_part)
 			child_keys.append(child_key)
@@ -254,7 +260,8 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 func _apply_part(part: Node3D, data: Dictionary) -> void:
 	var key := str(part.get_meta("openui_key", ""))
 	_applied[key] = data.duplicate(true)
-	var props: Dictionary = _resolve_bindings(data.get("props", {}))
+	var resolved_props: Variant = _resolve_bindings(data.get("props", {}))
+	var props: Dictionary = resolved_props if resolved_props is Dictionary else {}
 	part.set_meta("openui_props", props)
 	if part.has_method("configure"): part.call("configure", props)
 	if part.has_method("lift_to_hand"):
@@ -293,6 +300,8 @@ func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent
 	var anchor_name := str(props.get("anchor", "")).to_lower()
 	if anchor_name.is_empty() and type_name == "Say": anchor_name = str(props.get("speaker", "")).to_lower()
 	var anchor := _anchors.get(anchor_name) as Node3D
+	if anchor == null and type_name != "Area" and not _fallback_anchor_name.is_empty():
+		anchor = _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
 	var offset := Vector3(float(props.get("x", 0.0)), float(props.get("y", 0.0)), float(props.get("z", 0.0)))
 	if anchor != null and is_instance_valid(anchor):
 		part.global_transform = anchor.global_transform
@@ -302,8 +311,9 @@ func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent
 
 func _reposition_anchors() -> void:
 	for key in _nodes:
-		var part := _nodes[key] as Node3D
-		if not is_instance_valid(part): continue
+		var value: Variant = _nodes[key]
+		if not is_instance_valid(value): continue
+		var part := value as Node3D
 		_place_at_anchor(part, str(_types.get(key, "")), part.get_meta("openui_props", {}), part.get_parent() as Node3D)
 
 
@@ -318,11 +328,11 @@ func _on_part_activated(event: Dictionary, part: Node3D) -> void:
 	var props: Dictionary = part.get_meta("openui_props", {})
 	var plan: Variant = event.get("action", props.get("action"))
 	var label := str(event.get("label", props.get("name", props.get("label", ""))))
-	if plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label)
+	if plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label, event)
 	else: _emit_assistant(label, null, false, event)
 
 
-func _run_actions(steps: Array, index: int, label: String) -> void:
+func _run_actions(steps: Array, index: int, label: String, source_event: Dictionary = {}) -> void:
 	if index >= steps.size(): return
 	var step: Dictionary = steps[index]
 	var name := str(step.get("action", ""))
@@ -341,18 +351,22 @@ func _run_actions(steps: Array, index: int, label: String) -> void:
 				var id := str(args[0])
 				var mutation := _find_call("mutation", id)
 				if not mutation.is_empty():
-					if not _start_mutation(mutation, _run_actions.bind(steps, index + 1, label)): return
+					var routed := source_event.duplicate(true)
+					routed["tool"] = str(mutation.tool)
+					routed["tool_args"] = mutation.args.duplicate(true) if mutation.args is Dictionary else {}
+					routed["via_tool"] = true
+					if not _start_mutation(mutation, _run_actions.bind(steps, index + 1, label, routed), routed): return
 					return
 				var query := _find_call("query", id)
 				if not query.is_empty(): _fetch_query(query, true)
-		"ToAssistant": _emit_assistant(str(args[0]) if not args.is_empty() else label, args[1] if args.size() > 1 else null, args.size() > 1)
+		"ToAssistant": _emit_assistant(str(args[0]) if not args.is_empty() else label, args[1] if args.size() > 1 else null, args.size() > 1, source_event)
 		"OpenUrl": _emit_event("open_url", "", {"url": str(args[0]) if not args.is_empty() else ""})
 		_:
 			var params := {}
 			var names := library.action_param_names(name)
 			for i in mini(names.size(), args.size()): params[names[i]] = args[i]
 			_emit_event(name, "", params)
-	_run_actions(steps, index + 1, label)
+	_run_actions(steps, index + 1, label, source_event)
 
 
 func _emit_assistant(message: String, context: Variant, has_context: bool, world_event: Dictionary = {}) -> void:
@@ -433,12 +447,16 @@ func _find_call(kind: String, id: String) -> Dictionary:
 	return {}
 
 
-func _start_mutation(mutation: Dictionary, continuation: Callable) -> bool:
+func _start_mutation(mutation: Dictionary, continuation: Callable, source_event: Dictionary = {}) -> bool:
 	var id := str(mutation.statementId)
 	var tool_name := str(mutation.tool)
 	if not _tool_available(tool_name): return false
 	_program.runtime_values[id] = {"status": "loading", "data": null, "error": null}
-	_call_tool(tool_name, mutation.args if mutation.args is Dictionary else {}, _mutation_done.bind(id, continuation))
+	var args: Dictionary = mutation.args.duplicate(true) if mutation.args is Dictionary else {}
+	# Interaction-heavy parts (especially Dice) are the source of random results. Carry
+	# that result into a declared mutation without asking the model to calculate it.
+	if source_event.has("roll") and (not args.has("roll") or int(args.get("roll", 0)) <= 0): args["roll"] = source_event.roll
+	_call_tool(tool_name, args, _mutation_done.bind(id, continuation))
 	return true
 
 

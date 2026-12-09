@@ -25,6 +25,7 @@ const POSES := {
 }
 
 @export var force_replay := false
+@export var auto_begin := true
 
 var state := AdventureState.new()
 var view := OpenUIWorldView.new()
@@ -81,7 +82,7 @@ func _ready() -> void:
 	gm.setup(view, state, force_replay)
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
-	gm.begin()
+	if auto_begin: gm.begin()
 
 
 func _process(delta: float) -> void:

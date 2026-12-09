@@ -32,6 +32,8 @@ signal tool_call(name: String, args: Dictionary, callback: Callable)
 @export_file("*.txt") var prompt_path := "res://addons/openui/library/intelligent_ui.prompt.txt"
 ## Extra instructions appended to the system prompt (for example an NPC persona).
 @export_multiline var persona := ""
+## Hosts with a domain-specific action router can disable the generic follow-up.
+var action_handling_enabled := true
 
 var current_program := ""
 var history: Array[Dictionary] = []
@@ -119,6 +121,7 @@ func _on_failed(message: String) -> void:
 
 
 func _on_action(event: Dictionary) -> void:
+	if not action_handling_enabled: return
 	if str(event.get("type", "")) != "continue_conversation": return
 	var message := str(event.get("humanFriendlyMessage", ""))
 	var context: Array[Variant] = ["User clicked: " + message, event.get("formState", {})]
