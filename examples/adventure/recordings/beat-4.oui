@@ -1,0 +1,8 @@
+root = Area([look, ashbone, graveguard, relic, coins, storyteller])
+game = Query("state", {}, {hp: 20, max_hp: 20, gold: 0, location: "old_keep", enemies: [{id: "skeleton_a", hp: 0, max_hp: 8}, {id: "skeleton_b", hp: 8, max_hp: 8}]})
+ashbone = Enemy("Ashbone", "res://assets/kaykit_skeletons/Skeleton_Warrior.glb", game.enemies[0].hp, game.enemies[0].max_hp, {kind: "attack", target: "skeleton_a"}, "enemy_floor", -0.6, 0, 0)
+graveguard = Enemy("Graveguard", "res://assets/kaykit_skeletons/Skeleton_Minion.glb", game.enemies[1].hp, game.enemies[1].max_hp, {kind: "attack", target: "skeleton_b"}, "enemy_floor", 0.6, 0, 0)
+relic = Item("Moonlit Relic", "relic", 35, "Warm as a held star", {kind: "take_loot", id: "keep_relic"}, false, "loot_spot", -0.34, 0, 0)
+coins = CoinPile(35, "loot_spot", 0.3, 0, 0.02)
+look = CameraFocus("loot_spot")
+storyteller = Say("Storyteller", "Ashbone crumbles to dust. Take what the keep guarded.", "storyteller")

@@ -1,0 +1,6 @@
+root = Area([look, quest_note, coins, storyteller])
+game = Query("state", {}, {hp: 20, max_hp: 20, gold: 35, location: "old_keep", enemies: [{id: "skeleton_a", hp: 0, max_hp: 8}, {id: "skeleton_b", hp: 8, max_hp: 8}]})
+quest_note = Note("The Watcher's Oath", "Keep the road clear beyond the old keep. Return when the bells are quiet.", "35 gold", "Quest", {kind: "accept_quest", id: "skeleton_watch"}, "board")
+coins = CoinPile(game.gold, "purse", 0, 0, 0)
+look = CameraFocus("board")
+storyteller = Say("Storyteller", "Your first tale is written. The road will remember your name.", "storyteller")

@@ -6,12 +6,18 @@
     "Shelf": {"signature": "Shelf(children: Node[], anchor?: string, spacing?: number)", "description": "Places merchandise in rows on a registered shelf anchor."},
     "Board": {"signature": "Board(children: Node[], anchor?: string, spacing?: number)", "description": "Pins parts to a registered notice-board anchor."},
     "Table": {"signature": "Table(children: Node[], anchor?: string, spacing?: number)", "description": "Places parts across a registered table anchor."},
-    "Item": {"signature": "Item(name: string, model: string, price: number, desc?: string, action?: ActionExpression, owned?: boolean)", "description": "A tangible KayKit shop item with a paper price tag and optional buy action."},
+    "Note": {"signature": "Note(title: string, body: string, reward?: string, difficulty?: string, action?: ActionExpression, anchor?: string, x?: number, y?: number, z?: number)", "description": "A parchment quest note that pins to a wall board."},
+    "Dice": {"signature": "Dice(sides: string, count?: number, action?: ActionExpression, seed?: number, anchor?: string, x?: number, y?: number, z?: number)", "description": "A physical dice tray whose activated event contains the deterministic roll."},
+    "Enemy": {"signature": "Enemy(name: string, model?: string, hp?: number, max_hp?: number, action?: ActionExpression, anchor?: string, x?: number, y?: number, z?: number)", "description": "A spawnable enemy figurine with a physical health bar."},
+    "MapTable": {"signature": "MapTable(nodes: any[], paths: any[], current?: string, action?: ActionExpression, anchor?: string, x?: number, y?: number, z?: number)", "description": "An illustrated map that unrolls with clickable destinations and a moving figurine."},
+    "ChoiceCard": {"signature": "ChoiceCard(label: string, hint?: string, icon?: string, action?: ActionExpression, anchor?: string, x?: number, y?: number, z?: number)", "description": "A physical tarot-like choice card that can be picked up."},
+    "Item": {"signature": "Item(name: string, model: string, price: number, desc?: string, action?: ActionExpression, owned?: boolean, anchor?: string, x?: number, y?: number, z?: number)", "description": "A tangible loot or shop item with a paper tag and optional action."},
     "PriceTag": {"signature": "PriceTag(text: string, price?: number)", "description": "A small physical paper tag."},
-    "Say": {"signature": "Say(speaker: string, text: string)", "description": "A short speech bubble above the registered speaker anchor."},
-    "CoinPile": {"signature": "CoinPile(amount: number)", "description": "A small pile of coins showing live gold."}
+    "Say": {"signature": "Say(speaker: string, text: string, anchor?: string, x?: number, y?: number, z?: number)", "description": "A short speech subtitle above a registered storyteller anchor."},
+    "CoinPile": {"signature": "CoinPile(amount: number, anchor?: string, x?: number, y?: number, z?: number)", "description": "A small physical pile of coins showing live gold."},
+    "CameraFocus": {"signature": "CameraFocus(target: string, zoom?: number)", "description": "Invisible director: the seated player's camera smoothly glances toward a registered anchor (table, enemy_floor, loot_spot, board). Use one per scene so the new objects are framed."}
   },
-  "componentGroups": [{"name": "World", "components": ["Area", "Counter", "Shelf", "Board", "Table", "Item", "PriceTag", "Say", "CoinPile"]}],
+  "componentGroups": [{"name": "World", "components": ["Area", "Counter", "Shelf", "Board", "Table", "Note", "Dice", "Enemy", "MapTable", "ChoiceCard", "Item", "PriceTag", "Say", "CoinPile", "CameraFocus"]}],
   "functions": {},
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22,10 +28,16 @@
       "Shelf": {"$ref": "#/$defs/Shelf"},
       "Board": {"$ref": "#/$defs/Board"},
       "Table": {"$ref": "#/$defs/Table"},
+      "Note": {"$ref": "#/$defs/Note"},
+      "Dice": {"$ref": "#/$defs/Dice"},
+      "Enemy": {"$ref": "#/$defs/Enemy"},
+      "MapTable": {"$ref": "#/$defs/MapTable"},
+      "ChoiceCard": {"$ref": "#/$defs/ChoiceCard"},
       "Item": {"$ref": "#/$defs/Item"},
       "PriceTag": {"$ref": "#/$defs/PriceTag"},
       "Say": {"$ref": "#/$defs/Say"},
-      "CoinPile": {"$ref": "#/$defs/CoinPile"}
+      "CoinPile": {"$ref": "#/$defs/CoinPile"},
+      "CameraFocus": {"$ref": "#/$defs/CameraFocus"}
     },
     "required": ["Area"],
     "additionalProperties": false,
@@ -36,10 +48,16 @@
       "Shelf": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
       "Board": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
       "Table": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/$defs/Node"}}, "anchor": {"type": "string"}, "spacing": {"type": "number"}}, "required": ["children"], "additionalProperties": false},
-      "Item": {"type": "object", "properties": {"name": {"type": "string"}, "model": {"type": "string"}, "price": {"type": "number"}, "desc": {"type": "string"}, "action": {}, "owned": {"type": "boolean"}}, "required": ["name", "model", "price"], "additionalProperties": false},
+      "Note": {"type": "object", "properties": {"title": {"type": "string"}, "body": {"type": "string"}, "reward": {"type": "string"}, "difficulty": {"type": "string"}, "action": {}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["title", "body"], "additionalProperties": false},
+      "Dice": {"type": "object", "properties": {"sides": {"type": "string"}, "count": {"type": "number"}, "action": {}, "seed": {"type": "number"}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["sides"], "additionalProperties": false},
+      "Enemy": {"type": "object", "properties": {"name": {"type": "string"}, "model": {"type": "string"}, "hp": {"type": "number"}, "max_hp": {"type": "number"}, "action": {}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["name"], "additionalProperties": false},
+      "MapTable": {"type": "object", "properties": {"nodes": {"type": "array", "items": {}}, "paths": {"type": "array", "items": {}}, "current": {"type": "string"}, "action": {}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["nodes", "paths"], "additionalProperties": false},
+      "ChoiceCard": {"type": "object", "properties": {"label": {"type": "string"}, "hint": {"type": "string"}, "icon": {"type": "string"}, "action": {}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["label"], "additionalProperties": false},
+      "Item": {"type": "object", "properties": {"name": {"type": "string"}, "model": {"type": "string"}, "price": {"type": "number"}, "desc": {"type": "string"}, "action": {}, "owned": {"type": "boolean"}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["name", "model", "price"], "additionalProperties": false},
       "PriceTag": {"type": "object", "properties": {"text": {"type": "string"}, "price": {"type": "number"}}, "required": ["text"], "additionalProperties": false},
-      "Say": {"type": "object", "properties": {"speaker": {"type": "string"}, "text": {"type": "string"}}, "required": ["speaker", "text"], "additionalProperties": false},
-      "CoinPile": {"type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"], "additionalProperties": false}
+      "Say": {"type": "object", "properties": {"speaker": {"type": "string"}, "text": {"type": "string"}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["speaker", "text"], "additionalProperties": false},
+      "CoinPile": {"type": "object", "properties": {"amount": {"type": "number"}, "anchor": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}, "required": ["amount"], "additionalProperties": false},
+      "CameraFocus": {"type": "object", "properties": {"target": {"type": "string"}, "zoom": {"type": "number"}}, "required": ["target"], "additionalProperties": false}
     },
     "functions": {}
   }

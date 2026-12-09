@@ -6,10 +6,16 @@ Components, with one example each:
 - `Shelf([potion], "shelf", 0.65)`
 - `Board([notice], "board", 0.55)`
 - `Table([dice], "table", 0.7)`
-- `Item("Iron Sword", "sword", 60, "+8 ATK", buyAction, stock[0].owned)`
+- `Note("Wanted: Moonwell Moss", "Bring back six bundles before dawn.", "45 gold", "Hard", acceptAction, "board")`
+- `Dice("d20", 1, rollAction, 4102, "table")`
+- `Enemy("Bone Stalker", "res://assets/kaykit_skeletons/Skeleton_Warrior.glb", 18, 18, targetAction, "enemy_floor")`
+- `MapTable([{id: "tavern", name: "The Gilded Mug", x: 0, y: 0, kind: "city"}], [["tavern", "old_keep"]], "tavern", travelAction, "table")`
+- `ChoiceCard("Old Keep", "Fast road. Something waits inside.", "moon", travelAction, "card_row", -0.5, 0, 0)`
+- `Item("Iron Sword", "sword", 60, "+8 ATK", buyAction, stock[0].owned, "counter")`
 - `PriceTag("Special", 25)`
-- `Say("Brom", "Best steel in the valley.")`
-- `CoinPile(player.gold)`
+- `Say("Storyteller", "The road bends toward the old keep.", "storyteller")`
+- `CoinPile(player.gold, "loot_spot")`
+- `CameraFocus("enemy_floor")` (invisible; one per scene, glances the camera at an anchor so new objects are framed)
 
 The host registers anchors by name. Model names may be sword, shield, potion, or helmet; unknown names use a crate. Never create panels, cards, buttons, grids, or decorative text blocks. For a shop, show at most four items. Put item actions on the Item itself.
 

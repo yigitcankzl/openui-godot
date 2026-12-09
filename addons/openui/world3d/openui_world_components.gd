@@ -152,8 +152,9 @@ class ItemPart extends WorldPart:
 		add_child(_visual)
 		_tag = PriceTagPart.new()
 		_tag.name = "PriceTag"
-		_tag.position = Vector3(0.0, -0.085, 0.34)
 		add_child(_tag)
+		_tag.lay_flat(true)
+		_tag.position = Vector3(0.0, 0.1, 0.14)
 		var body := StaticBody3D.new()
 		body.collision_layer = 8
 		body.collision_mask = 0
@@ -187,7 +188,9 @@ class ItemPart extends WorldPart:
 		var arc := [0.04, 0.1, 0.1, 0.04]
 		var z := float(arc[mini(index, arc.size() - 1)]) if count > 2 else 0.04
 		position = Vector3(x, 0.0, z)
-		if _tag != null: _tag.position = Vector3(0.0, -0.085, 0.34 - z)
+		if _tag != null:
+			_tag.lay_flat(false)
+			_tag.position = Vector3(0.0, -0.085, 0.34 - z)
 		rotation = Vector3(0, deg_to_rad(float(index - (count - 1) * 0.5) * -5.0), 0)
 
 	func shop_coin_position(count: int) -> void:
@@ -223,6 +226,8 @@ class ItemPart extends WorldPart:
 
 	func interaction_label() -> String:
 		if bool(props.get("owned", false)): return ""
+		var plan: Variant = props.get("action")
+		if plan is Dictionary and str(plan.get("kind", "")) == "take_loot": return "[E] Take %s" % str(props.get("name", "Item"))
 		return "[E] Buy %s · %dg" % [str(props.get("name", "Item")), int(props.get("price", 0))]
 
 	func activate() -> void:
@@ -246,10 +251,38 @@ class ItemPart extends WorldPart:
 			for mesh in model.find_children("*", "MeshInstance3D", true, false):
 				(mesh as MeshInstance3D).visible = mesh.name == "Barbarian_Hat"
 		_visual.add_child(model)
+		if bool(config.get("glow", false)): _make_relic_glow(model)
+
+	## A moonlit relic: cool emissive glass, a soft light and a slow float so it pops against warm coins.
+	func _make_relic_glow(model: Node3D) -> void:
+		for mesh in model.find_children("*", "MeshInstance3D", true, false):
+			var instance := mesh as MeshInstance3D
+			for i in instance.mesh.get_surface_count():
+				var base := instance.get_active_material(i) as StandardMaterial3D
+				if base == null: continue
+				var glow := base.duplicate() as StandardMaterial3D
+				glow.albedo_color = Color("7fa8e8")
+				glow.emission_enabled = true
+				glow.emission = Color("7fb2ff")
+				glow.emission_energy_multiplier = 0.55
+				instance.set_surface_override_material(i, glow)
+		var light := OmniLight3D.new()
+		light.light_color = Color("9cc4ff")
+		light.light_energy = 1.4
+		light.omni_range = 1.5
+		light.position = Vector3(0, 0.3, 0.05)
+		_visual.add_child(light)
+		model.position.y = 0.1
+		var bob := model.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		bob.tween_property(model, "position:y", 0.13, 1.3)
+		bob.tween_property(model, "position:y", 0.08, 1.3)
+		model.create_tween().set_loops().tween_property(model, "rotation:y", TAU, 9.0).as_relative()
 
 	func _model_config(key: String) -> Dictionary:
 		if key.contains("shield"):
 			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.4, "offset": Vector3(0, 0.22, 0.0), "rotation": Vector3(deg_to_rad(-12.0), 0, 0)}
+		if key.contains("relic"):
+			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO, "glow": true}
 		if key.contains("potion") or key.contains("heal"):
 			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO}
 		if key.contains("helm"):
@@ -299,6 +332,7 @@ class PriceTagPart extends WorldPart:
 	var _owned := false
 	var _ready_done := false
 	var _stamped := false
+	var _fittings: Array[Node3D] = []
 
 	func _ready() -> void:
 		_build()
@@ -324,6 +358,7 @@ class PriceTagPart extends WorldPart:
 		hook.material_override = brass
 		hook.position = Vector3(0, 0.0, 0.0)
 		_pivot.add_child(hook)
+		_fittings.append(hook)
 		for x in [-0.09, 0.09]:
 			var cord := MeshInstance3D.new()
 			var cord_mesh := CylinderMesh.new()
@@ -337,6 +372,7 @@ class PriceTagPart extends WorldPart:
 			cord.rotation.z = -x * 2.2
 			cord.scale = Vector3(1, 1.02, 1)
 			_pivot.add_child(cord)
+			_fittings.append(cord)
 		_paper = MeshInstance3D.new()
 		var plane := PlaneMesh.new()
 		plane.orientation = PlaneMesh.FACE_Z
@@ -476,6 +512,12 @@ class PriceTagPart extends WorldPart:
 
 	func set_focused(on: bool) -> void:
 		if _paper != null: (_paper.material_override as ShaderMaterial).set_shader_parameter("glow", 2.4 if on else 0.9)
+
+	## Counter tags hang from a hook; loot on a table lies propped up in front of the object instead.
+	func lay_flat(on: bool) -> void:
+		for fitting in _fittings: fitting.visible = not on
+		if _paper != null: _paper.position.y = -CARD.y * 0.5 if on else -0.058 - CARD.y * 0.5
+		_pivot.rotation.x = deg_to_rad(-62.0 if on else -7.0)
 
 	func nudge() -> void:
 		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -666,13 +708,29 @@ class CoinPilePart extends WorldPart:
 		if _built: return
 		_built = true
 		var packed := load(DUNGEON + "coin.gltf.glb") as PackedScene
-		for i in 7:
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color("f0c640")
+		gold.metallic = 0.55
+		gold.roughness = 0.32
+		gold.emission_enabled = true
+		gold.emission = Color("ffc93a")
+		gold.emission_energy_multiplier = 0.12
+		for i in 12:
 			if packed == null: break
 			var coin := packed.instantiate() as Node3D
+			var layer := i / 5
 			coin.scale = Vector3.ONE * 0.28
-			coin.position = Vector3((i % 3 - 1) * 0.1, (i / 3) * 0.035, (i % 2) * 0.075)
+			coin.position = Vector3((i % 5 - 2) * 0.072 + (layer % 2) * 0.036, layer * 0.03, ((i * 7) % 3 - 1) * 0.055)
 			coin.rotation = Vector3(PI * 0.5 + (0.0 if i % 3 == 0 else 0.32 * (1 if i % 2 == 0 else -1)), i * 0.9, 0)
+			for mesh in coin.find_children("*", "MeshInstance3D", true, false): (mesh as MeshInstance3D).material_override = gold
 			add_child(coin)
+		var glint := OmniLight3D.new()
+		glint.light_color = Color("ffc860")
+		glint.light_energy = 0.45
+		glint.omni_range = 0.9
+		glint.position = Vector3(0, 0.22, 0.12)
+		add_child(glint)
+		for i in 4: _sparkle(i)
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_label.pixel_size = 0.0011
 		_label.font_size = 28
@@ -681,3 +739,36 @@ class CoinPilePart extends WorldPart:
 		_label.position = Vector3(0, 0.3, 0)
 		_label.visible = false # the HUD already shows the purse; a floating number would sit on Brom's face
 		add_child(_label)
+
+	func _sparkle(index: int) -> void:
+		var star := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.1, 0.1)
+		star.mesh = quad
+		var gradient := Gradient.new()
+		gradient.colors = PackedColorArray([Color(1.0, 0.95, 0.7, 1.0), Color(1.0, 0.75, 0.3, 0.0)])
+		var tex := GradientTexture2D.new()
+		tex.gradient = gradient
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.width = 64
+		tex.height = 64
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = tex
+		mat.albedo_color = Color(2.2, 1.7, 0.8, 1.0)
+		mat.no_depth_test = false
+		star.material_override = mat
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		star.position = Vector3((index - 1.5) * 0.1, 0.07 + (index % 2) * 0.05, 0.03 * (index - 1))
+		star.scale = Vector3.ONE * 0.05
+		add_child(star)
+		var twinkle := star.create_tween().set_loops()
+		twinkle.tween_interval(0.35 * index)
+		twinkle.tween_property(star, "scale", Vector3.ONE * (0.85 + 0.15 * (index % 2)), 0.45).set_trans(Tween.TRANS_SINE)
+		twinkle.tween_property(star, "scale", Vector3.ONE * 0.05, 0.6).set_trans(Tween.TRANS_SINE)
+		twinkle.tween_interval(0.8)

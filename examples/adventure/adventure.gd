@@ -1,0 +1,398 @@
+class_name AdventureScene
+extends Node3D
+
+const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
+const TABLE_HEIGHT := 0.62
+const TABLE_Z := 0.5
+const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
+const FONT_SC := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
+const VIGNETTE := """
+shader_type canvas_item;
+void fragment() {
+	vec2 p = (UV - 0.5) * vec2(1.12, 1.0);
+	float d = smoothstep(0.34, 0.95, length(p));
+	COLOR = vec4(0.015, 0.012, 0.03, d * 0.7);
+}
+"""
+
+## Camera poses the story can glance at. target/dist/pitch/yaw/fov feed PreviewStage.frame.
+const POSES := {
+	"seat": {"target": Vector3(0.0, 0.7, 0.3), "dist": 3.2, "pitch": 24.0, "yaw": 0.0, "fov": 46.0},
+	"table": {"target": Vector3(-0.42, 0.62, 0.56), "dist": 2.2, "pitch": 45.0, "yaw": 0.0, "fov": 44.0},
+	"enemy_floor": {"target": Vector3(0.42, 0.55, -0.45), "dist": 3.8, "pitch": 28.0, "yaw": -3.0, "fov": 48.0},
+	"loot_spot": {"target": Vector3(0.0, 0.7, 0.12), "dist": 3.2, "pitch": 27.0, "yaw": 0.0, "fov": 46.0},
+	"board": {"target": Vector3(0.0, 1.16, -2.3), "dist": 1.7, "pitch": 4.0, "yaw": 0.0, "fov": 40.0},
+}
+
+@export var force_replay := false
+
+var state := AdventureState.new()
+var view := OpenUIWorldView.new()
+var gm := AdventureGM.new()
+var camera: Camera3D
+var hand: Marker3D
+var cam_target := Vector3.ZERO
+var cam_dist := 3.2
+var cam_pitch := 24.0
+var cam_yaw := 0.0
+var cam_fov := 46.0
+var _look_yaw := 0.0
+var _look_pitch := 0.0
+var _focus_tween: Tween
+var _gold_label := Label.new()
+var _hp_label := Label.new()
+var _speaker_label := Label.new()
+var _subtitle := Label.new()
+var _subtitle_box := Control.new()
+var _subtitle_text := ""
+var _candle: OmniLight3D
+var _candle_base := 1.6
+var _time := 0.0
+var _scan_clock := 0.0
+var _shown_gold := 0
+var _env: Environment
+var _board_light: SpotLight3D
+
+
+func _ready() -> void:
+	add_to_group("openui_camera")
+	var stage := PreviewStage.build(self, {"dof": false, "shelves": false, "clutter": false, "table": false,
+			"wall_tint": Color("585c6c"), "floor_tint": Color("3b3633")})
+	camera = stage.camera as Camera3D
+	_style_lighting(stage)
+	_build_table()
+	_apply_pose(POSES.seat)
+	_build_board()
+	_build_hud()
+	_build_subtitle()
+	add_child(view)
+	view.interaction_enabled = true
+	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.03, 0.27), 1.12))
+	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.03, 1.12), 0.46))
+	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.98, TABLE_HEIGHT + 0.02, 0.78)))
+	view.register_anchor("enemy_floor", _anchor("EnemyFloorAnchor", Vector3(0.15, 0.0, -1.8), 1.3))
+	view.register_anchor("board", _anchor("BoardAnchor", Vector3(0, 1.30, -2.28)))
+	view.register_anchor("loot_spot", _anchor("LootAnchor", Vector3(0.0, TABLE_HEIGHT + 0.03, 0.5), 1.5))
+	view.register_anchor("purse", _anchor("PurseAnchor", Vector3(1.05, TABLE_HEIGHT + 0.03, 0.9), 0.9))
+	view.register_anchor("storyteller", _anchor("StorytellerAnchor", Vector3(0, -0.48, -2.18)))
+	hand = _anchor("HudHand", Vector3.ZERO)
+	view.register_anchor("hand", hand)
+	add_child(gm)
+	gm.setup(view, state, force_replay)
+	state.changed.connect(_refresh_hud)
+	_refresh_hud()
+	gm.begin()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_scan_clock += delta
+	if _scan_clock > 0.2:
+		_scan_clock = 0.0
+		_scan_subtitle()
+	if camera == null: return
+	_apply_pose({"target": cam_target, "dist": cam_dist, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}, true)
+	if hand != null: hand.global_position = camera.project_position(Vector2(120.0, 96.0), 1.1)
+	if _candle != null:
+		_candle.light_energy = _candle_base * (1.0 + 0.1 * sin(_time * 9.0) + 0.06 * sin(_time * 23.0 + 1.3))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# Seated look: a few degrees of agency around whatever the story is framing.
+		_look_yaw = clampf(_look_yaw - event.relative.x * 0.1, -22.0, 22.0)
+		_look_pitch = clampf(_look_pitch - event.relative.y * 0.1, -12.0, 14.0)
+
+
+## Called by the CameraFocus world part. Glances toward a named pose or an anchor.
+func focus_on(target: String, props: Dictionary = {}) -> void:
+	var pose: Dictionary
+	if POSES.has(target):
+		pose = (POSES[target] as Dictionary).duplicate()
+	else:
+		var anchor := view._anchors.get(target.to_lower()) as Node3D
+		if anchor == null: return
+		pose = (POSES.seat as Dictionary).duplicate()
+		pose.target = anchor.global_position
+		pose.dist = 2.2
+	pose.dist = float(pose.dist) * clampf(float(props.get("zoom", 1.0)), 0.5, 2.0)
+	if _focus_tween != null and _focus_tween.is_valid(): _focus_tween.kill()
+	if _board_light != null:
+		create_tween().tween_property(_board_light, "light_energy", 3.2 if target == "board" else 0.0, 1.0)
+	_focus_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for key in ["target", "dist", "pitch", "yaw", "fov"]:
+		_focus_tween.tween_property(self, "cam_" + key, pose[key], 1.25)
+
+
+func _apply_pose(pose: Dictionary, with_look := false) -> void:
+	cam_target = pose.target
+	cam_dist = pose.dist
+	cam_pitch = pose.pitch
+	cam_yaw = pose.yaw
+	cam_fov = pose.fov
+	if camera == null: return
+	var look_pitch := _look_pitch if with_look else 0.0
+	var look_yaw := _look_yaw if with_look else 0.0
+	PreviewStage.frame(camera, cam_target, cam_dist, cam_pitch + look_pitch, cam_yaw + look_yaw, cam_fov)
+
+
+func _anchor(name: String, position: Vector3, anchor_scale := 1.0) -> Marker3D:
+	var marker := Marker3D.new()
+	marker.name = name
+	marker.position = position
+	marker.scale = Vector3.ONE * anchor_scale
+	add_child(marker)
+	return marker
+
+
+func _style_lighting(stage: Dictionary) -> void:
+	_env = stage.env as Environment
+	_env.background_color = Color("07070d")
+	_env.ambient_light_color = Color("5c6a94")
+	_env.ambient_light_energy = 0.55
+	_env.fog_light_color = Color("141a2c")
+	_env.fog_density = 0.05
+	_env.adjustment_saturation = 0.92
+	_env.adjustment_contrast = 1.16
+	_env.glow_intensity = 0.6
+	_env.glow_hdr_threshold = 1.0
+	(stage.key as DirectionalLight3D).light_color = Color("9fb0e8")
+	(stage.key as DirectionalLight3D).light_energy = 0.38
+	(stage.kicker as OmniLight3D).light_energy = 0.25
+	(stage.torch_light as OmniLight3D).light_energy = 0.9
+	(stage.torch_light as OmniLight3D).light_color = Color("ff8a3a")
+	# A hanging lantern pool of warm light on the table is what makes generated objects pop.
+	var pool := SpotLight3D.new()
+	pool.position = Vector3(0.0, 2.7, 0.9)
+	pool.rotation_degrees = Vector3(-90, 0, 0)
+	pool.light_color = Color("ffc58a")
+	pool.light_energy = 7.0
+	pool.spot_range = 4.0
+	pool.spot_angle = 38.0
+	pool.spot_angle_attenuation = 0.55
+	pool.shadow_enabled = true
+	add_child(pool)
+	# Cold rim on the floor behind the table so pale skeletons separate from the wall.
+	var rim := SpotLight3D.new()
+	rim.position = Vector3(0.1, 2.6, -0.4)
+	rim.rotation_degrees = Vector3(-72, 0, 0)
+	rim.light_color = Color("a9c4ff")
+	rim.light_energy = 3.5
+	rim.spot_range = 5.0
+	rim.spot_angle = 30.0
+	rim.spot_angle_attenuation = 0.6
+	rim.shadow_enabled = true
+	add_child(rim)
+	# Only switched on while the camera reads the quest board.
+	_board_light = SpotLight3D.new()
+	_board_light.position = Vector3(0.0, 2.0, -0.7)
+	_board_light.rotation_degrees = Vector3(-20, 0, 0)
+	_board_light.light_color = Color("ffcf9a")
+	_board_light.light_energy = 0.0
+	_board_light.spot_range = 3.6
+	_board_light.spot_angle = 24.0
+	_board_light.spot_angle_attenuation = 0.7
+	add_child(_board_light)
+	_candle = stage.candle as OmniLight3D
+	_candle.position = Vector3(1.2, TABLE_HEIGHT + 0.32, 0.0)
+	_candle.light_energy = 1.5
+	_candle_base = 1.5
+
+
+func _build_table() -> void:
+	var wood := PreviewStage.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.3, 1.3, 1.3), Color("6a5d52"), 0.8)
+	var dark := PreviewStage.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.1, 1.1, 1.1), Color("3e342d"), 0.85)
+	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT - 0.045, TABLE_Z), Vector3(3.3, 0.09, 1.5), wood)
+	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT - 0.11, TABLE_Z), Vector3(3.1, 0.07, 1.3), dark)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			PreviewStage.box(self, Vector3(sx * 1.45, (TABLE_HEIGHT - 0.1) * 0.5, TABLE_Z + sz * 0.6), Vector3(0.14, TABLE_HEIGHT - 0.1, 0.14), dark)
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color("163640")
+	cloth.roughness = 1.0
+	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT + 0.005, TABLE_Z), Vector3(3.08, 0.01, 1.3), cloth)
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color("b88a3c")
+	trim.metallic = 0.7
+	trim.roughness = 0.4
+	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT + 0.007, TABLE_Z - 0.64), Vector3(3.08, 0.008, 0.016), trim)
+	PreviewStage.box(self, Vector3(0, TABLE_HEIGHT + 0.007, TABLE_Z + 0.64), Vector3(3.08, 0.008, 0.016), trim)
+	PreviewStage.box(self, Vector3(-1.54, TABLE_HEIGHT + 0.007, TABLE_Z), Vector3(0.016, 0.008, 1.3), trim)
+	PreviewStage.box(self, Vector3(1.54, TABLE_HEIGHT + 0.007, TABLE_Z), Vector3(0.016, 0.008, 1.3), trim)
+	PreviewStage.model(self, PreviewStage.DUNGEON + "candle_lit.gltf.glb", Vector3(1.2, TABLE_HEIGHT, 0.0), 0.0, 0.2)
+	PreviewStage.model(self, PreviewStage.ITEMS + "mug_full.gltf", Vector3(-1.38, TABLE_HEIGHT + 0.08, 0.05), 0.5, 0.2)
+
+
+func _build_board() -> void:
+	var wood := PreviewStage.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.55, 1.55, 1.55), Color("786a5f"), 0.85)
+	var frame := PreviewStage.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.2, 1.2, 1.2), Color("3a2d25"), 0.8)
+	PreviewStage.box(self, Vector3(0, 1.30, -2.40), Vector3(1.9, 1.62, 0.06), wood)
+	PreviewStage.box(self, Vector3(0, 2.13, -2.35), Vector3(2.03, 0.1, 0.09), frame)
+	PreviewStage.box(self, Vector3(0, 0.47, -2.35), Vector3(2.03, 0.1, 0.09), frame)
+	PreviewStage.box(self, Vector3(-1.0, 1.30, -2.35), Vector3(0.1, 1.75, 0.09), frame)
+	PreviewStage.box(self, Vector3(1.0, 1.30, -2.35), Vector3(0.1, 1.75, 0.09), frame)
+	var seam := StandardMaterial3D.new()
+	seam.albedo_color = Color("2a1a10")
+	for x in [-0.62, -0.2, 0.2, 0.62]: PreviewStage.box(self, Vector3(x, 1.30, -2.305), Vector3(0.008, 1.56, 0.004), seam)
+	# Two old scraps make the quest board feel lived-in without competing with the hero note.
+	_scrap(Vector3(-0.67, 1.7, -2.30), 0.16, Vector2(0.3, 0.35))
+	_scrap(Vector3(0.7, 0.86, -2.30), -0.12, Vector2(0.28, 0.26))
+
+
+func _scrap(pos: Vector3, tilt: float, size: Vector2) -> void:
+	var mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.orientation = PlaneMesh.FACE_Z
+	plane.size = size
+	mesh.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("a8926c")
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.material_override = mat
+	mesh.position = pos
+	mesh.rotation.z = tilt
+	add_child(mesh)
+	var nail := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.018
+	sphere.height = 0.022
+	nail.mesh = sphere
+	var nail_mat := StandardMaterial3D.new()
+	nail_mat.albedo_color = Color("3d3a38")
+	nail_mat.metallic = 0.8
+	nail.material_override = nail_mat
+	nail.position = pos + Vector3(0, size.y * 0.42, 0.015)
+	add_child(nail)
+
+
+func _build_hud() -> void:
+	var vignette_layer := CanvasLayer.new()
+	vignette_layer.name = "Vignette"
+	vignette_layer.layer = 2
+	add_child(vignette_layer)
+	var vignette := ColorRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vignette_shader := Shader.new()
+	vignette_shader.code = VIGNETTE
+	var vignette_material := ShaderMaterial.new()
+	vignette_material.shader = vignette_shader
+	vignette.material = vignette_material
+	vignette_layer.add_child(vignette)
+	var layer := CanvasLayer.new()
+	layer.name = "MinimalHUD"
+	layer.layer = 4
+	add_child(layer)
+	var title := Label.new()
+	title.text = "THE STORYTELLER'S TABLE"
+	title.position = Vector2(30, 22)
+	title.add_theme_font_override("font", load(FONT_SC) as Font)
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("e7bd72"))
+	title.add_theme_color_override("font_shadow_color", Color(0.03, 0.015, 0.01, 0.9))
+	title.add_theme_constant_override("shadow_offset_x", 2)
+	title.add_theme_constant_override("shadow_offset_y", 2)
+	layer.add_child(title)
+	_hp_label.position = Vector2(30, 56)
+	_hp_label.add_theme_font_override("font", load(FONT) as Font)
+	_hp_label.add_theme_font_size_override("font_size", 21)
+	_hp_label.add_theme_color_override("font_color", Color("f1d4a3"))
+	layer.add_child(_hp_label)
+	_gold_label.position = Vector2(30, 84)
+	_gold_label.add_theme_font_override("font", load(FONT) as Font)
+	_gold_label.add_theme_font_size_override("font_size", 21)
+	_gold_label.add_theme_color_override("font_color", Color("ffd66b"))
+	layer.add_child(_gold_label)
+	var crosshair := Label.new()
+	crosshair.text = "+"
+	crosshair.position = Vector2(636, 346)
+	crosshair.add_theme_font_size_override("font_size", 22)
+	crosshair.add_theme_color_override("font_color", Color(1.0, 0.9, 0.67, 0.72))
+	layer.add_child(crosshair)
+
+
+func _refresh_hud() -> void:
+	if not is_instance_valid(_hp_label): return
+	_hp_label.text = "HP  %d / %d" % [state.hp, state.max_hp]
+	_gold_label.text = "GOLD  %d" % state.gold
+	if state.gold > _shown_gold:
+		_gold_label.pivot_offset = Vector2(20, 12)
+		var pulse := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		pulse.tween_property(_gold_label, "scale", Vector2.ONE * 1.35, 0.18)
+		pulse.tween_property(_gold_label, "scale", Vector2.ONE, 0.3)
+	_shown_gold = state.gold
+
+
+func _build_subtitle() -> void:
+	# A cinematic lower-third, not a chat box: soft gradient, two lines of storybook type.
+	var layer := CanvasLayer.new()
+	layer.name = "Subtitle"
+	layer.layer = 3
+	add_child(layer)
+	_subtitle_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_subtitle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_subtitle_box.modulate.a = 0.0
+	layer.add_child(_subtitle_box)
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.colors = PackedColorArray([Color(0.02, 0.012, 0.03, 0.0), Color(0.02, 0.012, 0.03, 0.55), Color(0.02, 0.012, 0.03, 0.88)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0.5, 0.0)
+	texture.fill_to = Vector2(0.5, 1.0)
+	texture.width = 4
+	texture.height = 256
+	var band := TextureRect.new()
+	band.texture = texture
+	band.stretch_mode = TextureRect.STRETCH_SCALE
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	band.offset_top = -230.0
+	band.offset_bottom = 0.0
+	_subtitle_box.add_child(band)
+	_speaker_label.add_theme_font_override("font", load(FONT_SC) as Font)
+	_speaker_label.add_theme_font_size_override("font_size", 20)
+	_speaker_label.add_theme_color_override("font_color", Color("d9a94e"))
+	_speaker_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_speaker_label.add_theme_constant_override("shadow_offset_x", 1)
+	_speaker_label.add_theme_constant_override("shadow_offset_y", 2)
+	_speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speaker_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_speaker_label.offset_top = -138.0
+	_speaker_label.offset_bottom = -112.0
+	_subtitle_box.add_child(_speaker_label)
+	_subtitle.add_theme_font_override("font", load(FONT) as Font)
+	_subtitle.add_theme_font_size_override("font_size", 34)
+	_subtitle.add_theme_color_override("font_color", Color("f6e6c8"))
+	_subtitle.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	_subtitle.add_theme_constant_override("shadow_offset_x", 2)
+	_subtitle.add_theme_constant_override("shadow_offset_y", 2)
+	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_subtitle.max_lines_visible = 2
+	_subtitle.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_subtitle.offset_left = 150.0
+	_subtitle.offset_right = -150.0
+	_subtitle.offset_top = -108.0
+	_subtitle.offset_bottom = -20.0
+	_subtitle_box.add_child(_subtitle)
+
+
+## The storyteller's Say part is the source of truth; its 3D bubble is hidden and the line is shown as a subtitle.
+func _scan_subtitle() -> void:
+	for node in view.find_children("Say_*", "Node3D", true, false):
+		var props: Dictionary = node.get_meta("openui_props", {})
+		(node as Node3D).visible = false
+		var text := str(props.get("text", ""))
+		if text.is_empty() or text == _subtitle_text: continue
+		_subtitle_text = text
+		_speaker_label.text = str(props.get("speaker", "")).to_upper()
+		_subtitle.text = text
+		_subtitle_box.modulate.a = 0.0
+		create_tween().tween_property(_subtitle_box, "modulate:a", 1.0, 0.6).set_delay(0.25)

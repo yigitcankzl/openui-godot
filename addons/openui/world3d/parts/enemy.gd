@@ -48,6 +48,7 @@ var _props: Dictionary = {
 var _built := false
 var _focused := false
 var _dead := false
+var _wounded := false
 var _hp := 14
 var _max_hp := 14
 var _last_model := ""
@@ -103,6 +104,7 @@ func appear() -> void:
 	_ensure_built()
 	visible = true
 	_dead = false
+	_wounded = false
 	_set_alpha(1.0)
 	_actor_root.position = Vector3.ZERO
 	_actor_root.rotation = Vector3.ZERO
@@ -134,6 +136,7 @@ func appear() -> void:
 	get_tree().create_timer(0.6).timeout.connect(func() -> void:
 		sfx.emit("enemy_spawn")
 	)
+	_sync_health()
 
 
 func disappear() -> void:
@@ -433,6 +436,15 @@ func _sync_health() -> void:
 	_bar_fill.scale = Vector3(maxf(width, 0.0001), 1.0, 1.0)
 	_bar_fill.position = Vector3(-BAR_WIDTH * 0.5 + width * 0.5, 0, 0)
 	_bar_fill_mat.albedo_color = Color("cb473f").lerp(Color("62c56f"), ratio)
+	_set_wounded(ratio <= 0.5 and _hp > 0)
+
+
+## Badly hurt skeletons hunch forward, so a half-dead enemy reads at a glance.
+func _set_wounded(on: bool) -> void:
+	if on == _wounded or _dead: return
+	_wounded = on
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_actor_root, "rotation:x", 0.24 if on else 0.0, 0.5)
 
 
 func _hit_reaction() -> void:
