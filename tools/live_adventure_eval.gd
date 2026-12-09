@@ -64,6 +64,7 @@ func _play_scenario(scenario: Dictionary) -> void:
 	_current_scene.name = str(scenario.id)
 	_current_scene.force_replay = false
 	_current_scene.auto_begin = false
+	_current_scene.record_live = false
 	root.add_child(_current_scene)
 	_current_scene.gm.model_turn_started.connect(_on_turn_started)
 	_current_scene.gm.model_turn_finished.connect(_on_turn_finished)
