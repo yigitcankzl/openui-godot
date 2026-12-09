@@ -35,8 +35,21 @@ func snapshot() -> Dictionary:
 
 
 func travel(node: String) -> Dictionary:
-	if node != "old_keep": return {"ok": false, "reason": "unknown destination", "location": location}
-	location = node
+	var destination := node.to_lower().strip_edges().replace(" ", "_")
+	var aliases := {
+		"river_road": "river_road",
+		"river": "river_road",
+		"mist_cave": "mire_cave",
+		"mire_cave": "mire_cave",
+		"cave": "mire_cave",
+		"old_keep": "old_keep",
+		"keep": "old_keep",
+		"pine_road": "pine_road",
+		"standing_stones": "standing_stones",
+		"millbrook": "millbrook",
+	}
+	if not aliases.has(destination): return {"ok": false, "reason": "unknown destination", "location": location}
+	location = aliases[destination]
 	changed.emit()
 	return {"ok": true, "location": location}
 
@@ -69,7 +82,7 @@ func flee(roll: int) -> Dictionary:
 
 
 func take_loot(id: String) -> Dictionary:
-	if id != "keep_relic" or not loot_available:
+	if id.is_empty() or not loot_available:
 		return {"ok": false, "reason": "loot unavailable", "gold": gold}
 	loot_available = false
 	gold += 35
@@ -79,7 +92,17 @@ func take_loot(id: String) -> Dictionary:
 
 
 func accept_quest(id: String) -> Dictionary:
-	if id != "skeleton_watch": return {"ok": false, "reason": "unknown quest", "notes": note_count}
+	if id.is_empty(): return {"ok": false, "reason": "unknown quest", "notes": note_count}
 	note_count += 1
 	changed.emit()
 	return {"ok": true, "id": id, "notes": note_count}
+
+
+func buy_item(item_id: String) -> Dictionary:
+	var price := 60 if item_id.to_lower().contains("sword") else 25
+	if item_id.is_empty() or gold < price:
+		return {"ok": false, "reason": "not enough gold", "gold": gold, "item_id": item_id}
+	gold -= price
+	inventory.append({"id": item_id, "name": item_id.replace("_", " ").capitalize()})
+	changed.emit()
+	return {"ok": true, "item_id": item_id, "price": price, "gold": gold, "inventory": inventory.duplicate(true)}

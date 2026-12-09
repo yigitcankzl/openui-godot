@@ -228,6 +228,9 @@ class ItemPart extends WorldPart:
 		if bool(props.get("owned", false)): return ""
 		var plan: Variant = props.get("action")
 		if plan is Dictionary and str(plan.get("kind", "")) == "take_loot": return "[E] Take %s" % str(props.get("name", "Item"))
+		var item_name := str(props.get("name", "Item")).to_lower()
+		if item_name.contains("relic") or item_name.contains("sigil") or item_name.contains("loot"):
+			return "[E] Take %s" % str(props.get("name", "Item"))
 		return "[E] Buy %s · %dg" % [str(props.get("name", "Item")), int(props.get("price", 0))]
 
 	func activate() -> void:
@@ -281,7 +284,7 @@ class ItemPart extends WorldPart:
 	func _model_config(key: String) -> Dictionary:
 		if key.contains("shield"):
 			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.4, "offset": Vector3(0, 0.22, 0.0), "rotation": Vector3(deg_to_rad(-12.0), 0, 0)}
-		if key.contains("relic"):
+		if key.contains("relic") or key.contains("sigil"):
 			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO, "glow": true}
 		if key.contains("potion") or key.contains("heal"):
 			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO}

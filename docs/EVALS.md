@@ -11,6 +11,34 @@ It reports two metrics:
 - **Clean**: the existing strict metric—usable, with no unresolved references or
   unknown components, and every request-specific tool/component present.
 
+## Live game master
+
+`tools/live_adventure_eval.gd` drives six fresh live sessions through the actual
+world-part activation path: pick a destination card, click River Road and Mire Cave
+in different runs, roll Dice, take loot, buy from a road merchant, answer a riddle,
+flee, and accept a Note. Each turn writes the raw OpenUI Lang program (`.oui`) and a
+JSON record under the gitignored `tests/evals/out/adventure_live/` directory. The JSON
+includes parse errors, unknown components, missing tools, time to first part, total
+time, and the final state for each playthrough.
+
+Final live run: **6/6 full playthroughs**, **27/27 usable turns (100%)**, **0 parse
+failures**, **0 unknown-component failures**, and **0 missing-tool failures**. Median
+time to first rendered object was **1,092 ms**, below the 1.5 s target. The failed-roll
+branch recorded a flee roll of 6 and remained at the keep; the successful escape branch
+returned to the tavern. The detailed report is `tests/evals/out/adventure_live/report.json`.
+
+| Failure class | Turns |
+|---|---:|
+| Client/request error | 0 |
+| Fatal parse error | 0 |
+| Unknown component | 0 |
+| Missing tool wiring | 0 |
+| Empty render | 0 |
+
+The four visual checks from those live programs are [adv-live-1-map.png](shots/adv-live-1-map.png),
+[adv-live-2-ambush.png](shots/adv-live-2-ambush.png), [adv-live-3-loot.png](shots/adv-live-3-loot.png),
+and [adv-live-4-flee.png](shots/adv-live-4-flee.png).
+
 ## Fixed prompt set
 
 The final run used 55 sequential model calls: 15 Mara requests, 15 Brom requests,
