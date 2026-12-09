@@ -110,7 +110,7 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 	if type_name == "DatePicker":
 		var picker := control as DatePickerControl; picker.label.text = str(props.get("label", "")); picker.label.visible = not picker.label.text.is_empty(); picker.minimum = str(props.get("min", "")); picker.maximum = str(props.get("max", "")); picker.rebuild(str(props.get("value", ""))); return
 	if type_name == "Timer":
-		var timer := control as LiveTimer; timer.caption.text = str(props.get("label", "")); timer.caption.visible = not timer.caption.text.is_empty(); timer.set_seconds(maxi(0, int(props.get("seconds", 0)))); return
+		var timer := control as LiveTimer; timer.caption.text = str(props.get("label", "")); timer.caption.visible = not timer.caption.text.is_empty(); var seconds: Variant = props.get("seconds", 0); timer.set_seconds(maxi(0, int(seconds) if seconds is int or seconds is float or seconds is String else 0)); return
 	var group := control as ValueButtons; group.label.text = str(props.get("label", "")); group.label.visible = not group.label.text.is_empty(); var selected := str(props.get("value", "")); var options: Array = props.get("options", [])
 	while group.buttons.get_child_count() > options.size(): group.buttons.get_child(group.buttons.get_child_count() - 1).queue_free()
 	for i in options.size():
