@@ -16,6 +16,8 @@ const NAME_FONT := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regula
 const MODEL_SCALE := 0.46
 const BAR_HEIGHT := 1.22
 const BAR_WIDTH := 0.5
+## Nameplates keep a constant on-screen size: world scale = camera distance * this factor.
+const NAMEPLATE_SCREEN := 0.3
 const IDLE_NAMES := ["Idle_Combat", "Idle", "2H_Melee_Idle", "Unarmed_Idle"]
 
 const RUNE_SHADER := """
@@ -45,6 +47,8 @@ var _props: Dictionary = {
 	"max_hp": 14,
 	"scale": 1.0,
 	"action": "",
+	"level": 0,
+	"tint": "",
 }
 
 var asset_registry: RefCounted
@@ -76,6 +80,14 @@ var world_theme: OpenUIWorldTheme
 	set(value):
 		action = value
 		_editor_reconfigure()
+@export_range(0, 20) var level: int = 0:
+	set(value):
+		level = maxi(0, value)
+		_editor_reconfigure()
+@export var tint: String = "":
+	set(value):
+		tint = value
+		_editor_reconfigure()
 
 var _built := false
 var _focused := false
@@ -101,6 +113,14 @@ var _bar_fill_mat := StandardMaterial3D.new()
 var _name_text := Label3D.new()
 var _hp_text := Label3D.new()
 var _bar_mats: Array[StandardMaterial3D] = []
+var _level_text := Label3D.new()
+var _plate := MeshInstance3D.new()
+var _plate_mat := StandardMaterial3D.new()
+var _base := Node3D.new()
+var _base_rim_mat := StandardMaterial3D.new()
+var _base_top_mat := StandardMaterial3D.new()
+var _figure_mats: Array[ShaderMaterial] = []
+var _smoke_ramp := Gradient.new()
 
 var _mesh_materials: Array[StandardMaterial3D] = []
 var _syncing_exports := false
@@ -116,7 +136,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
-		_bar.global_basis = cam.global_basis
+		var distance := maxf(0.3, cam.global_position.distance_to(_bar.global_position))
+		_bar.global_basis = cam.global_basis.scaled(Vector3.ONE * distance * NAMEPLATE_SCREEN * (1.08 if _focused else 1.0))
 		_face_camera(cam, delta)
 
 
@@ -141,6 +162,7 @@ func configure(props: Dictionary) -> void:
 	_base_scale = maxf(0.2, float(_props.get("scale", 1.0)))
 	_sync_model()
 	_sync_health()
+	_sync_tint()
 	_actor_root.scale = Vector3.ONE * (_base_scale * (1.035 if _focused else 1.0))
 	if Engine.is_editor_hint():
 		_dead = _hp <= 0
@@ -157,10 +179,12 @@ func set_asset_registry(registry: RefCounted) -> void:
 
 func set_world_theme(next: OpenUIWorldTheme) -> void:
 	world_theme = next
-	if is_node_ready():
+	if is_node_ready() or _built:
 		_last_model = ""
 		_sync_model()
+		_style_from_theme()
 		_sync_health()
+		_sync_tint()
 
 
 func appear() -> void:
@@ -188,7 +212,7 @@ func appear() -> void:
 	_smoke.restart()
 	_smoke.emitting = true
 	_rune_material.set_shader_parameter("strength", 1.0)
-	_flash.light_color = Color("7dffb0")
+	_flash.light_color = _theme_color("accent", Color("7dffb0"))
 	_flash.light_energy = 1.6
 	var fade := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fade.tween_property(_flash, "light_energy", 0.0, 0.9)
@@ -196,7 +220,7 @@ func appear() -> void:
 	rune_fade.tween_interval(0.9)
 	rune_fade.tween_method(func(v: float) -> void:
 		_rune_material.set_shader_parameter("strength", v)
-	, 1.0, 0.28, 1.2)
+	, 1.0, float(_theme_style("rune_rest", 0.28)), 1.2)
 	var bar_in := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	bar_in.tween_interval(0.5)
 	bar_in.tween_property(_bar, "scale", Vector3.ONE, 0.3)
@@ -227,10 +251,7 @@ func disappear() -> void:
 
 func set_focused(on: bool) -> void:
 	_focused = on
-	for mat in _mesh_materials:
-		mat.emission_enabled = on
-		mat.emission = Color("ffb35c")
-		mat.emission_energy_multiplier = 0.1 if on else 0.0
+	_set_figure_flash(_theme_color("accent", Color("ffb35c")), 0.12 if on else 0.0)
 	var target := Vector3.ONE * (1.1 if on else 1.0)
 	if Engine.is_editor_hint():
 		_bar.scale = target
@@ -255,8 +276,10 @@ func _ensure_built() -> void:
 	add_child(_actor_root)
 	_actor_root.add_child(_model_root)
 	_build_interaction()
+	_build_base()
 	_build_spawn_fx()
 	_build_health_bar()
+	_style_from_theme()
 	_sync_model()
 	_sync_health()
 
@@ -337,7 +360,7 @@ func _build_spawn_fx() -> void:
 	var grow_tex := CurveTexture.new()
 	grow_tex.curve = grow
 	process.scale_curve = grow_tex
-	var ramp := Gradient.new()
+	var ramp := _smoke_ramp
 	ramp.colors = PackedColorArray([Color(0.62, 0.78, 0.66, 0.0), Color(0.55, 0.7, 0.58, 0.55), Color(0.3, 0.38, 0.34, 0.0)])
 	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
 	var ramp_tex := GradientTexture1D.new()
@@ -374,12 +397,13 @@ func _bar_quad(size: Vector2, color: Color, priority: int, pos: Vector3) -> Mesh
 	mi.mesh = quad
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.no_depth_test = true
+	mat.albedo_color = Color(color, 1.0)
+	# Opaque and depth-writing, so depth of field treats the plate as the figure's distance,
+	# not as the far wall behind it. Layers are separated in z instead of by render priority.
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	mat.render_priority = priority
 	mi.material_override = mat
-	mi.position = pos
+	mi.position = pos + Vector3(0, 0, 0.0015 * priority)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_bar.add_child(mi)
 	_bar_mats.append(mat)
@@ -394,7 +418,8 @@ func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority:
 	label.outline_modulate = Color("120a08")
 	label.outline_size = 14
 	label.shaded = false
-	label.no_depth_test = true
+	label.no_depth_test = false
+	label.alpha_cut = Label3D.ALPHA_CUT_DISABLED
 	label.fixed_size = false
 	label.render_priority = priority
 	_bar.add_child(label)
@@ -403,15 +428,106 @@ func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority:
 func _build_health_bar() -> void:
 	_bar.position = Vector3(0, BAR_HEIGHT, 0)
 	add_child(_bar)
-	_bar_quad(Vector2(BAR_WIDTH + 0.03, 0.07), Color("c9b27a"), 1, Vector3.ZERO)
-	_bar_quad(Vector2(BAR_WIDTH + 0.008, 0.05), Color("1c0c0c", 0.95), 2, Vector3.ZERO)
-	_bar_fill = _bar_quad(Vector2(1, 0.04), Color("cb473f"), 3, Vector3(0, 0, 0))
+	# A small dark plate: name on top, a thin HP gauge with the numbers beside it. The plate is
+	# opaque, so it writes depth and depth of field keeps the whole nameplate sharp.
+	var plate_mesh := QuadMesh.new()
+	plate_mesh.size = Vector2(1, 1)
+	_plate.mesh = plate_mesh
+	_plate_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_plate_mat.albedo_color = Color("120d0a")
+	_plate.material_override = _plate_mat
+	_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plate.position = Vector3(0, 0.02, -0.002)
+	_bar.add_child(_plate)
+	_bar_quad(Vector2(BAR_WIDTH + 0.02, 0.05), Color("d9cbb0", 0.85), 1, Vector3(0, -0.02, 0))
+	_bar_quad(Vector2(BAR_WIDTH, 0.034), Color("120d0a", 0.96), 2, Vector3(0, -0.02, 0))
+	_bar_fill = _bar_quad(Vector2(1, 0.026), Color("cb473f"), 3, Vector3(0, -0.02, 0))
 	_bar_fill_mat = _bar_fill.material_override as StandardMaterial3D
 	_bar_label(_name_text, 64, 0.00105, Color("f6e5c5"), 5)
-	_name_text.position = Vector3(0, 0.1, 0)
-	_bar_label(_hp_text, 44, 0.00095, Color("ffffff"), 6)
-	_hp_text.outline_size = 10
-	_hp_text.position = Vector3(0, 0.0, 0)
+	_name_text.position = Vector3(0, 0.068, 0.012)
+	_name_text.outline_size = 18
+	_name_text.set_meta("openui_display_font", false)
+	_name_text.set_meta("openui_theme_keep_color", true)
+	_bar_label(_hp_text, 54, 0.00095, Color("ffffff"), 6)
+	_hp_text.outline_size = 12
+	_hp_text.position = Vector3(BAR_WIDTH * 0.5 + 0.1, -0.02, 0.012)
+	_hp_text.set_meta("openui_display_font", false)
+	_hp_text.set_meta("openui_theme_keep_color", true)
+	_bar_label(_level_text, 48, 0.00095, Color("e8913a"), 6)
+	_level_text.outline_size = 10
+	_level_text.position = Vector3(-BAR_WIDTH * 0.5 - 0.085, -0.02, 0.012)
+	_level_text.set_meta("openui_display_font", false)
+	_level_text.set_meta("openui_theme_keep_color", true)
+
+
+## Every miniature stands on a bevelled base; its painted rim carries the theme's danger colour.
+func _build_base() -> void:
+	_base.name = "MiniBase"
+	add_child(_base)
+	var plinth := MeshInstance3D.new()
+	var plinth_mesh := CylinderMesh.new()
+	plinth_mesh.top_radius = 0.33
+	plinth_mesh.bottom_radius = 0.36
+	plinth_mesh.height = 0.07
+	plinth_mesh.radial_segments = 40
+	plinth.mesh = plinth_mesh
+	plinth.position.y = 0.035
+	_base_top_mat.albedo_color = Color("2a2420")
+	_base_top_mat.roughness = 0.62
+	plinth.material_override = _base_top_mat
+	_base.add_child(plinth)
+	var rim := MeshInstance3D.new()
+	var rim_mesh := CylinderMesh.new()
+	rim_mesh.top_radius = 0.365
+	rim_mesh.bottom_radius = 0.365
+	rim_mesh.height = 0.022
+	rim_mesh.radial_segments = 40
+	rim.mesh = rim_mesh
+	rim.position.y = 0.011
+	_base_rim_mat.albedo_color = Color("a3261f")
+	_base_rim_mat.roughness = 0.45
+	_base_rim_mat.metallic = 0.2
+	rim.material_override = _base_rim_mat
+	_base.add_child(rim)
+	_model_root.position.y = 0.07
+
+
+func _theme_color(key: String, fallback: Color) -> Color:
+	return world_theme.color(key, fallback) if world_theme != null else fallback
+
+
+func _theme_style(key: String, fallback: Variant) -> Variant:
+	return world_theme.style("Enemy", key, fallback) if world_theme != null else fallback
+
+
+## Base, plate, rune and smoke pick their colours from the theme (palette + part_styles.Enemy).
+func _style_from_theme() -> void:
+	var danger := _theme_color("danger", Color("a3261f"))
+	var accent := _theme_color("accent", Color("e8913a"))
+	var ink := _theme_color("ink", Color("f6e5c5"))
+	var show_base := bool(_theme_style("base", true))
+	_base.visible = show_base
+	_model_root.position.y = 0.07 if show_base else 0.0
+	_base_top_mat.albedo_color = _theme_style("base_color", Color("2a2420"))
+	_base_rim_mat.albedo_color = _theme_style("base_rim_color", danger)
+	_name_text.modulate = Color(ink, _name_text.modulate.a)
+	_name_text.outline_modulate = Color(_theme_color("bg", Color("120a08")), _name_text.outline_modulate.a)
+	_hp_text.modulate = Color(ink.darkened(0.05), _hp_text.modulate.a)
+	_hp_text.outline_modulate = _name_text.outline_modulate
+	_level_text.modulate = Color(accent, _level_text.modulate.a)
+	_level_text.outline_modulate = _name_text.outline_modulate
+	if world_theme != null:
+		_name_text.font = world_theme.bold_font()
+		_hp_text.font = world_theme.bold_font()
+		_level_text.font = world_theme.bold_font()
+	_plate_mat.albedo_color = Color(_theme_color("bg", Color("120d0a")).darkened(0.25), 1.0)
+	if _bar_mats.size() >= 2:
+		_bar_mats[0].albedo_color = Color(_theme_style("plate_edge", ink.darkened(0.25)), _bar_mats[0].albedo_color.a)
+		_bar_mats[1].albedo_color = Color(_theme_color("bg", Color("120d0a")), _bar_mats[1].albedo_color.a)
+	var rune_color: Color = _theme_style("rune_color", danger.lightened(0.2))
+	_rune_material.set_shader_parameter("tint", Vector3(rune_color.r, rune_color.g, rune_color.b))
+	var smoke: Color = _theme_style("smoke_color", Color(0.55, 0.7, 0.58))
+	_smoke_ramp.colors = PackedColorArray([Color(smoke, 0.0), Color(smoke, 0.5), Color(smoke.darkened(0.45), 0.0)])
 
 
 func _sync_model() -> void:
@@ -470,48 +586,70 @@ func _resolve_model(requested: String) -> Dictionary:
 	return {}
 
 
+## Honest fallback: a lettered card standee in the theme's colours, never another creature.
 func _build_fallback_model(requested: String) -> void:
-	var accent := world_theme.color("accent", Color("d79a3d")) if world_theme != null else Color("d79a3d")
-	var danger := world_theme.color("danger", Color("c95645")) if world_theme != null else Color("c95645")
-	var base := MeshInstance3D.new()
-	var base_mesh := CylinderMesh.new()
-	base_mesh.top_radius = 0.18
-	base_mesh.bottom_radius = 0.22
-	base_mesh.height = 0.07
-	base.mesh = base_mesh
-	base.position.y = 0.035
-	var base_mat := StandardMaterial3D.new()
-	base_mat.albedo_color = accent.darkened(0.42)
-	base_mat.metallic = 0.35
-	base_mat.roughness = 0.42
-	base.material_override = base_mat
-	_model_root.add_child(base)
-	var body := MeshInstance3D.new()
-	var body_mesh := CylinderMesh.new()
-	body_mesh.top_radius = 0.07
-	body_mesh.bottom_radius = 0.14
-	body_mesh.height = 0.42
-	body.mesh = body_mesh
-	body.position.y = 0.28
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = danger.darkened(0.25)
-	body_mat.emission_enabled = true
-	body_mat.emission = danger
-	body_mat.emission_energy_multiplier = 0.22
-	body.material_override = body_mat
-	_model_root.add_child(body)
-	var crest := MeshInstance3D.new()
-	var crest_mesh := BoxMesh.new()
-	crest_mesh.size = Vector3(0.035, 0.22, 0.22)
-	crest.mesh = crest_mesh
-	crest.position = Vector3(0, 0.52, 0)
-	crest.material_override = body_mat
-	_model_root.add_child(crest)
-	# The nameplate remains the honest fallback label: requested asset is visible, not silently substituted.
+	var card_color: Color = _theme_style("standee_card", _theme_color("ink", Color("d9cbb0")))
+	var ink := _theme_color("bg", Color("14100d"))
+	var danger := _theme_color("danger", Color("a3261f"))
+	var holder := Node3D.new()
+	holder.name = "Standee"
+	holder.rotation.x = deg_to_rad(-6.0)
+	_model_root.add_child(holder)
+	var frame := MeshInstance3D.new()
+	var frame_mesh := BoxMesh.new()
+	frame_mesh.size = Vector3(0.62, 0.92, 0.03)
+	frame.mesh = frame_mesh
+	frame.position.y = 0.5
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = card_color.darkened(0.55)
+	frame_mat.roughness = 0.7
+	frame.material_override = frame_mat
+	holder.add_child(frame)
+	var face := MeshInstance3D.new()
+	var face_mesh := QuadMesh.new()
+	face_mesh.size = Vector2(0.56, 0.86)
+	face.mesh = face_mesh
+	face.position = Vector3(0, 0.5, 0.0155)
+	var face_mat := StandardMaterial3D.new()
+	face_mat.albedo_color = card_color
+	face_mat.roughness = 0.9
+	face.material_override = face_mat
+	holder.add_child(face)
+	var seal := MeshInstance3D.new()
+	var seal_mesh := CylinderMesh.new()
+	seal_mesh.top_radius = 0.06
+	seal_mesh.bottom_radius = 0.06
+	seal_mesh.height = 0.012
+	seal.mesh = seal_mesh
+	seal.rotation.x = PI * 0.5
+	seal.position = Vector3(0, 0.82, 0.02)
+	var seal_mat := StandardMaterial3D.new()
+	seal_mat.albedo_color = danger
+	seal_mat.roughness = 0.4
+	seal.material_override = seal_mat
+	holder.add_child(seal)
+	var lettering := Label3D.new()
+	lettering.name = "StandeeLettering"
+	lettering.text = str(_props.get("name", requested)).replace(" ", "\n")
+	lettering.font = world_theme.font(true) if world_theme != null else ThemeDB.fallback_font
+	lettering.font_size = 96
+	lettering.pixel_size = 0.0016
+	lettering.modulate = ink
+	lettering.outline_size = 0
+	lettering.width = 300
+	lettering.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lettering.position = Vector3(0, 0.46, 0.018)
+	lettering.shaded = true
+	lettering.set_meta("openui_theme_skip", true)
+	holder.add_child(lettering)
+	_fit_label(lettering, 96, 0.5)
 	_fallback_requested = requested
 
 
 func _cache_mesh_materials(root: Node3D) -> void:
+	_figure_mats.clear()
+	var figure_shader: Variant = _theme_style("figure_shader", null)
+	var eye_color: Color = _theme_style("eye_color", Color("6dff9e"))
 	for mesh_node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh := mesh_node as MeshInstance3D
 		if mesh.mesh == null:
@@ -519,14 +657,48 @@ func _cache_mesh_materials(root: Node3D) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			var active := mesh.get_active_material(surface)
 			if active is StandardMaterial3D:
-				var mat := active.duplicate() as StandardMaterial3D
-				mesh.set_surface_override_material(surface, mat)
+				var source := active as StandardMaterial3D
 				if mesh.name.contains("Eyes"):
-					mat.emission_enabled = true
-					mat.emission = Color("6dff9e")
-					mat.emission_energy_multiplier = 2.5
+					var eyes := source.duplicate() as StandardMaterial3D
+					mesh.set_surface_override_material(surface, eyes)
+					eyes.emission_enabled = true
+					eyes.emission = eye_color
+					eyes.emission_energy_multiplier = 2.5
 					continue
+				if figure_shader is Shader:
+					# The theme's figure shader repaints the stock model (e.g. a painted miniature).
+					var figure := ShaderMaterial.new()
+					figure.shader = figure_shader
+					figure.set_shader_parameter("source_texture", source.albedo_texture)
+					figure.set_shader_parameter("source_tint", source.albedo_color)
+					for key in ["figure_light", "figure_dark", "paint"]:
+						var value: Variant = _theme_style(key, null)
+						if value != null: figure.set_shader_parameter(key, value)
+					mesh.set_surface_override_material(surface, figure)
+					_figure_mats.append(figure)
+					continue
+				var mat := source.duplicate() as StandardMaterial3D
+				mat.set_meta("openui_base_albedo", mat.albedo_color)
+				mesh.set_surface_override_material(surface, mat)
 				_mesh_materials.append(mat)
+
+
+func _sync_tint() -> void:
+	var raw := str(_props.get("tint", "")).strip_edges()
+	var color := Color.from_string(raw, Color.WHITE) if not raw.is_empty() else Color.WHITE
+	for mat in _mesh_materials:
+		var base: Color = mat.get_meta("openui_base_albedo", mat.albedo_color)
+		mat.albedo_color = Color(base.r * color.r, base.g * color.g, base.b * color.b, mat.albedo_color.a)
+	for figure in _figure_mats: figure.set_shader_parameter("tint", color)
+
+
+## Emission flash on both stock and themed figure materials (focus glow, hit flash).
+func _set_figure_flash(color: Color, energy: float) -> void:
+	for mat in _mesh_materials:
+		mat.emission_enabled = energy > 0.0
+		mat.emission = color
+		mat.emission_energy_multiplier = energy
+	for figure in _figure_mats: figure.set_shader_parameter("flash", Color(color, energy))
 
 
 func _setup_animation(model: Node3D) -> void:
@@ -573,15 +745,26 @@ func _on_anim_finished(anim_name: StringName) -> void:
 
 func _sync_health() -> void:
 	var display_name := str(_props.get("name", "Enemy"))
-	if not _fallback_requested.is_empty(): display_name += "\n[unknown: %s]" % _fallback_requested
-	_name_text.text = display_name.substr(0, 42)
-	_fit_label(_name_text, 64, BAR_WIDTH * 1.5)
-	_hp_text.text = "%d / %d" % [_hp, _max_hp]
+	if not _fallback_requested.is_empty(): display_name += "\nunknown model \"%s\" · standee" % _fallback_requested
+	_name_text.text = display_name.substr(0, 64)
+	_fit_label(_name_text, 64, BAR_WIDTH * 1.7)
+	_name_text.position.y = 0.068 + (0.045 if not _fallback_requested.is_empty() else 0.0)
+	var name_width := (_name_text.font if _name_text.font != null else ThemeDB.fallback_font).get_multiline_string_size(_name_text.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _name_text.font_size).x * _name_text.pixel_size
+	var plate_width := maxf(BAR_WIDTH + 0.36, name_width + 0.12)
+	var plate_top := _name_text.position.y + 0.05 + (0.05 if not _fallback_requested.is_empty() else 0.0)
+	var plate_bottom := -0.06
+	_plate.scale = Vector3(plate_width, plate_top - plate_bottom, 1.0)
+	_plate.position = Vector3(0, (plate_top + plate_bottom) * 0.5, -0.002)
+	_hp_text.text = "%d/%d" % [_hp, _max_hp]
+	var lv := int(_props.get("level", 0))
+	_level_text.text = "LV %d" % lv if lv > 0 else ""
 	var ratio := clampf(float(_hp) / float(_max_hp), 0.0, 1.0)
 	var width := BAR_WIDTH * ratio
 	_bar_fill.scale = Vector3(maxf(width, 0.0001), 1.0, 1.0)
-	_bar_fill.position = Vector3(-BAR_WIDTH * 0.5 + width * 0.5, 0, 0)
-	_bar_fill_mat.albedo_color = Color("cb473f").lerp(Color("62c56f"), ratio)
+	_bar_fill.position = Vector3(-BAR_WIDTH * 0.5 + width * 0.5, -0.02, 0.0045)
+	var low := _theme_color("danger", Color("cb473f"))
+	var high: Color = _theme_style("hp_full_color", Color("62c56f"))
+	_bar_fill_mat.albedo_color = Color(low.lerp(high, ratio), _bar_fill_mat.albedo_color.a)
 	_set_wounded(ratio <= 0.5 and _hp > 0)
 
 
@@ -612,15 +795,12 @@ func _hit_reaction() -> void:
 	var knock := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	knock.tween_property(_actor_root, "position", Vector3(0, 0.0, -0.06), 0.08)
 	knock.tween_property(_actor_root, "position", Vector3.ZERO, 0.16)
-	for mat in _mesh_materials:
-		mat.emission_enabled = true
-		mat.emission = Color("ff9d8a")
-		mat.emission_energy_multiplier = 0.9
+	var hit_color := _theme_color("danger", Color("ff9d8a")).lightened(0.35)
+	_set_figure_flash(hit_color, 0.9)
 	var flash_out := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	flash_out.tween_method(func(value: float) -> void:
-		for mat in _mesh_materials:
-			mat.emission_energy_multiplier = value
-	, 0.9, 0.1 if _focused else 0.0, 0.2)
+		_set_figure_flash(hit_color, value)
+	, 0.9, 0.12 if _focused else 0.0, 0.2)
 
 
 func _die() -> void:
@@ -652,7 +832,12 @@ func _set_bar_alpha(alpha: float) -> void:
 		var c2 := mat.albedo_color
 		c2.a = alpha
 		mat.albedo_color = c2
-	for label in [_name_text, _hp_text]:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if alpha >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA
+	var plate_color := _plate_mat.albedo_color
+	plate_color.a = alpha
+	_plate_mat.albedo_color = plate_color
+	_plate_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if alpha >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA
+	for label in [_name_text, _hp_text, _level_text]:
 		label.modulate.a = alpha
 		label.outline_modulate.a = alpha * 0.95
 
@@ -664,7 +849,9 @@ func _set_alpha(alpha: float) -> void:
 		mat.albedo_color = c
 		if alpha >= 1.0:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	_rune_material.set_shader_parameter("strength", 0.28 * alpha)
+	for figure in _figure_mats: figure.set_shader_parameter("fade", alpha)
+	_base.visible = alpha > 0.05 and bool(_theme_style("base", true))
+	_rune_material.set_shader_parameter("strength", float(_theme_style("rune_rest", 0.28)) * alpha)
 
 
 func _on_hit_input(_camera: Camera3D, event: InputEvent, _position: Vector3, _normal: Vector3, _shape_idx: int) -> void:
@@ -698,6 +885,8 @@ func _sync_exports_from_props() -> void:
 	hp = clampi(int(_props.get("hp", hp)), 0, max_hp)
 	scale_amount = maxf(0.2, float(_props.get("scale", scale_amount)))
 	action = _props.get("action", action) if _props.get("action", action) is Dictionary else {}
+	level = maxi(0, int(_props.get("level", level)))
+	tint = str(_props.get("tint", tint)) if _props.get("tint", tint) != null else ""
 	_syncing_exports = false
 
 
@@ -709,4 +898,6 @@ func _props_from_exports() -> Dictionary:
 		"max_hp": max_hp,
 		"scale": scale_amount,
 		"action": action,
+		"level": level,
+		"tint": tint,
 	}

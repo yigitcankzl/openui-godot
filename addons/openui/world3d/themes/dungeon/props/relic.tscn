@@ -1,44 +1,176 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=15 format=3]
 
-[sub_resource type="StandardMaterial3D" id="Material_relic_stone"]
-albedo_color = Color(0.19, 0.27, 0.35, 1)
-metallic = 0.35
-roughness = 0.28
+[sub_resource type="StandardMaterial3D" id="m_gold"]
+albedo_color = Color(0.788, 0.592, 0.227, 1.00)
+metallic = 0.65
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="m_gold_dark"]
+albedo_color = Color(0.541, 0.384, 0.141, 1.00)
+metallic = 0.6
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="m_crystal"]
+albedo_color = Color(0.784, 0.416, 0.118, 1.00)
+roughness = 0.08
+metallic = 0.0
 emission_enabled = true
-emission = Color(0.12, 0.43, 0.62, 1)
-emission_energy_multiplier = 0.8
+emission = Color(1.000, 0.541, 0.165, 1.00)
+emission_energy_multiplier = 0.12
+rim_enabled = true
+rim = 0.6
+rim_tint = 0.2
 
-[sub_resource type="CylinderMesh" id="Mesh_relic_body"]
-top_radius = 0.09
-bottom_radius = 0.14
-height = 0.34
-radial_segments = 6
+[sub_resource type="StandardMaterial3D" id="m_velvet"]
+albedo_color = Color(0.290, 0.082, 0.071, 1.00)
+roughness = 1.0
 
-[sub_resource type="SphereMesh" id="Mesh_relic_rune"]
-radius = 0.07
-height = 0.14
+[sub_resource type="CylinderMesh" id="cushion"]
+top_radius = 0.15
+bottom_radius = 0.16
+height = 0.035
+radial_segments = 32
+
+[sub_resource type="CylinderMesh" id="foot"]
+top_radius = 0.085
+bottom_radius = 0.11
+height = 0.035
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="step"]
+top_radius = 0.05
+bottom_radius = 0.075
+height = 0.03
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="stem"]
+top_radius = 0.022
+bottom_radius = 0.03
+height = 0.08
 radial_segments = 12
 
-[sub_resource type="StandardMaterial3D" id="Material_relic_rune"]
-albedo_color = Color(0.28, 0.83, 0.93, 1)
-emission_enabled = true
-emission = Color(0.17, 0.75, 0.95, 1)
-emission_energy_multiplier = 2.2
+[sub_resource type="SphereMesh" id="knop"]
+radius = 0.04
+height = 0.06
+radial_segments = 12
+rings = 6
 
-[node name="RelicObelisk" type="Node3D"]
+[sub_resource type="CylinderMesh" id="cup"]
+top_radius = 0.07
+bottom_radius = 0.03
+height = 0.05
+radial_segments = 8
 
-[node name="Stone" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mesh_relic_body")
-material_override = SubResource("Material_relic_stone")
-position = Vector3(0, 0.17, 0)
+[sub_resource type="CylinderMesh" id="gem_top"]
+top_radius = 0.0
+bottom_radius = 0.05
+height = 0.13
+radial_segments = 6
 
-[node name="Rune" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mesh_relic_rune")
-material_override = SubResource("Material_relic_rune")
-position = Vector3(0, 0.39, 0)
+[sub_resource type="CylinderMesh" id="gem_low"]
+top_radius = 0.05
+bottom_radius = 0.0
+height = 0.05
+radial_segments = 6
 
-[node name="Light" type="OmniLight3D" parent="."]
-light_color = Color(0.17, 0.75, 0.95, 1)
-light_energy = 0.7
+[sub_resource type="BoxMesh" id="prong"]
+size = Vector3(0.012, 0.1, 0.012)
+
+[sub_resource type="SphereMesh" id="tassel"]
+radius = 0.018
+height = 0.036
+radial_segments = 8
+rings = 4
+
+[node name="Reliquary" type="Node3D"]
+
+[node name="Cushion" type="MeshInstance3D" parent="."]
+mesh = SubResource("cushion")
+material_override = SubResource("m_velvet")
+position = Vector3(0, 0.0175, 0)
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+mesh = SubResource("foot")
+material_override = SubResource("m_gold_dark")
+position = Vector3(0, 0.0525, 0)
+
+[node name="Step" type="MeshInstance3D" parent="."]
+mesh = SubResource("step")
+material_override = SubResource("m_gold")
+position = Vector3(0, 0.085, 0)
+
+[node name="Stem" type="MeshInstance3D" parent="."]
+mesh = SubResource("stem")
+material_override = SubResource("m_gold")
+position = Vector3(0, 0.14, 0)
+
+[node name="Knop" type="MeshInstance3D" parent="."]
+mesh = SubResource("knop")
+material_override = SubResource("m_gold_dark")
+position = Vector3(0, 0.135, 0)
+
+[node name="Cup" type="MeshInstance3D" parent="."]
+mesh = SubResource("cup")
+material_override = SubResource("m_gold")
+position = Vector3(0, 0.205, 0)
+
+[node name="GemLow" type="MeshInstance3D" parent="."]
+mesh = SubResource("gem_low")
+material_override = SubResource("m_crystal")
+position = Vector3(0, 0.235, 0)
+
+[node name="GemTop" type="MeshInstance3D" parent="."]
+mesh = SubResource("gem_top")
+material_override = SubResource("m_crystal")
+position = Vector3(0, 0.325, 0)
+
+[node name="Prong0" type="MeshInstance3D" parent="."]
+mesh = SubResource("prong")
+material_override = SubResource("m_gold")
+position = Vector3(0.0354, 0.27, 0.0354)
+rotation = Vector3(0.1728, 0, 0.1728)
+
+[node name="Prong1" type="MeshInstance3D" parent="."]
+mesh = SubResource("prong")
+material_override = SubResource("m_gold")
+position = Vector3(-0.0354, 0.27, 0.0354)
+rotation = Vector3(0.1728, 0, -0.1728)
+
+[node name="Prong2" type="MeshInstance3D" parent="."]
+mesh = SubResource("prong")
+material_override = SubResource("m_gold")
+position = Vector3(-0.0354, 0.27, -0.0354)
+rotation = Vector3(-0.1728, 0, -0.1728)
+
+[node name="Prong3" type="MeshInstance3D" parent="."]
+mesh = SubResource("prong")
+material_override = SubResource("m_gold")
+position = Vector3(0.0354, 0.27, -0.0354)
+rotation = Vector3(-0.1728, 0, 0.1728)
+
+[node name="Tassel0" type="MeshInstance3D" parent="."]
+mesh = SubResource("tassel")
+material_override = SubResource("m_gold_dark")
+position = Vector3(0.13, 0.03, 0.06)
+
+[node name="Tassel1" type="MeshInstance3D" parent="."]
+mesh = SubResource("tassel")
+material_override = SubResource("m_gold_dark")
+position = Vector3(-0.13, 0.03, 0.06)
+
+[node name="Tassel2" type="MeshInstance3D" parent="."]
+mesh = SubResource("tassel")
+material_override = SubResource("m_gold_dark")
+position = Vector3(0.11, 0.03, -0.09)
+
+[node name="Tassel3" type="MeshInstance3D" parent="."]
+mesh = SubResource("tassel")
+material_override = SubResource("m_gold_dark")
+position = Vector3(-0.11, 0.03, -0.09)
+
+[node name="Glow" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.3, 0.06)
+light_color = Color(1.000, 0.604, 0.259, 1.00)
+light_energy = 0.15
 omni_range = 0.7
-position = Vector3(0, 0.32, 0)
+omni_attenuation = 1.6
