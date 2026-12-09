@@ -11,3 +11,4 @@ export/
 .env
 video/
 tests/evals/out/
+dist/

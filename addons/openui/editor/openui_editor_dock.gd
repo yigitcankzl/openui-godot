@@ -3,6 +3,7 @@ class_name OpenUIEditorDock
 extends VBoxContainer
 
 const RECORDING := "res://addons/openui/editor/recordings/tune_enemies.oui"
+const SCENE_BAKER := preload("res://addons/openui/editor/openui_scene_baker.gd")
 const PERSONA := """## Role: Godot editor tool panels
 You build small tool panels that live in the Godot editor's side dock (about 380 px wide, dark theme). The user selects nodes in the scene and asks for a panel to tune them. Be compact: one Title, then one Card per selected node, no chat prose.
 The request includes "Editor selection" (real nodes with current property values and ranges) and "Scene tree". Use ONLY node paths and property names from there; use the values as literal defaults and the "ranges" as Slider min/max/step.
@@ -18,7 +19,10 @@ var client := OpenUILLMClient.new()
 var session := OpenUISession.new()
 var input := LineEdit.new()
 var send := Button.new()
+var bake := Button.new()
+var keep_live := CheckButton.new()
 var status := Label.new()
+var _save_dialog := EditorFileDialog.new()
 var replay: OpenUIReplayTransport
 var _pill := PanelContainer.new()
 var _canvas := PanelContainer.new()
@@ -64,6 +68,22 @@ func _ready() -> void:
 	send.pressed.connect(func() -> void: _submit(input.text))
 	row.add_child(send)
 	add_child(row)
+	var bake_row := HBoxContainer.new()
+	bake.text = "Bake to scene..."
+	bake.tooltip_text = "Export the current OpenUI render tree as a .tscn with metadata for bindings/actions."
+	bake.pressed.connect(_bake_pressed)
+	bake_row.add_child(bake)
+	keep_live.text = "Keep live"
+	keep_live.tooltip_text = "Save an OpenUILiveView with the current program text instead of a static snapshot."
+	bake_row.add_child(keep_live)
+	add_child(bake_row)
+	_save_dialog.access = EditorFileDialog.ACCESS_RESOURCES
+	_save_dialog.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE
+	_save_dialog.title = "Bake OpenUI Scene"
+	_save_dialog.current_path = "res://openui_baked.tscn"
+	_save_dialog.add_filter("*.tscn ; Godot Scene")
+	_save_dialog.file_selected.connect(_bake_selected)
+	add_child(_save_dialog)
 	client.name = "Client"
 	add_child(client)
 	session.name = "Session"
@@ -116,6 +136,7 @@ func _submit(text: String) -> void:
 func _status_changed(next: String) -> void:
 	_busy = next == "streaming"
 	input.editable = not _busy
+	bake.disabled = _busy
 	if next == "streaming": _set_status("streaming · " + (session.model_name() if replay == null else "replay"))
 	elif next == "idle": _set_status(session.model_name() if replay == null else "replay")
 
@@ -154,3 +175,20 @@ func _apply_editor_colors() -> void:
 	theme_base.background = base.darkened(0.15)
 	view.library.ui_theme = theme_base
 	view.theme = theme_base.build()
+
+
+func _bake_pressed() -> void:
+	if view.rendered_node_count() <= 0:
+		_set_status("nothing to bake", true)
+		return
+	_save_dialog.popup_centered_ratio(0.6)
+
+
+func _bake_selected(path: String) -> void:
+	var output_path := path
+	if not output_path.ends_with(".tscn"): output_path += ".tscn"
+	var result := SCENE_BAKER.save_view_to_path(view, output_path, keep_live.button_pressed)
+	if result.status == "ok":
+		_set_status(("baked live scene · " if keep_live.button_pressed else "baked scene · ") + output_path)
+	else:
+		_set_status("bake failed · %s" % result.status, true)

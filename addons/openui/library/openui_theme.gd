@@ -93,9 +93,9 @@ static func tavern_shop() -> OpenUITheme:
 	result.faint = Color("6e6f6b")
 	result.surface = Color("3a2e22")
 	result.info = Color("e8c66a")
-	result.success = Color("91aa79")
+	result.success = Color("b7df86")
 	result.warning = Color("e8c66a")
-	result.danger = Color("d9776b")
+	result.danger = Color("ff9a85")
 	result.chart1 = Color("b08a3e")
 	result.radius = 3.0
 	result.gap = 6

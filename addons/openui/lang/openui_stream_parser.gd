@@ -17,6 +17,19 @@ var _result: Dictionary = {}
 var _include_provenance := false
 var _initial_state: Dictionary = {}
 var _has_initial_state := false
+# Incremental source cleaning: lines that ended with "\n" are comment-stripped once and kept in `_done`
+# (no trailing newline; blank lines wait in `_blank_pending` until content follows, because the batch
+# cleaner strips trailing whitespace). Only the unfinished last line is cleaned again on each push.
+# Fenced input (```) falls back to cleaning the whole buffer every time.
+var _fenced := false
+var _raw_commit := 0
+var _quote := ""
+var _done := ""
+var _blank_pending := 0
+var _new_statements: Array[Dictionary] = []
+var _new_completed: Array[String] = []
+var _pending_statement: Dictionary = {}
+var _pending_source := ""
 
 
 func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provenance := false) -> void:
@@ -32,12 +45,13 @@ func push(chunk: String) -> Dictionary:
 	if not _has_initial_state:
 		_initial_state = _program.state.duplicate(true)
 		_has_initial_state = true
+	var before := _buffer.length()
 	_buffer += chunk
-	_refresh()
+	_refresh(before)
 	_scan_completed()
 	var pending := _cleaned.substr(_completed_end).strip_edges()
-	var source_lines: Array[String] = []
-	for id in _order: source_lines.append(_completed[id])
+	var pending_statement: Dictionary = {}
+	var incomplete := false
 	if not pending.is_empty():
 		var closed := OpenUILexer.auto_close(pending)
 		var parsed := OpenUIParser.parse(pending)
@@ -46,10 +60,26 @@ func push(chunk: String) -> Dictionary:
 		# value would freeze as the default, so it waits for its newline or end().
 		var partial_state: bool = pending.begins_with("$")
 		if not partial_state and not (closed.incomplete and _completed.has(pending_id)):
-			source_lines.append(pending)
-	_result = _program.parse("\n".join(source_lines))
+			# Same statements as parsing completed + pending text joined by newlines: pending adds at most one.
+			if not parsed.statements.is_empty(): pending_statement = parsed.statements[parsed.statements.size() - 1]
+			incomplete = closed.incomplete
+			_pending_source = pending
+	_pending_statement = pending_statement
+	if _order.is_empty() and pending_statement.is_empty(): incomplete = true # an empty program is incomplete
+	var committed := _new_statements
+	_new_statements = []
+	_result = _program.update_stream(committed, pending_statement, _pending_source, incomplete)
 	_remove_end_only_errors()
 	return _result
+
+
+## The program text a batch parse would need to reproduce the last push() result (completed statements
+## in order, then the pending tail). For tests.
+func source_text() -> String:
+	var lines: Array[String] = []
+	for id in _order: lines.append(_completed[id])
+	if not _pending_statement.is_empty(): lines.append(_pending_source)
+	return "\n".join(lines)
 
 
 func end() -> Dictionary:
@@ -77,13 +107,82 @@ func completed_ids() -> Array[String]:
 	return _order.duplicate()
 
 
-func _refresh() -> void:
-	var next := OpenUILexer.preprocess(_buffer)
-	if not next.begins_with(_cleaned.substr(0, _completed_end)):
-		_completed_end = 0
-		_completed.clear()
-		_order.clear()
-	_cleaned = next
+## IDs completed since the previous call (each id is reported once per stream).
+func take_new_completed_ids() -> Array[String]:
+	var ids := _new_completed
+	_new_completed = []
+	return ids
+
+
+func _refresh(before: int) -> void:
+	if not _fenced and _buffer.find("```", maxi(0, before - 2)) >= 0:
+		_fenced = true
+	if _fenced:
+		var next := OpenUILexer.preprocess(_buffer)
+		if not next.begins_with(_cleaned.substr(0, _completed_end)):
+			_completed_end = 0
+			_completed.clear()
+			_order.clear()
+			_new_statements.clear()
+			_new_completed.clear()
+			_program.clear_statements()
+		_cleaned = next
+		return
+	var tail := _buffer.substr(_raw_commit)
+	var lines := tail.split("\n", true)
+	var quote := _quote
+	var committed_quote := _quote
+	var committed_text := _done
+	var blank := _blank_pending
+	var offset := 0
+	var last := lines.size() - 1
+	var partial := ""
+	for index in lines.size():
+		var cleaned := _clean_line(lines[index], quote)
+		quote = cleaned.quote
+		var text: String = cleaned.text
+		if index < last:
+			committed_quote = quote
+			offset += lines[index].length() + 1
+			if committed_text.is_empty():
+				if text.is_empty(): continue
+				committed_text = text.strip_edges(true, false)
+			elif text.is_empty():
+				blank += 1
+			else:
+				committed_text += "\n".repeat(blank + 1) + text
+				blank = 0
+		else:
+			partial = text
+	_raw_commit += offset
+	if offset > 0:
+		_done = committed_text
+		_blank_pending = blank
+		_quote = committed_quote
+	# The quote state after the unfinished line must not persist: that line is cleaned again next push.
+	if partial.is_empty():
+		_cleaned = _done
+	elif _done.is_empty():
+		_cleaned = partial.strip_edges(true, false)
+	else:
+		_cleaned = _done + "\n".repeat(_blank_pending + 1) + partial
+
+
+## Mirrors one iteration of OpenUILexer._strip_comments with the string state carried across lines.
+func _clean_line(line: String, quote: String) -> Dictionary:
+	var cut := line.length()
+	var i := 0
+	while i < cut:
+		var c := line[i]
+		if not quote.is_empty():
+			if c == "\\": i += 1
+			elif c == quote: quote = ""
+		elif c == "\"" or c == "'": quote = c
+		elif c == "#" or (c == "/" and i + 1 < line.length() and line[i + 1] == "/"):
+			cut = i
+			break
+		i += 1
+	return {"text": line.substr(0, cut).strip_edges(false, true), "quote": quote}
 
 
 func _scan_completed() -> void:
@@ -125,8 +224,11 @@ func _cache_statement(source: String) -> void:
 	if source.is_empty(): return
 	var parsed := OpenUIParser.parse(source)
 	for statement in parsed.statements:
-		if not _completed.has(statement.id): _order.append(statement.id)
+		if not _completed.has(statement.id):
+			_order.append(statement.id)
+			_new_completed.append(statement.id)
 		_completed[statement.id] = source
+		_new_statements.append(statement)
 
 
 func _remove_end_only_errors() -> void:
@@ -144,6 +246,15 @@ func _reset() -> void:
 	_order.clear()
 	_result.clear()
 	_ended = false
+	_fenced = false
+	_raw_commit = 0
+	_quote = ""
+	_done = ""
+	_blank_pending = 0
+	_new_statements.clear()
+	_new_completed.clear()
+	_pending_statement = {}
+	_pending_source = ""
 	_initial_state.clear()
 	_has_initial_state = false
 	_program = OpenUIProgram.new(_spec, _functions, _include_provenance)

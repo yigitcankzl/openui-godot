@@ -52,7 +52,8 @@ func setup(quad_size: Vector2, pixel_size: Vector2i, persona: String, state: Tav
 	viewport.add_child(backing)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 28)
+	var content_margin := 20 if style_preset == "tavern_shop" else 28
+	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, content_margin)
 	viewport.add_child(margin)
 	view = OpenUIView.new()
 	view.library = OpenUIComponentRegistry.from_file(GAME_SPEC)

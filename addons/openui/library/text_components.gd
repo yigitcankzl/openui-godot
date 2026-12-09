@@ -15,9 +15,9 @@ class BadgeControl:
 	var icon := TextureRect.new()
 	var label := Label.new()
 	func _init() -> void:
-		box.name = "Content"; box.add_theme_constant_override("separation", 5); add_child(box)
+		box.name = "Content"; box.add_theme_constant_override("separation", 5); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_child(box)
 		icon.custom_minimum_size = Vector2(14, 14); icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.name = "Icon"; box.add_child(icon)
-		label.name = "Label"; box.add_child(label)
+		label.name = "Label"; label.autowrap_mode = TextServer.AUTOWRAP_OFF; label.size_flags_horizontal = Control.SIZE_EXPAND_FILL; label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; box.add_child(label)
 
 
 static func supports(type_name: String) -> bool:

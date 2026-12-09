@@ -85,6 +85,7 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- world
 
 func _build_environment() -> void:
+	_configure_shadows()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("17152a")
@@ -192,6 +193,14 @@ func _flat(color: Color, rough := 0.8) -> StandardMaterial3D:
 	return material
 
 
+func _configure_shadows() -> void:
+	# A larger atlas and soft filtering prevent the blocky candle shadows that
+	# show up on the rug and tablecloth in the 1080p hero frame.
+	ProjectSettings.set_setting("rendering/lights_and_shadows/positional_shadow/atlas_size", 4096)
+	ProjectSettings.set_setting("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality", 2)
+	ProjectSettings.set_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", 2)
+
+
 func _paint_model(root: Node3D, color: Color) -> void:
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).material_override = _flat(color, 0.92)
@@ -233,12 +242,12 @@ func _build_furniture() -> void:
 	_model("crates_stacked", Vector3(-5.0, 0.15, -3.9), -0.2, 0.72, Vector3(0.9, 0.9, 0.9))
 	# Dining tables, candles, mugs and benches.
 	for table_position: Vector3 in [Vector3(-1.8, 0, 1.2), Vector3(1.5, 0, 1.75), Vector3(-3.7, 0, 2.95)]:
-		_model("table_medium_tablecloth_decorated_B", table_position, 0.08, 1.0, Vector3(1.5, 1.0, 1.2))
-		_model("candle_lit", table_position + Vector3(-0.16, 0.95, -0.08), 0.0, 0.32)
-		_model("mug_full", table_position + Vector3(0.26, 0.96, 0.08), 0.6, 0.15)
+		_dining_table(table_position)
+		_model("candle_lit", table_position + Vector3(-0.13, 0.76, -0.06), 0.0, 0.24)
+		_model("mug_full", table_position + Vector3(0.2, 0.77, 0.06), 0.6, 0.10)
 		for k in 2:
 			var side := -1.0 if k == 0 else 1.0
-			_model("chair", table_position + Vector3(side * 1.0, 0, 0.05), side * PI * 0.5, 0.85, Vector3(0.55, 0.8, 0.55))
+			_model("chair", table_position + Vector3(side * 0.82, 0, 0.05), side * PI * 0.5, 0.70, Vector3(0.5, 0.7, 0.5))
 	# Barrels and a keg cluster the corners.
 	for p: Vector3 in [Vector3(-5.4, 0, 4.2), Vector3(-4.6, 0, 4.4), Vector3(-5.5, 0, 3.3), Vector3(5.4, 0, 3.8), Vector3(5.5, 0, 2.9)]:
 		_model("barrel_large", p, randf() * TAU, 0.82, Vector3(0.75, 0.95, 0.75))
@@ -251,6 +260,28 @@ func _build_furniture() -> void:
 	_box(Vector3(-4.55, 1.0, -4.5), Vector3(1.18, 1.0, 0.08), soot, false)
 	_box(Vector3(-4.55, 0.22, -4.38), Vector3(1.1, 0.16, 0.34), _flat(Color("613641"), 0.9), false)
 	_model("torch_mounted", Vector3(-4.55, 1.0, -4.36), PI, 0.72)
+
+
+func _dining_table(at: Vector3) -> void:
+	# The imported decorated table bakes oversized plates into one mesh. A
+	# simple cloth-topped table leaves the same warm KayKit palette while making
+	# the mugs and candle read as believable props beside a character.
+	var wood := _flat(Color("6a3b28"), 0.88)
+	var cloth := _flat(Color("b58b60"), 0.94)
+	_box(at + Vector3(0, 0.84, 0), Vector3(2.15, 0.16, 1.28), wood, true)
+	_box(at + Vector3(0, 0.94, 0), Vector3(2.05, 0.035, 1.2), cloth, false)
+	var plate := MeshInstance3D.new()
+	var plate_mesh := CylinderMesh.new()
+	plate_mesh.top_radius = 0.22
+	plate_mesh.bottom_radius = 0.22
+	plate_mesh.height = 0.025
+	plate_mesh.radial_segments = 20
+	plate.mesh = plate_mesh
+	plate.material_override = _flat(Color("d7c49b"), 0.9)
+	plate.position = at + Vector3(-0.28, 0.98, -0.10)
+	add_child(plate)
+	for x in [-0.82, 0.82]:
+		for z in [-0.43, 0.43]: _box(at + Vector3(x, 0.39, z), Vector3(0.14, 0.78, 0.14), wood, false)
 
 
 func _build_lights() -> void:
@@ -268,6 +299,8 @@ func _build_lights() -> void:
 		light.omni_attenuation = 1.4
 		light.position = Vector3(p.x, 2.7, p.z)
 		light.shadow_enabled = light_index < 2
+		light.shadow_bias = 0.08
+		light.shadow_normal_bias = 1.0
 		add_child(light)
 		_flicker_lights.append({"light": light, "origin": light.position, "phase": light_index * 1.71, "energy": light.light_energy})
 		light_index += 1
@@ -385,7 +418,7 @@ func _build_npcs_and_surfaces() -> void:
 	shop = TavernSurface.new()
 	shop.name = "ShopSign"
 	add_child(shop)
-	shop.setup(Vector2(1.5, 1.05), Vector2i(960, 672), TavernTools.BROM_PERSONA, state, force_replay, "tavern_shop")
+	shop.setup(Vector2(1.72, 1.2), Vector2i(1100, 770), TavernTools.BROM_PERSONA, state, force_replay, "tavern_shop")
 	shop.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-14.0)), Vector3(3.0, 1.62, -2.42))
 	shop.show_program(WELCOME % ["Brom's Forge", "Ask Brom what he has for sale. Press E next to him."])
 	shop.recordings = [
@@ -394,11 +427,11 @@ func _build_npcs_and_surfaces() -> void:
 		{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin", "much"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui", "patch": "res://examples/tavern_3d/recordings/brom_followup_afford.oui"},
 		{"match": ["chest", "loot"], "file": "res://examples/tavern_3d/recordings/brom_chest.oui"},
 	]
-	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _flat(Color("5a3540"), 0.9), false)
+	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.84, 1.32, 0.06), _flat(Color("5a3540"), 0.9), false)
 	frame.rotation.x = deg_to_rad(-14.0)
 	_box(Vector3(3.0, 1.2, -2.48), Vector3(0.14, 0.34, 0.08), _flat(Color("a26c43"), 0.9), false)
 	brom = TavernNPC.make("Brom", "Blacksmith", "brom")
-	brom.position = Vector3(4.45, 0.0, -3.45)
+	brom.position = Vector3(4.92, 0.0, -3.18)
 	brom.surface = shop
 	add_child(brom)
 	_collider(brom.position + Vector3(0, 0.9, 0), Vector3(0.8, 1.8, 0.8))
@@ -475,6 +508,7 @@ func _interact() -> void:
 
 func begin_talk(npc: TavernNPC) -> void:
 	_talk_npc = npc
+	_xray.set_panel_side(npc == mara)
 	_xray.set_view(npc.surface.view)
 	_xray.set_active(true)
 	player.frozen = true
@@ -508,6 +542,7 @@ func say(message: String) -> bool:
 
 
 func talk_to(npc: TavernNPC, message: String) -> bool:
+	_xray.set_panel_side(npc == mara)
 	_xray.set_view(npc.surface.view)
 	_xray.set_active(true)
 	return npc.surface.ask(message)

@@ -16,7 +16,7 @@ func _run() -> void:
 	scene.force_replay = true
 	root.add_child(scene)
 	for i in 4: await process_frame
-	_check(scene.board.pixels.x == 720 and scene.shop.pixels.x == 960, "surface resolution")
+	_check(scene.board.pixels.x == 720 and scene.shop.pixels.x == 1100, "surface resolution")
 	_check(scene.board.view.library.ui_theme.preset_name == "tavern_board", "board preset")
 	_check(scene.shop.view.library.ui_theme.preset_name == "tavern_shop", "shop preset")
 	_check(scene.board.view.library.ui_theme.body_font != null and scene.shop.view.library.ui_theme.body_font != null, "theme fonts")
@@ -49,7 +49,7 @@ func _run() -> void:
 	coin.queue_free()
 	await process_frame
 	if _failure.is_empty():
-		print("tavern style: OK (board 720px, shop 960px, low emission, themed feedback)")
+		print("tavern style: OK (board 720px, shop 1100px, low emission, themed feedback)")
 		quit()
 	else:
 		print("tavern style: FAIL " + _failure)

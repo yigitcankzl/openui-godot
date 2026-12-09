@@ -25,17 +25,9 @@ Live-model eval: **40% clean renders** in the final bounded run; see [docs/EVALS
 ## Quick start
 
 ```gdscript
-extends Control
-
-func _ready() -> void:
-	var view := OpenUIView.new()
-	add_child(view)
-	view.register_tool("get_gold", func(_args: Dictionary) -> Variant: return {"gold": 120})
-	view.action.connect(func(event: Dictionary) -> void: print(event))
-	# Chunks can arrive in any split; here they are fed by hand instead of a model.
-	view.push('root = Col([title, coins])\ntitle = Title("Shop", "xl")\n')
-	view.push('coins = Text("Gold: " + gold.gold)\ngold = Query("get_gold", {}, {gold: 0})\n')
-	view.end_stream()
+var view := preload("res://addons/openui/runtime/openui_view.gd").new()
+add_child(view)
+view.set_program('root = Text("Hello from OpenUI")')
 ```
 
 For a model-driven screen add `OpenUILLMClient` + `OpenUISession`: `session.bind(view, client)`, `session.register_tool(...)`, then `session.ask("a blacksmith shop")`. The session builds the system prompt, streams chunks into the view with `push`, and sends `@ToAssistant` button actions back as follow-up questions.
@@ -58,9 +50,9 @@ All examples work with no network and no key: when no LLM is configured they rep
 
 The addon has been dropped into three pinned Godot games. Each integration keeps the original game scene and adds a small host bridge plus an offline `.oui` replay:
 
-- [Godot TPS demo](examples/integrations/tps-demo/README.md) — in-world armory terminal; 152 integration lines + 3 patched gameplay lines. [Screenshot](docs/shots/game-tps-demo-terminal.png)
-- [GDQuest Open RPG](examples/integrations/godot-open-rpg/README.md) — Smith shop bound to the real inventory resource; 77 integration lines. [Screenshot](docs/shots/game-godot-open-rpg-shop.png)
-- [Kenney Starter Kit City Builder](examples/integrations/Starter-Kit-City-Builder/README.md) — advisor cards select the real Builder preview; 76 integration lines. [Screenshot](docs/shots/game-Starter-Kit-City-Builder-advisor.png)
+- [Godot TPS demo](examples/integrations/tps-demo/README.md) — in-world armory terminal; 237 integration lines + 3 patched gameplay lines. [Before](docs/shots/game-tps-demo-before.png) · [After](docs/shots/game-tps-demo-after.png)
+- [GDQuest Open RPG](examples/integrations/godot-open-rpg/README.md) — Smith shop bound to the real inventory resource; 177 integration lines. [Before](docs/shots/game-godot-open-rpg-before.png) · [After](docs/shots/game-godot-open-rpg-after.png)
+- [Kenney Starter Kit City Builder](examples/integrations/Starter-Kit-City-Builder/README.md) — advisor cards select the real Builder preview; 198 integration lines. [Before](docs/shots/game-Starter-Kit-City-Builder-before.png) · [After](docs/shots/game-Starter-Kit-City-Builder-after.png)
 
 Run `tools/games/setup.sh <name>` to clone the exact upstream commit outside this repository, copy `addons/openui`, apply the small scene patch, and install the integration files.
 
@@ -88,13 +80,13 @@ $GODOT --headless --path . -s tests/stream_fuzz.gd
 # stream fuzz: 12640 streams, 0 mismatches (1750 recovery cases)
 ```
 
-Benchmark (`tools/bench.gd`, full table in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): 20 / 200 / 2000 statements parse in ~4 / ~25 / ~300 ms and parse + render in ~5 / ~45 / ~700 ms. Each streamed update re-evaluates the whole program (~2 / ~15 / ~200 ms per chunk), so very large streams (thousands of statements) are the known limit.
+Benchmark (`tools/bench.gd`; tables with the pre-change baseline and what is still not incremental in [docs/BENCH.md](docs/BENCH.md); shared 16-thread Ryzen 9 7940HS, headless): streaming cost no longer grows with the program already received. In a 2,000-statement program a 12-character update now costs about 5 ms (about 1.3 ms when the program is a short root of 20-row sections) where it used to cost 150-210 ms, a 64-character chunk through the stream parser takes 0.3 / 0.6 / 4.3 ms at 20 / 200 / 2,000 statements against 1 / 9 / 108 ms for a from-scratch re-parse, and no update after the root statement evaluates more than 3 statements or visits more than 2 nodes. Completed statements are parsed once, only new or changed statements and the statements that depend on them (references, `$state`, Query results) are evaluated again, and `OpenUIView` reconciles only the changed subtrees. Not incremental: a long statement is re-parsed while it is the pending tail (the benchmark's 18 KB root line costs up to 50 ms per update while it streams), re-evaluating a statement costs time proportional to its own child list, and `end_stream()` does one full batch parse and reconcile (about 230 ms at 2,000 statements) so a stream always ends on exactly the batch result. Run the benchmark with `nice -n 10`; the machine is shared, so single numbers vary by about 30%.
 
-The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
+The L1/L2 fixtures come from the OpenUI repository. Incremental evaluation and reconcile are checked against from-scratch parsing and rendering at every push (`tests/incremental_equiv.gd`, `tests/incremental_view.gd`). Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
 
 ## Streaming notes
 
-- Incremental lexer and parser: partial tokens, unclosed brackets and unresolved references are tolerated mid-stream; `end_stream()` finalizes.
+- Incremental lexer, parser and evaluator: partial tokens, unclosed brackets and unresolved references are tolerated mid-stream; completed statements are never parsed or evaluated again unless something they depend on changes; `end_stream()` finalizes with one batch parse.
 - Components are keyed by their statement path. A chunk that changes one value updates that node; siblings keep their node, focus and scroll.
 - Half-streamed props never reach state. Input defaults are captured only when the program is complete.
 - Newly created nodes fade in over ~0.12 s (`reveal_pacing`, off under `reduced_motion`), so cards arrive instead of popping.

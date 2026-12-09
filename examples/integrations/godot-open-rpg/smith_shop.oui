@@ -1,10 +1,10 @@
 root = Col([
-  Title("SMITH // PARTY SHOP", "xl"),
-  DialogueLine("Smith", "A good adventurer knows what the party already carries. What can I fetch for you?"),
-  Row([Badge("TOWN FORGE", "info"), Text("Coins in pouch", "sm", "muted")], 8),
-  Card([Title("RUBY WAND", "lg"), Text("A bright ember wand for the next encounter.", "md"), Text("3 coins · owned: ", "sm", "muted"), Button("BUY RUBY WAND", Action([@Run(buyRed), @Run(inventory)]), "solid", "primary", "md", "wand", false, true)], "soft", 10, 16),
-  Card([Title("AZURE WAND", "lg"), Text("A cool blue wand, ready for the party.", "md"), Text("3 coins · owned: ", "sm", "muted"), Button("BUY AZURE WAND", Action([@Run(buyBlue), @Run(inventory)]), "outline", "primary", "md", "wand", false, true)], "soft", 10, 16),
-  Text("The buttons call the host Inventory resource; the game's existing inventory bar reacts to its item_changed signal.", "sm", "muted")
+  Title("SMITH // PARTY SHOP", "lg"),
+  DialogueLine("Smith", "The forge is hot. Tell me what the party needs right now."),
+  Row([Badge("TOWN FORGE", "info"), Badge("COINS " + inventory.coins, "warning"), Text("Inventory is live", "sm", "muted")], 2),
+  Card([Title("RUBY WAND", "md"), Text("A bright ember wand for your next clash.", "sm"), Text("3 coins · owned " + inventory.red_wand, "sm", "muted"), Button("BUY RUBY WAND", Action([@Run(buyRed), @Run(inventory)]), "solid", "primary", "md", "wand", false, true)], "soft", 8, 10),
+  Card([Title("AZURE WAND", "md"), Text("A cool focus wand for support magic.", "sm"), Text("3 coins · owned " + inventory.blue_wand, "sm", "muted"), Button("BUY AZURE WAND", Action([@Run(buyBlue), @Run(inventory)]), "outline", "primary", "md", "wand", false, true)], "soft", 8, 10),
+  Text("Buy updates Inventory.restore(), then the game HUD refreshes through item_changed.", "sm", "muted")
 ])
 
 inventory = Query("get_inventory", {}, {coins: 20, red_wand: 0, blue_wand: 0, green_wand: 0})

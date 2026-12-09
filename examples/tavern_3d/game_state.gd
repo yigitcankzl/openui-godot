@@ -38,7 +38,7 @@ const INVENTORY_SLOTS := 12
 var gold := START_GOLD
 var hp := 72
 var max_hp := 100
-var inventory: Array[Dictionary] = [{"id": "rusty_dagger", "name": "Rusty Dagger", "icon": "sword", "slot": 0, "count": 1, "rarity": "common"}]
+var inventory: Array[Dictionary] = [{"id": "rusty_dagger", "name": "Rusty Dagger", "icon": "dagger", "slot": 0, "count": 1, "rarity": "common"}]
 var loot_left: Array[Dictionary] = []
 var active_quests: Array[Dictionary] = []
 
@@ -46,7 +46,7 @@ var active_quests: Array[Dictionary] = []
 func reset() -> void:
 	gold = START_GOLD
 	hp = 72
-	inventory = [{"id": "rusty_dagger", "name": "Rusty Dagger", "icon": "sword", "slot": 0, "count": 1, "rarity": "common"}]
+	inventory = [{"id": "rusty_dagger", "name": "Rusty Dagger", "icon": "dagger", "slot": 0, "count": 1, "rarity": "common"}]
 	loot_left.clear()
 	for entry in LOOT_POOL: loot_left.append(entry.duplicate())
 	active_quests.clear()
