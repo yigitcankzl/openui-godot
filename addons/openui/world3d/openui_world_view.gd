@@ -10,6 +10,8 @@ signal statement_completed(id: String)
 signal source_changed(text: String)
 
 const WORLD_SPEC := "res://addons/openui/library/world.spec.json"
+const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
+const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
@@ -37,6 +39,7 @@ var _query_tokens: Dictionary = {}
 var _query_timers: Dictionary = {}
 var _emitted_completed: Dictionary = {}
 var _fallback_anchor_name := "table"
+var _base_library_spec: Dictionary = {}
 
 
 func _ready() -> void:
@@ -45,7 +48,9 @@ func _ready() -> void:
 
 func _ensure_ready() -> void:
 	if _mount != null: return
+	WORLD_ASSET_BUNDLE.ensure_legacy_assets()
 	if library == null: library = OpenUIComponentRegistry.from_file(WORLD_SPEC)
+	_refresh_library_spec()
 	_mount = Node3D.new()
 	_mount.name = "OpenUIWorldContent"
 	add_child(_mount)
@@ -151,6 +156,26 @@ func register_asset(key: String, resource: Resource) -> void:
 	_components.register_asset(key, resource)
 
 
+## Register a host-provided world part. script_or_scene accepts a GDScript, PackedScene, or loadable path.
+func register_part(name: String, script_or_scene: Variant, schema: Dictionary) -> bool:
+	_ensure_ready()
+	var registered := _components.register_part(name, script_or_scene, schema)
+	if not registered:
+		return false
+	_refresh_library_spec()
+	# Keep the rendered scene in sync if parts are registered after an initial program.
+	if not _streaming and not _source.is_empty():
+		set_program(_source)
+	return true
+
+
+func library_prompt() -> String:
+	_ensure_ready()
+	var base := FileAccess.get_file_as_string(WORLD_PROMPT)
+	var addendum := _components.prompt_addendum().strip_edges()
+	return base if addendum.is_empty() else base + "\n\n" + addendum + "\n"
+
+
 func register_tool(tool_name: String, implementation: Callable) -> void:
 	_tools[tool_name] = implementation
 	_query_args.clear()
@@ -198,6 +223,14 @@ func _emit_completed(ids: Array) -> void:
 
 func _capture_defaults() -> void:
 	if _state_defaults.is_empty() and _program != null: _state_defaults = _program.state.duplicate(true)
+
+
+func _refresh_library_spec() -> void:
+	if library == null:
+		return
+	if _base_library_spec.is_empty():
+		_base_library_spec = library.spec.duplicate(true)
+	library.spec = _components.extend_spec(_base_library_spec)
 
 
 func _reconcile(root_value: Variant, final := false) -> void:
