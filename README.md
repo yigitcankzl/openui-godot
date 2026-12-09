@@ -93,7 +93,7 @@ flowchart LR
 |---|---|
 | OpenUI L1 / L2 conformance fixtures | **59/59** and **12/12** |
 | Intelligent UI components / functions | all 50 / 59 implemented; 46 / 55 full ([docs/COVERAGE.md](docs/COVERAGE.md)) |
-| Streaming vs batch fuzz | 12,640 random-split streams, 0 mismatches (1,750 recovery cases) |
+| Streaming vs batch fuzz | 13,760 random-split streams, 0 mismatches (1,820 recovery cases) |
 | Incremental benchmark, 2,000-statement program, 12-character updates | p50 **5.2 ms**, p95 **31.8 ms**, max 43 ms ([docs/BENCH.md](docs/BENCH.md)) |
 | Live-model eval, 55 sequential calls | 55/55 usable renders, 42/55 strictly clean (76%) ([docs/EVALS.md](docs/EVALS.md)) |
 | React vs Godot renderer parity | [docs/PARITY.md](docs/PARITY.md) |
