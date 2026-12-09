@@ -17,7 +17,7 @@ var _hp_label := Label.new()
 
 
 func _ready() -> void:
-	var stage := PreviewStage.build(self, {"dof": true, "shelves": false})
+	var stage := PreviewStage.build(self, {"dof": false, "shelves": false})
 	camera = stage.camera as Camera3D
 	PreviewStage.frame(camera, Vector3(0.0, 1.03, -0.34), 3.25, 16.0, 0.0, 48.0)
 	_pitch = camera.rotation.x
