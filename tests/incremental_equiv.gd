@@ -88,6 +88,13 @@ func _extra_programs() -> Array[String]:
 		'$mode = "a"\nroot = Col([Text($mode == "a" ? "is a" : "other", "body"), Input("n", $mode, "t"), missing])\n$extra = 5\nmissing = Text("now")\n',
 		'root = Stack([card])\n\n\ncard = Card([Text("multi\nline # string"), Text(\'single\')])\n// trailing\n',
 		'   \n  root = Col([t])\n\nt = Text("lead")  \n\n',
+		# Fenced, CRLF, unclosed and malformed model output.
+		'Here is the UI:\n```openui\nroot = Col([a, b])\na = Text("fenced")\n```\nb = Text("outside")\nThanks!',
+		'```\nroot = Col([Text("unclosed fence")])',
+		'root = Col([title])\r\ntitle = Text("CRLF")  // c\r\n# x\r\n',
+		'root = Col([Text("ok"), Text("truncated")',
+		'root = Col([known, mystery])\nknown = Text("still here")\nmystery = MadeUpWidget({oops: true})',
+		'root = first\nfirst = Text("old")\nfirst = Text("later wins")',
 	]
 
 

@@ -48,6 +48,7 @@ var _pending_id := ""
 # The batch evaluator leaves the last `$state` statement as the current one when state defaults are done.
 var _state_tag := ""
 var _state_ids: Array[String] = []
+var _fresh_states: Dictionary = {} # $names mentioned by statements installed since the last evaluation
 var _runtime_ids: Dictionary = {} # Query/Mutation statements are always roots for orphan detection
 var _pending_replaced: Dictionary = {}
 var _pending_source := ""
@@ -63,7 +64,7 @@ func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provena
 func parse(text: String) -> Dictionary:
 	var parsed := OpenUIParser.parse(text)
 	clear_statements()
-	for statement in parsed.statements: _put_statement(statement)
+	for statement in parsed.statements: _put_statement(statement, false) # nothing is cached yet
 	_state_tag = ""
 	for statement in parsed.statements:
 		if statement.kind == "state": _state_tag = statement.id
@@ -129,7 +130,7 @@ func _revert_pending() -> void:
 	_pending_replaced = {}
 
 
-func _put_statement(statement: Dictionary) -> void:
+func _put_statement(statement: Dictionary, invalidate := true) -> void:
 	var id: String = statement.id
 	if _statements.has(id): _unregister(id)
 	else:
@@ -148,7 +149,8 @@ func _put_statement(statement: Dictionary) -> void:
 	for name in states:
 		if not _state_dependents.has(name): _state_dependents[name] = {}
 		_state_dependents[name][id] = true
-	_invalidate(id)
+	_fresh_states.merge(states)
+	if invalidate: _invalidate(id)
 
 
 func _unregister(id: String) -> void:
@@ -235,9 +237,8 @@ func merge(existing: String, patch: String) -> Dictionary:
 
 
 func _initialize_state(statements: Array) -> void:
-	var all_states := {}
-	for statement in statements:
-		OpenUIParser.collect_refs(statement.expr, {}, all_states)
+	var all_states := _fresh_states
+	_fresh_states = {}
 	for statement in statements:
 		if statement.kind != "state": continue
 		_current_statement = statement.id
