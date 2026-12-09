@@ -1,4 +1,5 @@
 .godot/
+*.import
 .home/
 tools/godot
 tools/node_modules/

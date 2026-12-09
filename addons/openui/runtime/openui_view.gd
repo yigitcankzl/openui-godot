@@ -150,6 +150,10 @@ func state_snapshot() -> Dictionary:
 	return _program.state.duplicate(true) if _program != null else {}
 
 
+func program_text() -> String:
+	return _source
+
+
 func set_theme_preset(preset_name: String) -> void:
 	_theme_preset = preset_name if preset_name == "parchment" else "default_dark"
 	_apply_theme_preset()
