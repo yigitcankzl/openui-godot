@@ -37,6 +37,7 @@ const lock = () => page.evaluate(() => String(document.pointerLockElement && doc
 const shot = async (name) => { await page.screenshot({ path: `${out}/${name}.png` }); console.log("shot", name); };
 const t0 = Date.now();
 if (mock) await page.addInitScript(() => { window.OPENUI_WEB_PROXY = "http://localhost:8799/v1"; });
+await page.addInitScript(() => { window.OPENUI_TEST = true; });
 await page.addInitScript(() => {
   window.__frames = 0; window.__mm = [];
   document.addEventListener("mousemove", (e) => window.__mm.push([Math.round(performance.now()), e.movementX, e.movementY, !!document.pointerLockElement]), true);
@@ -63,14 +64,20 @@ const cx = Number(process.env.VW || 1280) / 2, cy = Number(process.env.VH || 720
 await page.mouse.move(cx, cy);
 await page.mouse.move(cx - Number(process.env.TURN0 || 124), cy, { steps: 4 });
 await sleep(300);
-for (const step of (process.env.WALK || "W:1200").split(",")) {
+for (const step of (process.env.WALK || "W:600").split(",")) {
   const [key, ms] = step.split(":");
   await page.keyboard.down(key); await sleep(Number(ms)); await page.keyboard.up(key);
 }
 await sleep(500);
 await shot("web-3-walk");
 console.log("pointer lock after walk:", await lock());
+const state = () => page.evaluate(() => window.OPENUI_STATE || {});
+for (let i = 0; i < 12 && !(await state()).hint; i++) {
+  await page.keyboard.down("w"); await sleep(Number(process.env.STEP_MS || 300)); await page.keyboard.up("w"); await sleep(Number(process.env.STEP_WAIT || 600));
+}
+console.log("hint visible:", (await state()).hint);
 await page.keyboard.press("e");
+await page.waitForFunction(() => window.OPENUI_STATE && window.OPENUI_STATE.talking, null, { timeout: 30000 });
 await sleep(800);
 await shot("web-4-talk");
 console.log("pointer lock while talking:", await lock());

@@ -97,3 +97,10 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_H and not _player.frozen:
 		_show_card()
 		get_viewport().set_input_as_handled()
+
+
+## Test hook: when the page sets window.OPENUI_TEST, publish a little state for browser tests.
+func _process(_delta: float) -> void:
+	if not OS.has_feature("web") or Engine.get_frames_drawn() % 6 != 0: return
+	var tavern := get_parent()
+	JavaScriptBridge.eval("if (window.OPENUI_TEST) window.OPENUI_STATE = {hint: %s, talking: %s, intro: %s};" % [str(tavern._hint.visible), str(tavern._talk_panel.visible), str(visible)], true)

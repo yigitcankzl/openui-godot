@@ -8,6 +8,7 @@ var _active := false
 var _responded := false
 var _reasoning_sent := false
 var _offset := 0
+var _last_ms := 0
 
 
 func start(_url: String, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -15,6 +16,7 @@ func start(_url: String, _headers: PackedStringArray, _body: PackedByteArray) ->
 	_responded = false
 	_reasoning_sent = false
 	_offset = 0
+	_last_ms = Time.get_ticks_msec()
 
 
 func poll() -> void:
@@ -28,7 +30,11 @@ func poll() -> void:
 		data.emit("data: {\"choices\":[{\"delta\":{\"reasoning\":\"private reasoning\"}}]}\n\n".to_utf8_buffer())
 		return
 	if _offset < program.length():
-		var text := program.substr(_offset, chunk_size)
+		# One chunk per 60 Hz tick of wall time, so slow frame rates (software GL) replay at the same speed.
+		var now := Time.get_ticks_msec()
+		var ticks := clampi(roundi((now - _last_ms) / 16.7), 1, 300)
+		_last_ms = now
+		var text := program.substr(_offset, chunk_size * ticks)
 		_offset += text.length()
 		var event := {"choices": [{"delta": {"reasoning": "", "content": text}}]}
 		data.emit(("data: " + JSON.stringify(event) + "\n\n").to_utf8_buffer())
