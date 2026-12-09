@@ -1,11 +1,51 @@
 extends SceneTree
 
+## Theme proof shots for docs/shots/. Run under Xvfb with Forward+ (Vulkan):
+##   xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --rendering-method forward_plus \
+##     --resolution 1280x720 --path . -s tools/shoot_theme_dungeon.gd [-- map ambush loot shop switch edit item]
+## Optional: -- theme=<id> to switch target for the midway shot (default: first other installed theme).
+
+const MAP := """
+root = Area([map, voice])
+map = MapTable([{id: "gate", name: "Ash Gate", x: 0, y: 0.55, kind: "tower"}, {id: "fen", name: "Blackfen", x: 1.25, y: 0.05, kind: "tree"}, {id: "vault", name: "Salt Vault", x: 2.3, y: 0.95, kind: "cave"}], [["gate", "fen"], ["fen", "vault"]], "fen", "", "table")
+voice = Say("Storyteller", "Past the toll gate the lanterns stop.", "storyteller")
+"""
+const AMBUSH := """
+root = Area([bailiff, cutter, die, voice])
+bailiff = Enemy("Drowned Bailiff", "skeleton_mage", 12, 16, "", "enemy_floor", 1, 3)
+cutter = Enemy("Reed Cutter", "skeleton_rogue", 7, 9, "", "enemy_floor", 1, 2)
+die = Dice("d20", 1, "", 42, "dice_tray")
+voice = Say("Storyteller", "Two of the drowned. They want the toll.", "storyteller")
+"""
+const LOOT := """
+root = Area([relic, coins, voice])
+relic = Item("Bell Clapper", "relic", 0, "Brass from the drowned bell", "", false, "loot_spot")
+coins = CoinPile(48, "loot_spot")
+voice = Say("Storyteller", "The vault gives up its bell. Take it.", "storyteller")
+"""
+const SHOP := """
+root = Area([blade, tonic, helm, voice])
+blade = Item("Fen Blade", "sword", 60, "Balanced steel", "", false, "counter")
+tonic = Item("Lamp Tonic", "potion", 25, "Restores 4 HP", "", false, "counter")
+helm = Item("Bailiff's Helm", "helmet", 70, "Dented, honest", "", false, "counter")
+voice = Say("Brom", "Steel, a tonic, a helm. Coin first.", "storyteller")
+"""
+
 var scene: AdventureScene
 var out := "res://docs/shots/"
+var wanted: Array[String] = []
+var switch_target := ""
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("theme="): switch_target = arg.substr(6)
+		else: wanted.append(arg)
 	call_deferred("_run")
+
+
+func _want(name: String) -> bool:
+	return wanted.is_empty() or wanted.has(name)
 
 
 func _run() -> void:
@@ -14,72 +54,65 @@ func _run() -> void:
 	scene.force_replay = true
 	scene.auto_begin = false
 	root.add_child(scene)
-	await create_timer(1.0).timeout
-	var map_program := """
-root = Area([map, voice])
-map = MapTable([{id: "gate", name: "Ash Gate", x: 0, y: 0.5, kind: "tower"}, {id: "marsh", name: "Blackfen", x: 1.3, y: 0.1, kind: "tree"}, {id: "vault", name: "Salt Vault", x: 2.3, y: 1.0, kind: "cave"}], [["gate", "marsh"], ["marsh", "vault"]], "marsh", "", "table")
-voice = Say("Storyteller", "The road narrows where the lanterns go dark.", "storyteller")
-"""
-	scene.view.set_program(map_program)
-	scene.focus_on("table", {"zoom": 1.15})
-	await _settle(1.2)
-	await _snap("theme-dungeon-map.png")
-
-	scene.view.set_program("""
-root = Area([warden, scout, die, voice])
-warden = Enemy("Marsh Warden", "skeleton_mage", 12, 16, "", "enemy_floor")
-scout = Enemy("Fen Scout", "skeleton_rogue", 7, 9, "", "enemy_floor")
-die = Dice("d20", 1, "", 42, "dice_tray")
-voice = Say("Storyteller", "Bone in the reeds. The ambush has already begun.", "storyteller")
-""")
-	scene.focus_on("enemy_floor", {"zoom": 1.2})
-	await _settle(1.1)
-	await _snap("theme-dungeon-ambush.png")
-
-	scene.view.set_program("""
-root = Area([relic, coins, voice])
-relic = Item("Moonlit Relic", "relic", 0, "A cold key from the drowned vault", "", false, "loot_spot")
-coins = CoinPile(48, "loot_spot")
-voice = Say("Storyteller", "The vault is open. Take what the dark kept safe.", "storyteller")
-""")
-	scene.focus_on("loot_spot", {"zoom": 1.15})
-	await _settle(1.1)
-	await _snap("theme-dungeon-loot.png")
-
-	scene.view.set_program("""
-root = Area([blade, potion, helmet, voice])
-blade = Item("Ash Blade", "sword", 60, "Balanced steel", "", false, "table")
-potion = Item("Cinder Tonic", "potion", 25, "Restores 4 HP", "", false, "table")
-helmet = Item("Steel Helmet", "helmet", 70, "A proper helm", "", false, "table")
-voice = Say("Brom", "Good steel, clearly labeled. Pick your upgrade.", "storyteller")
-""")
-	scene.focus_on("table", {"zoom": 1.2})
-	await _settle(1.1)
-	await _snap("theme-dungeon-shop.png")
-
-	scene.view.set_program("root = Area([warden])\nwarden = Enemy(\"Marsh Warden\", \"skeleton_mage\", 12, 16, \"\", \"enemy_floor\")")
-	scene.focus_on("enemy_floor", {"zoom": 1.2})
-	await _settle(0.8)
-	var warden := scene.view.statement_node("warden")
-	if warden != null:
-		scene.view.interactor.focus_part(warden)
-		scene._edit_overlay.open_focused()
-		await _settle(0.8)
-	await _snap("edit-panel-dungeon.png")
-	scene._edit_overlay.close_inspector()
-
-	var paper: OpenUIWorldTheme = OpenUIWorldTheme.new()
-	paper.id = "paper-preview"
-	paper.display_name = "Paper Preview"
-	paper.palette["bg"] = Color("201a23")
-	paper.palette["surface"] = Color("46344a")
-	paper.palette["ink"] = Color("f4e9d7")
-	paper.palette["accent"] = Color("e07c5f")
-	scene.view.set_theme(paper, true)
-	print("switching to paper preview")
-	await _settle(0.6)
-	await _snap("theme-switch-midway.png")
+	await create_timer(0.8).timeout
+	if _want("map"):
+		await _stage(MAP, "table", 1.0, 1.6)
+		await _snap("theme-dungeon-map.png")
+	if _want("ambush"):
+		await _stage(AMBUSH, "enemy_floor", 1.0, 2.2)
+		await _snap("theme-dungeon-ambush.png")
+	if _want("loot"):
+		await _stage(LOOT, "loot_spot", 1.0, 1.8)
+		await _snap("theme-dungeon-loot.png")
+	if _want("shop"):
+		await _stage(SHOP, "counter", 1.0, 1.8)
+		await _snap("theme-dungeon-shop.png")
+	if _want("edit"):
+		await _stage(AMBUSH, "enemy_floor", 1.0, 2.0)
+		_open_editor("bailiff")
+		await _settle(0.9)
+		await _snap("edit-panel-dungeon.png")
+		scene._edit_overlay.close_inspector()
+	if _want("item"):
+		await _stage(SHOP, "counter", 1.0, 1.8)
+		_open_editor("blade")
+		await _settle(0.9)
+		await _snap("edit-panel-item.png")
+		scene._edit_overlay.close_inspector()
+	if _want("switch"):
+		await _stage(AMBUSH, "enemy_floor", 1.0, 2.2)
+		var target := switch_target
+		if target.is_empty():
+			for id in scene.view.available_themes():
+				if id != scene.view.current_theme().id:
+					target = id
+					break
+		if target.is_empty():
+			push_warning("no second theme installed; midway shot skipped")
+		else:
+			scene.view.set_theme(target, true)
+			await _settle(float(OS.get_environment("MIDWAY_AT")) if OS.get_environment("MIDWAY_AT").is_valid_float() else 0.42)
+			await _snap("theme-switch-midway.png")
+			await _settle(1.4)
+			await _snap("theme-switch-after.png")
 	quit()
+
+
+func _stage(program: String, pose: String, zoom: float, wait: float) -> void:
+	scene.view.reset()
+	scene.view.set_program(program)
+	scene.view.interactor.set_physics_process(false)
+	scene.view.interactor.focus_part(null)
+	scene.focus_on(pose, {"zoom": zoom})
+	await _settle(wait)
+
+
+func _open_editor(statement_id: String) -> void:
+	var part := scene.view.statement_node(statement_id)
+	if part == null: return
+	scene.view.interactor.set_physics_process(false)
+	scene.view.interactor.focus_part(part)
+	scene._edit_overlay.open_focused()
 
 
 func _settle(seconds: float) -> void:
@@ -88,6 +121,7 @@ func _settle(seconds: float) -> void:
 
 
 func _snap(file_name: String) -> void:
+	await process_frame
 	await process_frame
 	var image := root.get_texture().get_image()
 	if image.get_width() != 1280:
