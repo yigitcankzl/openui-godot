@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 signal activated(event: Dictionary)
@@ -116,6 +117,23 @@ var _props: Dictionary = {
 	"action": "",
 }
 
+@export var nodes: Array = []:
+	set(value):
+		nodes = value
+		_editor_reconfigure()
+@export var paths: Array = []:
+	set(value):
+		paths = value
+		_editor_reconfigure()
+@export var current: String = "":
+	set(value):
+		current = value
+		_editor_reconfigure()
+@export var action: Dictionary = {}:
+	set(value):
+		action = value
+		_editor_reconfigure()
+
 var _built := false
 var _focused := false
 var _structure_key := ""
@@ -134,6 +152,7 @@ var _font_sc: Font
 
 var _node_points: Dictionary = {}
 var _node_markers: Dictionary = {}
+var _syncing_exports := false
 
 
 func _ready() -> void:
@@ -146,6 +165,7 @@ func configure(props: Dictionary) -> void:
 	_props = _props.duplicate(true)
 	for key in props.keys():
 		_props[key] = props[key]
+	_sync_exports_from_props()
 	var next_key := JSON.stringify(_props.get("nodes", [])) + "|" + JSON.stringify(_props.get("paths", []))
 	if next_key != _structure_key:
 		_structure_key = next_key
@@ -159,6 +179,14 @@ func configure(props: Dictionary) -> void:
 
 func appear() -> void:
 	_ensure_built()
+	if Engine.is_editor_hint():
+		visible = true
+		_map_root.scale = Vector3.ONE
+		_map_root.rotation.z = 0.0
+		_node_root.visible = true
+		_path_root.visible = true
+		_figurine.visible = true
+		return
 	visible = true
 	_map_root.scale = Vector3(0.04, 1.0, 1.0)
 	_map_root.rotation.z = 0.0
@@ -177,6 +205,9 @@ func appear() -> void:
 
 
 func disappear() -> void:
+	if Engine.is_editor_hint():
+		queue_free()
+		return
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_property(_map_root, "scale:x", 0.02, 0.22)
 	tween.parallel().tween_property(self, "position:y", position.y - 0.1, 0.22)
@@ -185,6 +216,9 @@ func disappear() -> void:
 
 func set_focused(on: bool) -> void:
 	_focused = on
+	if Engine.is_editor_hint():
+		_map_material.set_shader_parameter("glow", 1.0 if on else 0.0)
+		return
 	create_tween().tween_method(func(v: float) -> void:
 		_map_material.set_shader_parameter("glow", v)
 	, float(_map_material.get_shader_parameter("glow")), 1.0 if on else 0.0, 0.14)
@@ -386,6 +420,10 @@ func _rebuild_map() -> void:
 
 
 func _pop_nodes() -> void:
+	if Engine.is_editor_hint():
+		for marker in _node_markers.values():
+			(marker as Node3D).scale = Vector3.ONE
+		return
 	var i := 0
 	for marker in _node_markers.values():
 		var m := marker as Node3D
@@ -656,6 +694,9 @@ func _move_figurine(from_id: String, to_id: String) -> void:
 	if from_id.is_empty() or not _node_points.has(from_id):
 		_figurine.position = _node_points[to_id] + FIGURINE_OFFSET
 		return
+	if Engine.is_editor_hint():
+		_figurine.position = _node_points[to_id] + FIGURINE_OFFSET
+		return
 	var route := _find_route(from_id, to_id)
 	if route.is_empty():
 		route = [to_id]
@@ -713,3 +754,27 @@ func _load_font(path: String) -> Font:
 	if ResourceLoader.exists(path):
 		return load(path) as Font
 	return ThemeDB.fallback_font
+
+
+func _editor_reconfigure() -> void:
+	if not Engine.is_editor_hint() or _syncing_exports:
+		return
+	configure(_props_from_exports())
+
+
+func _sync_exports_from_props() -> void:
+	_syncing_exports = true
+	nodes = _props.get("nodes", nodes) if _props.get("nodes", nodes) is Array else []
+	paths = _props.get("paths", paths) if _props.get("paths", paths) is Array else []
+	current = str(_props.get("current", current))
+	action = _props.get("action", action) if _props.get("action", action) is Dictionary else {}
+	_syncing_exports = false
+
+
+func _props_from_exports() -> Dictionary:
+	return {
+		"nodes": nodes,
+		"paths": paths,
+		"current": current,
+		"action": action,
+	}

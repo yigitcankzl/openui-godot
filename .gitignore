@@ -12,3 +12,4 @@ export/
 video/
 tests/evals/out/
 dist/
+baked/

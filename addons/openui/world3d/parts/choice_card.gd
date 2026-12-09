@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 signal activated(event: Dictionary)
@@ -148,9 +149,27 @@ var _props: Dictionary = {
 	"action": "",
 }
 
+@export var label: String = "Take the lantern path":
+	set(value):
+		label = value
+		_editor_reconfigure()
+@export var hint: String = "+2 stealth, -1 speed":
+	set(value):
+		hint = value
+		_editor_reconfigure()
+@export_enum("star", "moon", "sun", "eye", "key") var icon: String = "star":
+	set(value):
+		icon = value
+		_editor_reconfigure()
+@export var action: Dictionary = {}:
+	set(value):
+		action = value
+		_editor_reconfigure()
+
 var _built := false
 var _focused := false
 var _taken := false
+var _syncing_exports := false
 
 var _card_root := Node3D.new()
 var _front := MeshInstance3D.new()
@@ -172,11 +191,19 @@ func configure(props: Dictionary) -> void:
 	_props = _props.duplicate(true)
 	for key in props.keys():
 		_props[key] = props[key]
+	_sync_exports_from_props()
 	_apply_props()
 
 
 func appear() -> void:
 	_ensure_built()
+	if Engine.is_editor_hint():
+		_taken = false
+		visible = true
+		_card_root.position = Vector3(0, 0.03, 0.0)
+		_card_root.rotation = Vector3(LEAN, 0.0, 0.0)
+		_card_root.scale = Vector3.ONE
+		return
 	_taken = false
 	visible = true
 	_card_root.position = Vector3(0, 0.16, 0.0)
@@ -191,6 +218,9 @@ func appear() -> void:
 
 
 func disappear() -> void:
+	if Engine.is_editor_hint():
+		queue_free()
+		return
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.set_parallel(true)
 	tween.tween_property(self, "scale", Vector3.ONE * 0.02, 0.2)
@@ -201,6 +231,11 @@ func disappear() -> void:
 func set_focused(on: bool) -> void:
 	_focused = on
 	if _taken:
+		return
+	if Engine.is_editor_hint():
+		_front_material.set_shader_parameter("glow", 1.0 if on else 0.0)
+		_card_root.rotation = Vector3(LEAN + (0.1 if on else 0.0), 0.0, 0.0)
+		_card_root.position = Vector3(0, 0.03 + (0.05 if on else 0.0), 0.0 + (0.03 if on else 0.0))
 		return
 	create_tween().tween_method(func(v: float) -> void:
 		_front_material.set_shader_parameter("glow", v)
@@ -404,6 +439,13 @@ func _on_hit_input(_camera: Camera3D, event: InputEvent, _position: Vector3, _no
 func _activate() -> void:
 	if _taken:
 		return
+	if Engine.is_editor_hint():
+		_taken = true
+		activated.emit({
+			"action": _props.get("action"),
+			"label": _props.get("label"),
+		})
+		return
 	_taken = true
 	sfx.emit("card_pick")
 	var cam := get_viewport().get_camera_3d()
@@ -428,3 +470,27 @@ func _load_font(path: String) -> Font:
 	if ResourceLoader.exists(path):
 		return load(path) as Font
 	return ThemeDB.fallback_font
+
+
+func _editor_reconfigure() -> void:
+	if not Engine.is_editor_hint() or _syncing_exports:
+		return
+	configure(_props_from_exports())
+
+
+func _sync_exports_from_props() -> void:
+	_syncing_exports = true
+	label = str(_props.get("label", label))
+	hint = str(_props.get("hint", hint))
+	icon = str(_props.get("icon", icon))
+	action = _props.get("action", action) if _props.get("action", action) is Dictionary else {}
+	_syncing_exports = false
+
+
+func _props_from_exports() -> Dictionary:
+	return {
+		"label": label,
+		"hint": hint,
+		"icon": icon,
+		"action": action,
+	}

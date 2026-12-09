@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 signal activated(event: Dictionary)
@@ -36,6 +37,23 @@ var _props: Dictionary = {
 	"seed": null,
 }
 
+@export_enum("d6", "d20") var sides: String = "d6":
+	set(value):
+		sides = value
+		_editor_reconfigure()
+@export_range(1, 5, 1) var count: int = 1:
+	set(value):
+		count = value
+		_editor_reconfigure()
+@export var action: Dictionary = {}:
+	set(value):
+		action = value
+		_editor_reconfigure()
+@export var seed: int = 0:
+	set(value):
+		seed = value
+		_editor_reconfigure()
+
 var _built := false
 var _focused := false
 var _rolling := false
@@ -58,6 +76,7 @@ var _dice_bodies: Array[RigidBody3D] = []
 var _dice_materials: Array[StandardMaterial3D] = []
 var _target_rolls: Array[int] = []
 var _face_normals: Array[Vector3] = []  # d20 only, index = face number - 1
+var _syncing_exports := false
 
 
 func _ready() -> void:
@@ -71,11 +90,17 @@ func configure(props: Dictionary) -> void:
 	_props = _props.duplicate(true)
 	for key in props.keys():
 		_props[key] = props[key]
+	_sync_exports_from_props()
 	_rebuild_dice()
 
 
 func appear() -> void:
 	_ensure_built()
+	if Engine.is_editor_hint():
+		visible = true
+		scale = Vector3.ONE
+		position.y = 0.0
+		return
 	visible = true
 	scale = Vector3.ONE * 0.94
 	position.y -= 0.05
@@ -87,6 +112,9 @@ func appear() -> void:
 
 
 func disappear() -> void:
+	if Engine.is_editor_hint():
+		queue_free()
+		return
 	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.set_parallel(true)
 	tween.tween_property(self, "scale", Vector3.ONE * 0.01, 0.22)
@@ -114,6 +142,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
 	if not _rolling:
 		return
 	var settled := true
@@ -555,6 +585,22 @@ func _on_hit_input(_camera: Camera3D, event: InputEvent, _position: Vector3, _no
 func _activate() -> void:
 	if _rolling:
 		return
+	if Engine.is_editor_hint():
+		var sides_count := _sides_count()
+		var rolls: Array[int] = []
+		for i in clampi(int(_props.get("count", 1)), 1, 5):
+			rolls.append(_rng.randi_range(1, sides_count))
+		var total := 0
+		for value in rolls:
+			total += value
+		_last_total = total
+		_update_chalk()
+		activated.emit({
+			"action": _props.get("action"),
+			"roll": total if rolls.size() > 1 else (rolls[0] if not rolls.is_empty() else 0),
+			"rolls": rolls,
+		})
+		return
 	_throw_index += 1
 	_roll_ticket += 1
 	var ticket := _roll_ticket
@@ -624,3 +670,27 @@ func _finish_roll() -> void:
 
 func _sides_count() -> int:
 	return 20 if str(_props.get("sides", "d6")).to_lower() == "d20" else 6
+
+
+func _editor_reconfigure() -> void:
+	if not Engine.is_editor_hint() or _syncing_exports:
+		return
+	configure(_props_from_exports())
+
+
+func _sync_exports_from_props() -> void:
+	_syncing_exports = true
+	sides = str(_props.get("sides", sides))
+	count = clampi(int(_props.get("count", count)), 1, 5)
+	action = _props.get("action", action) if _props.get("action", action) is Dictionary else {}
+	seed = int(_props.get("seed", seed)) if _props.get("seed", null) != null else 0
+	_syncing_exports = false
+
+
+func _props_from_exports() -> Dictionary:
+	return {
+		"sides": sides,
+		"count": count,
+		"action": action,
+		"seed": null if seed == 0 else seed,
+	}

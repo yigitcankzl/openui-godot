@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 signal activated(event: Dictionary)
@@ -74,10 +75,32 @@ var _props: Dictionary = {
 	"action": "",
 }
 
+@export var title: String = "New Task":
+	set(value):
+		title = value
+		_editor_reconfigure()
+@export_multiline var body: String = "Meet the blacksmith before sundown.":
+	set(value):
+		body = value
+		_editor_reconfigure()
+@export var reward: String = "18 gold":
+	set(value):
+		reward = value
+		_editor_reconfigure()
+@export_enum("Easy", "Medium", "Hard") var difficulty: String = "Easy":
+	set(value):
+		difficulty = value
+		_editor_reconfigure()
+@export var action: Dictionary = {}:
+	set(value):
+		action = value
+		_editor_reconfigure()
+
 var _built := false
 var _focused := false
 var _active := false
 var _going_away := false
+var _syncing_exports := false
 
 var _paper_root := Node3D.new()
 var _paper_mesh := MeshInstance3D.new()
@@ -104,11 +127,22 @@ func configure(props: Dictionary) -> void:
 	_props = _props.duplicate(true)
 	for key in props.keys():
 		_props[key] = props[key]
+	_sync_exports_from_props()
 	_apply_props()
 
 
 func appear() -> void:
 	_ensure_built()
+	if Engine.is_editor_hint():
+		_going_away = false
+		_active = true
+		visible = true
+		scale = Vector3.ONE
+		_paper_root.position = Vector3.ZERO
+		_paper_root.rotation = Vector3(0.0, 0.0, REST_TILT)
+		_paper_root.scale = Vector3.ONE
+		_paper_material.set_shader_parameter("dissolve", 0.0)
+		return
 	_going_away = false
 	_active = true
 	scale = Vector3.ONE
@@ -131,6 +165,9 @@ func appear() -> void:
 
 
 func disappear() -> void:
+	if Engine.is_editor_hint():
+		queue_free()
+		return
 	if _going_away:
 		return
 	_going_away = true
@@ -147,6 +184,11 @@ func disappear() -> void:
 func set_focused(on: bool) -> void:
 	_focused = on
 	var glow := 1.0 if on else 0.0
+	if Engine.is_editor_hint():
+		_paper_material.set_shader_parameter("glow", glow)
+		_paper_root.scale = Vector3.ONE * (1.06 if on else 1.0)
+		_paper_root.position.z = 0.03 if on else 0.0
+		return
 	create_tween().tween_method(func(v: float) -> void:
 		_paper_material.set_shader_parameter("glow", v)
 	, float(_paper_material.get_shader_parameter("glow")), glow, 0.14)
@@ -445,6 +487,14 @@ func _on_hit_input(_camera: Camera3D, event: InputEvent, _position: Vector3, _no
 func _activate() -> void:
 	if not _active or _going_away:
 		return
+	if Engine.is_editor_hint():
+		activated.emit({
+			"action": _props.get("action"),
+			"title": _props.get("title"),
+			"reward": _props.get("reward"),
+			"difficulty": _props.get("difficulty"),
+		})
+		return
 	_going_away = true
 	sfx.emit("note_rip")
 	_dust.restart()
@@ -467,3 +517,29 @@ func _activate() -> void:
 	tween.chain().tween_callback(func() -> void:
 		queue_free()
 	)
+
+
+func _editor_reconfigure() -> void:
+	if not Engine.is_editor_hint() or _syncing_exports:
+		return
+	configure(_props_from_exports())
+
+
+func _sync_exports_from_props() -> void:
+	_syncing_exports = true
+	title = str(_props.get("title", title))
+	body = str(_props.get("body", body))
+	reward = str(_props.get("reward", reward))
+	difficulty = str(_props.get("difficulty", difficulty))
+	action = _props.get("action", action) if _props.get("action", action) is Dictionary else {}
+	_syncing_exports = false
+
+
+func _props_from_exports() -> Dictionary:
+	return {
+		"title": title,
+		"body": body,
+		"reward": reward,
+		"difficulty": difficulty,
+		"action": action,
+	}

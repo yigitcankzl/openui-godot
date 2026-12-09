@@ -2,6 +2,7 @@ class_name AdventureScene
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
+const WorldEditOverlay := preload("res://examples/adventure/world_edit_overlay.gd")
 const TABLE_HEIGHT := 0.62
 const TABLE_Z := 0.5
 const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
@@ -53,6 +54,7 @@ var _scan_clock := 0.0
 var _shown_gold := 0
 var _env: Environment
 var _board_light: SpotLight3D
+var _edit_overlay
 
 
 func _ready() -> void:
@@ -83,6 +85,9 @@ func _ready() -> void:
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
 	if auto_begin: gm.begin()
+	_edit_overlay = WorldEditOverlay.new()
+	add_child(_edit_overlay)
+	_edit_overlay.setup(self)
 
 
 func _process(delta: float) -> void:
@@ -139,6 +144,15 @@ func _apply_pose(pose: Dictionary, with_look := false) -> void:
 	var look_pitch := _look_pitch if with_look else 0.0
 	var look_yaw := _look_yaw if with_look else 0.0
 	PreviewStage.frame(camera, cam_target, cam_dist, cam_pitch + look_pitch, cam_yaw + look_yaw, cam_fov)
+
+
+## Static scenery (floor, table, board, lights) the baker copies next to the baked parts.
+func bake_context() -> Array:
+	var out: Array = []
+	for child in get_children():
+		if child == view or child == gm or child == _edit_overlay or child is Marker3D or child is Camera3D: continue
+		if child is MeshInstance3D or child is Light3D or child.get_class() == "Node3D": out.append(child)
+	return out
 
 
 func _anchor(name: String, position: Vector3, anchor_scale := 1.0) -> Marker3D:
