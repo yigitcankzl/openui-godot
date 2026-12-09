@@ -6,6 +6,8 @@ const AREAS: Array[String] = ["actions", "editing", "entry", "errors", "evaluati
 var _spec: Dictionary
 var _passed := 0
 var _total := 0
+var _l2_passed := 0
+var _l2_total := 0
 
 
 func _initialize() -> void:
@@ -14,8 +16,14 @@ func _initialize() -> void:
 		var cases := _directories(FIXTURES + "/" + area)
 		for case_name in cases:
 			_run_case(area + "/" + case_name)
+	for area in AREAS:
+		for case_name in _directories(FIXTURES + "/" + area):
+			var directory := FIXTURES + "/" + area + "/" + case_name
+			if FileAccess.file_exists(directory + "/interactions.json"):
+				_run_interactions(area + "/" + case_name, directory)
 	print("L1 conformance: %d/%d" % [_passed, _total])
-	quit(0 if _passed == _total and _total == 59 else 1)
+	print("L2 conformance: %d/%d" % [_l2_passed, _l2_total])
+	quit(0 if _passed == _total and _total == 59 and _l2_passed == _l2_total and _l2_total == 12 else 1)
 
 
 func _run_case(id: String) -> void:
@@ -66,6 +74,74 @@ func _run_validation(directory: String) -> Array[String]:
 		if valid != item.valid:
 			diffs.append("validation case %d expected %s got %s" % [i, item.valid, valid])
 	return diffs
+
+
+func _run_interactions(id: String, directory: String) -> void:
+	_l2_total += 1
+	var fixture: Dictionary = _json(directory + "/interactions.json")
+	var events: Array[Dictionary] = []
+	var tool_calls: Array[Dictionary] = []
+	var view := OpenUIView.new()
+	view.library = OpenUIComponentRegistry.new(_spec)
+	view.reveal_pacing = false
+	view.action.connect(func(event: Dictionary) -> void: events.append(event.duplicate(true)))
+	root.add_child(view)
+	var index := 0
+	while index < fixture.interactions.size() and fixture.interactions[index].has("tool"):
+		_register_fixture_tool(view, fixture.interactions[index], tool_calls)
+		index += 1
+	view.set_program(_read(directory + "/input.oui"))
+	var diffs: Array[String] = []
+	while index < fixture.interactions.size():
+		var step: Dictionary = fixture.interactions[index]
+		if step.has("tool"):
+			_register_fixture_tool(view, step, tool_calls)
+		elif step.has("click"):
+			var button := view.statement_node(str(step.click)) as Button
+			if button == null: diffs.append("step %d: nothing rendered for %s" % [index, step.click]); break
+			button.pressed.emit()
+		elif step.has("type"):
+			var pair: Array = step.type
+			var outer := view.statement_node(str(pair[0]))
+			if outer == null: diffs.append("step %d: nothing rendered for %s" % [index, pair[0]]); break
+			var input := OpenUIInputComponents.field(outer) as LineEdit
+			input.text = str(pair[1])
+			input.text_changed.emit(str(pair[1]))
+		index += 1
+	var expected: Dictionary = fixture.expected
+	var wanted_events: Array = expected.get("events", [])
+	if events.size() != wanted_events.size():
+		diffs.append("events expected %s got %s" % [_short(wanted_events), _short(events)])
+	else:
+		for i in wanted_events.size():
+			for key in wanted_events[i]:
+				if not _same(wanted_events[i][key], events[i].get(key)):
+					diffs.append("event %d.%s expected %s got %s" % [i, key, _short(wanted_events[i][key]), _short(events[i].get(key))])
+	var state := view.state_snapshot()
+	for key in expected.get("state", {}):
+		if not _same(expected.state[key], state.get(key)):
+			diffs.append("state %s expected %s got %s" % [key, _short(expected.state[key]), _short(state.get(key))])
+	if expected.has("toolCalls"):
+		var unique_calls: Array[Dictionary] = []
+		for call in tool_calls:
+			if unique_calls.is_empty() or not _same(unique_calls.back(), call): unique_calls.append(call)
+		if not _same(expected.toolCalls, unique_calls):
+			diffs.append("toolCalls expected %s got %s" % [_short(expected.toolCalls), _short(unique_calls)])
+	view.free()
+	if diffs.is_empty():
+		_l2_passed += 1
+		print("PASS %s#interactions" % id)
+	else:
+		print("FAIL %s#interactions: %s" % [id, diffs[0]])
+
+
+func _register_fixture_tool(view: OpenUIView, step: Dictionary, calls: Array[Dictionary]) -> void:
+	var tool_name := str(step.tool)
+	var result: Variant = step.get("result")
+	view.register_tool(tool_name, func(args: Dictionary) -> Variant:
+		calls.append({"tool": tool_name, "args": args.duplicate(true)})
+		return result
+	)
 
 
 func _check(expected: Dictionary, actual: Dictionary, id: String) -> Array[String]:
