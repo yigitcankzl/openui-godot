@@ -55,6 +55,7 @@ var _shown_gold := 0
 var _env: Environment
 var _board_light: SpotLight3D
 var _edit_overlay
+var _mode_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -82,6 +83,8 @@ func _ready() -> void:
 	view.register_anchor("hand", hand)
 	add_child(gm)
 	gm.setup(view, state, force_replay)
+	var live := gm.replay == null
+	ModeChip.build(_mode_layer, "Live · " + str(OpenUILLMClient.load_configuration().get("model", "model")) if live else "Replay")
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
 	if auto_begin: gm.begin()
@@ -318,7 +321,7 @@ func _build_hud() -> void:
 	_hp_label.add_theme_font_size_override("font_size", 21)
 	_hp_label.add_theme_color_override("font_color", Color("f1d4a3"))
 	layer.add_child(_hp_label)
-	_gold_label.position = Vector2(30, 84)
+	_gold_label.position = Vector2(30, 88)
 	_gold_label.add_theme_font_override("font", load(FONT) as Font)
 	_gold_label.add_theme_font_size_override("font_size", 21)
 	_gold_label.add_theme_color_override("font_color", Color("ffd66b"))
@@ -329,6 +332,7 @@ func _build_hud() -> void:
 	crosshair.add_theme_font_size_override("font_size", 22)
 	crosshair.add_theme_color_override("font_color", Color(1.0, 0.9, 0.67, 0.72))
 	layer.add_child(crosshair)
+	_mode_layer = layer
 
 
 func _refresh_hud() -> void:
@@ -336,9 +340,10 @@ func _refresh_hud() -> void:
 	_hp_label.text = "HP  %d / %d" % [state.hp, state.max_hp]
 	_gold_label.text = "GOLD  %d" % state.gold
 	if state.gold > _shown_gold:
-		_gold_label.pivot_offset = Vector2(20, 12)
+		# Grow down and to the right from the label's top-left corner so the pulse never reaches the HP line above.
+		_gold_label.pivot_offset = Vector2.ZERO
 		var pulse := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		pulse.tween_property(_gold_label, "scale", Vector2.ONE * 1.35, 0.18)
+		pulse.tween_property(_gold_label, "scale", Vector2.ONE * 1.12, 0.18)
 		pulse.tween_property(_gold_label, "scale", Vector2.ONE, 0.3)
 	_shown_gold = state.gold
 

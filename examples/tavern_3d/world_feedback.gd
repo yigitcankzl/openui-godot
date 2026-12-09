@@ -10,12 +10,14 @@ var _board: TavernSurface
 var _props: Dictionary = {}
 var _view_item: Node3D
 var _gold_label := Label.new()
-var _items := HBoxContainer.new()
+var _items := HFlowContainer.new()
 var _journal := PanelContainer.new()
 var _quest_list := VBoxContainer.new()
 var _time := 0.0
 var _shown_gold := 0
 
+const HELD_POS := Vector3(0.3, -0.37, -0.62)
+const HELD_ROT := Vector3(0.2, -0.45, 0.75)
 const KAYKIT_ITEMS := "res://assets/kaykit_adventurers/items/"
 const KAYKIT_DUNGEON := "res://assets/kaykit_dungeon/"
 const KAYKIT_CHARACTERS := "res://assets/kaykit_adventurers/characters/"
@@ -39,8 +41,8 @@ func setup(tavern: Node3D, state: TavernGameState, player: TavernPlayer, board: 
 func _process(delta: float) -> void:
 	_time += delta
 	if is_instance_valid(_view_item):
-		_view_item.position.y = -0.43 + sin(_time * 2.6) * 0.012
-		_view_item.rotation.z = -0.22 + sin(_time * 1.7) * 0.012
+		_view_item.position.y = HELD_POS.y + sin(_time * 2.6) * 0.008
+		_view_item.rotation.z = HELD_ROT.z + sin(_time * 1.7) * 0.012
 	if _tavern == null: return
 	for marker in _tavern.markers:
 		if not is_instance_valid(marker): continue
@@ -161,7 +163,8 @@ func _build_hud() -> void:
 	owned_title.add_theme_font_size_override("font_size", 11)
 	owned_title.add_theme_color_override("font_color", Color("bda980"))
 	status_col.add_child(owned_title)
-	_items.add_theme_constant_override("separation", 5)
+	_items.add_theme_constant_override("h_separation", 5)
+	_items.add_theme_constant_override("v_separation", 5)
 	status_col.add_child(_items)
 	layer.add_child(status)
 	_journal.name = "QuestJournal"
@@ -220,9 +223,16 @@ func _show_view_item(item_id: String) -> void:
 	_view_item = _make_item(item_id)
 	_view_item.name = "HeldItem"
 	_player.camera.add_child(_view_item)
-	_view_item.position = Vector3(0.5, -0.5, -0.95)
-	_view_item.rotation = Vector3(0.05, -0.35, -0.22)
-	_view_item.scale = Vector3.ONE * 0.28
+	# Held where a right hand would carry it: lower right, close, angled up and in, with its own warm key light.
+	_view_item.position = HELD_POS
+	_view_item.rotation = HELD_ROT
+	_view_item.scale = Vector3.ONE * 0.34
+	var key := OmniLight3D.new()
+	key.light_color = Color("ffd7a0")
+	key.light_energy = 1.1
+	key.omni_range = 1.4
+	key.position = Vector3(-0.35, 0.55, 0.9)
+	_view_item.add_child(key)
 	if _tavern.get("world_shop") != null:
 		# The world ware flies to the hand first; the view-model appears as it arrives.
 		_view_item.visible = false
@@ -272,17 +282,26 @@ func _animate_gold(next: int) -> void:
 
 func _refresh_owned() -> void:
 	for child in _items.get_children(): child.queue_free()
-	var glyphs := {"dagger": "╱", "sword": "⚔", "shield": "⬟", "potion": "⚗", "helmet": "⌂", "key": "⚿", "gem": "◇", "scroll": "▤"}
+	# Owned wares are listed by name: readable at a glance, no glyph font needed.
+	var font := load("res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf") as Font
 	for item in _state.inventory:
-		var icon := Label.new()
-		icon.text = str(glyphs.get(str(item.icon), "•"))
-		icon.tooltip_text = str(item.name)
-		icon.custom_minimum_size = Vector2(30, 27)
-		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon.add_theme_font_size_override("font_size", 19)
-		icon.add_theme_color_override("font_color", Color("f0dfbd"))
-		icon.add_theme_stylebox_override("normal", _panel(Color("4b3823", 0.8), Color("765936")))
-		_items.add_child(icon)
+		var chip := Label.new()
+		chip.text = str(item.name)
+		chip.add_theme_font_override("font", font)
+		chip.add_theme_font_size_override("font_size", 16)
+		chip.add_theme_color_override("font_color", Color("f0dfbd"))
+		chip.add_theme_stylebox_override("normal", _chip_style())
+		_items.add_child(chip)
+
+
+func _chip_style() -> StyleBoxFlat:
+	var style := _panel(Color("4b3823", 0.8), Color("765936"))
+	style.set_content_margin_all(0)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	return style
 
 
 func _on_quest_accepted(quest: Dictionary) -> void:

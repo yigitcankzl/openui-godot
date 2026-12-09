@@ -722,25 +722,7 @@ func _build_hud() -> void:
 	_hint.visible = false
 	layer.add_child(_hint)
 	var live := not force_replay and OpenUILLMClient.is_configured()
-	var pill := PanelContainer.new()
-	var pill_box := StyleBoxFlat.new()
-	pill_box.bg_color = Color("2a2117", 0.85)
-	pill_box.border_color = Color("b88a45")
-	pill_box.set_border_width_all(1)
-	pill_box.set_corner_radius_all(99)
-	pill_box.content_margin_left = 12
-	pill_box.content_margin_right = 12
-	pill_box.content_margin_top = 4
-	pill_box.content_margin_bottom = 4
-	pill.add_theme_stylebox_override("panel", pill_box)
-	pill.position = Vector2(14, 14)
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pill_label := Label.new()
-	pill_label.text = TavernIntro.mode_text(live, str(OpenUILLMClient.load_configuration().get("model", "")))
-	pill_label.add_theme_font_size_override("font_size", 15)
-	pill_label.add_theme_color_override("font_color", Color("f2e3c0"))
-	pill.add_child(pill_label)
-	layer.add_child(pill)
+	ModeChip.build(layer, TavernIntro.mode_text(live, str(OpenUILLMClient.load_configuration().get("model", ""))))
 	add_child(_talk_layer)
 	_talk_panel.visible = false
 	_talk_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
