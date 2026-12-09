@@ -5,13 +5,13 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import http from "node:http";
 // MOCK_PROXY=1: a local OpenAI-style SSE endpoint that streams a recording, to exercise the live (proxy) path.
-let mock;
+let mock, mockHits = 0;
 if (process.env.MOCK_PROXY) {
   const program = fs.readFileSync(new URL("../examples/tavern_3d/recordings/mara_dangerous.oui", import.meta.url), "utf8");
   mock = http.createServer((req, res) => {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
     if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
-    req.resume();
+    req.resume(); if (req.method === "POST") mockHits++;
     req.on("end", async () => {
       res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
       for (let i = 0; i < program.length; i += 40) {
@@ -87,8 +87,14 @@ await page.keyboard.press("Enter");
 await sleep(1500);
 await shot("web-5-stream");
 console.log("pointer lock after ask:", await lock());
-await sleep(Number(process.env.STREAM_MS || 9000));
+await page.waitForFunction(() => window.OPENUI_STATE && window.OPENUI_STATE.answers > 0, null, { timeout: 120000 });
+console.log("answer received; busy:", (await state()).busy);
+await page.waitForFunction(() => window.OPENUI_STATE && !window.OPENUI_STATE.busy, null, { timeout: 120000 });
+console.log("stream finished; program chars on boards:", (await state()).program);
+await sleep(Number(process.env.STREAM_MS || 3000));
 await shot("web-6-board");
+await page.keyboard.press("x");
+await sleep(1500);
 // Turn toward the quest board (mouse look under pointer lock) and step closer for a readable shot.
 await page.mouse.move(cx, cy);
 await page.mouse.move(cx - Number(process.env.TURN || 110), cy, { steps: 4 });
@@ -98,4 +104,4 @@ await shot("web-7-board-close");
 console.log("mousemoves", JSON.stringify(await page.evaluate(() => window.__mm.slice(0, 30))));
 console.log(logs.filter((l) => !/GPU stall|ReadPixels/.test(l)).slice(0, 40).join("\n"));
 await browser.close();
-if (mock) mock.close();
+if (mock) { console.log("mock proxy POSTs received:", mockHits); mock.close(); }

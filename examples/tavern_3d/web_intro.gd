@@ -55,7 +55,7 @@ func _ready() -> void:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 22)
 	grid.add_theme_constant_override("v_separation", 6)
-	for row: Array in [["W A S D", "walk"], ["Mouse", "look around"], ["E  or  click", "talk to the NPC in front of you"], ["Mouse click", "press buttons on the boards"], ["X", "X-ray view (where available)"], ["Esc", "free the mouse"], ["H", "show this card again"]]:
+	for row: Array in [["W A S D", "walk"], ["Mouse", "look around"], ["E  or  click", "talk to the NPC in front of you"], ["Mouse click", "press buttons on the boards"], ["X", "toggle X-ray (the OpenUI source behind a board)"], ["Esc", "free the mouse"], ["H", "show this card again"]]:
 		grid.add_child(_label(row[0], 18, Color("ffd36a")))
 		grid.add_child(_label(row[1], 18, Color("f2e3c0")))
 	column.add_child(grid)
@@ -103,4 +103,4 @@ func _input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not OS.has_feature("web") or Engine.get_frames_drawn() % 6 != 0: return
 	var tavern := get_parent()
-	JavaScriptBridge.eval("if (window.OPENUI_TEST) window.OPENUI_STATE = {hint: %s, talking: %s, intro: %s};" % [str(tavern._hint.visible), str(tavern._talk_panel.visible), str(visible)], true)
+	JavaScriptBridge.eval("if (window.OPENUI_TEST) window.OPENUI_STATE = {hint: %s, talking: %s, intro: %s, busy: %s, answers: %d, program: %d};" % [str(tavern._hint.visible), str(tavern._talk_panel.visible), str(visible), str(tavern.board.busy or tavern.shop.busy), tavern.board.session.history.size() + tavern.shop.session.history.size(), tavern.board.session.current_program.length() + tavern.shop.session.current_program.length()], true)
