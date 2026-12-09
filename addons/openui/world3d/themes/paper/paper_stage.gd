@@ -203,9 +203,10 @@ func _move_anchors() -> void:
 func _reposition_after_switch() -> void:
 	if not is_inside_tree(): return
 	var view := _view()
-	get_tree().create_timer(0.26).timeout.connect(func() -> void:
-		if is_instance_valid(view) and view.has_method("_reposition_anchors"): view.call("_reposition_anchors")
-	)
+	await get_tree().create_timer(0.26).timeout
+	# timers tick before tweens: on a slow frame both end together, so wait one more frame
+	await get_tree().process_frame
+	if is_instance_valid(view) and view.has_method("_reposition_anchors"): view.call("_reposition_anchors")
 
 
 func _restore_anchors() -> void:
@@ -264,6 +265,8 @@ func _restyle(node: Node) -> void:
 		_style_line_edit(node as LineEdit)
 	elif node is Label:
 		_style_label(node as Label)
+	elif node is HSlider:
+		_style_slider(node as HSlider)
 	elif node is PanelContainer or node is Panel:
 		_set_override(node as Control, "stylebox", "panel", _paper_box(0.0, 14, true))
 	for child in node.get_children(): _restyle(child)
@@ -299,6 +302,44 @@ func _style_button(button: Button) -> void:
 	_set_override(button, "stylebox", "hover", _paper_box(0.0, 8, true, 2, true))
 	_set_override(button, "stylebox", "pressed", _paper_box(0.0, 8, true, 2, true))
 	_set_override(button, "stylebox", "focus", StyleBoxEmpty.new())
+
+
+func _style_slider(slider: HSlider) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = KIT.color(theme, "muted", KIT.SHADOW_PAPER)
+	track.border_color = KIT.color(theme, "ink", KIT.INK)
+	track.set_border_width_all(1)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	var filled := StyleBoxFlat.new()
+	filled.bg_color = KIT.color(theme, "ink", KIT.INK)
+	filled.content_margin_top = 3
+	filled.content_margin_bottom = 3
+	_set_override(slider, "stylebox", "slider", track)
+	_set_override(slider, "stylebox", "grabber_area", filled)
+	_set_override(slider, "stylebox", "grabber_area_highlight", filled)
+	_set_override(slider, "icon", "grabber", _grabber(false))
+	_set_override(slider, "icon", "grabber_highlight", _grabber(true))
+
+
+static var _grabbers: Dictionary = {}
+
+
+## A small cut-paper tab: ink rim, vermilion when held.
+func _grabber(hot: bool) -> Texture2D:
+	if _grabbers.has(hot): return _grabbers[hot]
+	var size := 18
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rim := KIT.color(theme, "ink", KIT.INK)
+	var fill := KIT.color(theme, "accent", KIT.VERMILION) if hot else KIT.color(theme, "surface", KIT.PAPER)
+	for y in size:
+		for x in size:
+			var d := Vector2(x + 0.5 - size * 0.5, y + 0.5 - size * 0.5).length()
+			if d <= size * 0.5 - 0.5:
+				image.set_pixel(x, y, rim if d > size * 0.5 - 2.5 else fill)
+	var texture := ImageTexture.create_from_image(image)
+	_grabbers[hot] = texture
+	return texture
 
 
 func _style_line_edit(edit: LineEdit) -> void:
@@ -344,12 +385,14 @@ func _set_override(control: Control, kind: String, item: String, value: Variant)
 			"font": saved[key] = [control.has_theme_font_override(item), control.get_theme_font(item) if control.has_theme_font_override(item) else null]
 			"color": saved[key] = [control.has_theme_color_override(item), control.get_theme_color(item) if control.has_theme_color_override(item) else null]
 			"stylebox": saved[key] = [control.has_theme_stylebox_override(item), control.get_theme_stylebox(item) if control.has_theme_stylebox_override(item) else null]
-	elif kind == "stylebox":
+			"icon": saved[key] = [control.has_theme_icon_override(item), control.get_theme_icon(item) if control.has_theme_icon_override(item) else null]
+	elif kind == "stylebox" or kind == "icon":
 		return  # already styled; keep the same box so layouts don't jitter
 	match kind:
 		"font": control.add_theme_font_override(item, value)
 		"color": control.add_theme_color_override(item, value)
 		"stylebox": control.add_theme_stylebox_override(item, value)
+		"icon": control.add_theme_icon_override(item, value)
 
 
 func _set_prop(control: Control, prop: String, value: Variant) -> void:
@@ -384,5 +427,8 @@ func _restore_chrome() -> void:
 				"stylebox":
 					if had: control.add_theme_stylebox_override(item, value)
 					else: control.remove_theme_stylebox_override(item)
+				"icon":
+					if had: control.add_theme_icon_override(item, value)
+					else: control.remove_theme_icon_override(item)
 	_overrides.clear()
 	_controls.clear()

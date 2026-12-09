@@ -9,11 +9,14 @@ extends Node3D
 const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
 const HIDDEN_META := "paper_hidden_layers"
 const HIDDEN_LIGHT_META := "paper_hidden_cull"
-const FRESH_WINDOW_MS := 1500
+const BATCH_GAP_MS := 2500
+const DRY_MS := 15000
 
-## Time of the newest statement completion seen by any paper skin: parts completed within
-## FRESH_WINDOW_MS of it are "what the model just wrote" and carry the vermilion accent.
-static var latest_written_ms := -100000
+## Statements that complete less than BATCH_GAP_MS apart form one batch: "what the model
+## just wrote". The newest batch letters its names in vermilion; the ink dries to black
+## after DRY_MS or as soon as the model starts writing the next batch.
+static var batch_start_ms := -100000
+static var last_written_ms := -100000
 
 var part: Node3D
 var theme: Resource
@@ -43,6 +46,8 @@ var _bob_phase := 0.0
 var _map_built_for := ""
 var _yaw_offset := 0.0
 var _flinching := false
+var _tear_pivots: Array[Node3D] = []
+var _plate_title: Label3D
 var _external: Array[Node] = []  # paper pieces parented inside the part's own nodes
 
 
@@ -89,7 +94,8 @@ func _initial_fold() -> void:
 func _on_statement_completed(id: String) -> void:
 	if id != statement_id or _leaving: return
 	_written_ms = Time.get_ticks_msec()
-	latest_written_ms = maxi(latest_written_ms, _written_ms)
+	if _written_ms - last_written_ms > BATCH_GAP_MS: batch_start_ms = _written_ms
+	last_written_ms = _written_ms
 	_fold_all(0.0)
 
 
@@ -112,11 +118,38 @@ func _process(delta: float) -> void:
 	if _scan_clock > 0.25:
 		_scan_clock = 0.0
 		_hide_originals()
-	var fresh := Time.get_ticks_msec() - _written_ms < 600000 and latest_written_ms - _written_ms < FRESH_WINDOW_MS
+	var fresh := _written_ms >= batch_start_ms and Time.get_ticks_msec() - batch_start_ms < DRY_MS
 	if fresh != _fresh:
 		_fresh = fresh
 		_apply_accent()
+	_update_focus()
 	_follow(delta)
+
+
+## Focus (crosshair or edit panel): the figure's ink turns vermilion and it lifts a touch.
+func _update_focus() -> void:
+	var focused := false
+	var flag: Variant = part.get("_focused")
+	if flag is bool:
+		focused = flag
+	for mesh in find_children("*", "MeshInstance3D", true, false):
+		var m := mesh as MeshInstance3D
+		if m.material_overlay != null:
+			focused = true
+			m.material_overlay = null
+	for node in _external:
+		if not is_instance_valid(node): continue
+		for mesh in node.find_children("*", "MeshInstance3D", true, false):
+			var m := mesh as MeshInstance3D
+			if m.material_overlay != null:
+				focused = true
+				m.material_overlay = null
+	if focused == _focused: return
+	_focused = focused
+	for half in _halves:
+		if is_instance_valid(half): (half.material_override as ShaderMaterial).set_shader_parameter("accent", 1.0 if focused else 0.0)
+	if _figure_hinge != null:
+		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_figure_hinge, "position:y", 0.03 if focused else 0.0, 0.16)
 
 
 func _leave() -> void:
@@ -214,9 +247,10 @@ func _style_die(body: RigidBody3D) -> void:
 			var mesh := child as MeshInstance3D
 			child.set_meta("paper_die_original", mesh.material_override)
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color("b48a45") if d20 else Color("d2ad78")
-			mat.metallic = 0.92 if d20 else 0.0
-			mat.roughness = 0.3 if d20 else 0.58
+			mat.albedo_color = Color("c99a4e") if d20 else Color("d2ad78")
+			mat.metallic = 0.55 if d20 else 0.0
+			mat.roughness = 0.38 if d20 else 0.58
+			mat.specular = 0.7
 			mesh.material_override = mat
 		elif child is Label3D and not child.has_meta("paper_label_original"):
 			var number := child as Label3D
@@ -251,6 +285,8 @@ func _rebuild(props: Dictionary) -> void:
 	_hp_label = null
 	_roll_label = null
 	_figure_hinge = null
+	_tear_pivots.clear()
+	_plate_title = null
 	match kind:
 		"Enemy": _build_enemy(props)
 		"Item": _build_item(props)
@@ -292,18 +328,28 @@ func _apply_accent() -> void:
 func _figure(art: Texture2D, height: float, parent: Node3D) -> Node3D:
 	var built := KIT.sheet(art, height, theme, 0.008)
 	var hinge: Node3D = built.hinge
-	var front: MeshInstance3D = built.front
-	var mat_left := front.material_override as ShaderMaterial
 	var seed := float(absi(hash(statement_id)) % 100)
-	mat_left.set_shader_parameter("tear_side", -1.0)
-	mat_left.set_shader_parameter("tear_seed", seed)
-	var right := front.duplicate() as MeshInstance3D
-	right.name = "SheetRight"
-	var mat_right := mat_left.duplicate() as ShaderMaterial
-	mat_right.set_shader_parameter("tear_side", 1.0)
-	right.material_override = mat_right
-	hinge.add_child(right)
-	_halves = [front, right]
+	# Each half of the sheet (and of its cut edge) hangs from its own pivot at the foot of
+	# the seam, so a death can tear the figure open from the top and lay both halves down.
+	var pivots: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var pivot := Node3D.new()
+		pivot.name = "HalfLeft" if side < 0.0 else "HalfRight"
+		hinge.add_child(pivot)
+		pivots.append(pivot)
+	_halves.clear()
+	for source in [built.front, built.edge]:
+		var mesh := source as MeshInstance3D
+		for i in 2:
+			var piece := mesh if i == 0 else mesh.duplicate() as MeshInstance3D
+			var mat := (mesh.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			mat.set_shader_parameter("tear_side", -1.0 if i == 0 else 1.0)
+			mat.set_shader_parameter("tear_seed", seed)
+			piece.material_override = mat
+			if piece.get_parent() != null: piece.get_parent().remove_child(piece)
+			pivots[i].add_child(piece)
+			if source == built.front: _halves.append(piece)
+	_tear_pivots = pivots
 	var size: Vector2 = built.size
 	parent.add_child(KIT.tab(size.x * 0.7, 0.05, theme))
 	_add_hinge(hinge, parent)
@@ -349,6 +395,7 @@ func _build_enemy(props: Dictionary) -> void:
 	else:
 		_figure_hinge = _standee(KIT.humanize(model if not model.is_empty() else "unknown"), height * 0.86, holder)
 	var plate := _nameplate(str(props.get("name", "Enemy")), 0.7, Vector3(0, 0, 0.2), _root, "hp")
+	_plate_title = plate.title
 	_hp_label = plate.sub
 	_hp_label.position = Vector3(-0.2, 0.05, 0.004)
 	_hp_label.font = KIT.font(theme, true)
@@ -449,15 +496,18 @@ func _build_card(props: Dictionary) -> void:
 	_accent_materials.append(icon_mat)
 	icon.position = Vector3(0, size.y * 0.7, 0.002)
 	hinge.add_child(icon)
-	var title := KIT.label(str(props.get("label", "")), 64, 0.0012, theme, true, size.x * 0.84)
+	# title sits under the printed rule (0.44 h), one line when it fits, the hint below it
+	var title := KIT.label(str(props.get("label", "")), 54, 0.0012, theme, true, size.x * 0.86)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	KIT.fit(title, 64, size.x * 0.84 * 1.9, 30)
-	title.position = Vector3(0, size.y * 0.37, 0.003)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	KIT.fit(title, 54, size.x * 0.86, 36)
+	title.position = Vector3(0, size.y * 0.41, 0.003)
 	hinge.add_child(title)
-	var hint := KIT.label(str(props.get("hint", "")), 34, 0.0011, theme, false, size.x * 0.8)
+	var lines := 1 if title.font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_CENTER, -1, title.font_size).x * title.pixel_size <= size.x * 0.86 else 2
+	var hint := KIT.label(str(props.get("hint", "")), 32, 0.0011, theme, false, size.x * 0.8)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	hint.position = Vector3(0, size.y * 0.27, 0.003)
+	hint.position = Vector3(0, size.y * 0.41 - lines * title.font_size * title.pixel_size * 1.25 - 0.012, 0.003)
 	hinge.add_child(hint)
 
 
@@ -468,16 +518,18 @@ func _build_note(props: Dictionary) -> void:
 	_add_hinge(hinge, _root)
 	_root.add_child(KIT.tab(size.x * 0.8, 0.05, theme))
 	var kicker := KIT.label(str(props.get("difficulty", "")).to_upper(), 30, 0.0011, theme, false)
-	kicker.position = Vector3(0, size.y * 0.86, 0.003)
+	kicker.position = Vector3(0, size.y * 0.9, 0.003)
 	hinge.add_child(kicker)
-	var title := KIT.label(str(props.get("title", "")), 64, 0.0012, theme, true, size.x * 0.84)
+	# title between the kicker and the heavy printed rule (0.67 h)
+	var title := KIT.label(str(props.get("title", "")), 56, 0.0012, theme, true, size.x * 0.86)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector3(0, size.y * 0.75, 0.003)
+	KIT.fit(title, 56, size.x * 0.86, 38)
+	title.position = Vector3(0, size.y * 0.775, 0.003)
 	hinge.add_child(_accent_label(title))
 	var body := KIT.label(str(props.get("body", "")), 36, 0.0011, theme, false, size.x * 0.8)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	body.position = Vector3(0, size.y * 0.55, 0.003)
+	body.position = Vector3(0, size.y * 0.62, 0.003)
 	hinge.add_child(body)
 	var reward := str(props.get("reward", ""))
 	if not reward.is_empty():
@@ -691,15 +743,29 @@ func _flinch() -> void:
 ## Death: the pop-up tears down its seam and both halves fall back onto the page.
 func _tear() -> void:
 	_dead = true
-	if _halves.size() < 2: return
-	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if _tear_pivots.size() < 2: return
+	var tween := create_tween().set_parallel(true)
 	for i in 2:
-		var half := _halves[i]
-		var sgn := -1.0 if i == 0 else 1.0
-		tween.tween_property(half, "rotation:z", sgn * 0.5, 0.35)
-		tween.tween_property(half, "position:x", sgn * 0.06, 0.35)
+		var pivot := _tear_pivots[i]
+		var sgn := 1.0 if i == 0 else -1.0
+		tween.tween_property(pivot, "rotation:z", sgn * 0.42, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(pivot, "position:x", -sgn * 0.05, 0.22)
 	if _figure_hinge != null:
-		tween.tween_property(_figure_hinge, "rotation:x", -PI * 0.47, 0.55).set_delay(0.25)
+		for child in _figure_hinge.get_children():
+			if child is Label3D: tween.tween_property(child, "modulate:a", 0.0, 0.2)
+		tween.tween_property(_figure_hinge, "rotation:x", -PI * 0.5 + 0.04, 0.5).set_delay(0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	# the name is struck through in the accent ink
+	if _plate_title != null and is_instance_valid(_plate_title):
+		var width := _plate_title.font.get_string_size(_plate_title.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _plate_title.font_size).x * _plate_title.pixel_size
+		var strike := KIT.flat(KIT.plain(), Vector2(0.001, 0.012), theme)
+		strike.rotation = Vector3(PI * 0.5, 0, 0.05)
+		strike.position = _plate_title.position + Vector3(0, 0.0, 0.002)
+		var mat := strike.material_override as ShaderMaterial
+		mat.set_shader_parameter("paper_color", KIT.color(theme, "accent", KIT.VERMILION))
+		_plate_title.get_parent().add_child(strike)
+		tween.tween_property(strike.mesh, "size:x", width * 1.06, 0.25).set_delay(0.15)
+		_plate_title.modulate = KIT.color(theme, "ink", KIT.INK).lerp(KIT.color(theme, "surface", KIT.PAPER), 0.45)
+		_accent_labels.erase(_plate_title)
 
 
 func _update_dice() -> void:
