@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=40 format=3]
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=42 format=3]
 
 [ext_resource type="Script" path="res://addons/openui/world3d/themes/paper/paper_theme.gd" id="1_theme"]
 [ext_resource type="FontFile" path="res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Regular.ttf" id="2_display"]
@@ -21,23 +21,27 @@
 [ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/paper/cutouts/item_relic.png" id="19_relic"]
 [ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/paper/cutouts/item_crate.png" id="20_crate"]
 
+[sub_resource type="FontVariation" id="FontVariation_bold"]
+base_font = ExtResource("3_body")
+variation_opentype = {2003265652: 700}
+
 [sub_resource type="Environment" id="Environment_paper"]
 background_mode = 1
-background_color = Color(0.075, 0.059, 0.051, 1)
+background_color = Color(0.04, 0.035, 0.032, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.86, 0.78, 0.66, 1)
-ambient_light_energy = 0.2
+ambient_light_color = Color(0.92, 0.88, 0.82, 1)
+ambient_light_energy = 0.22
 reflected_light_source = 1
 tonemap_mode = 4
-tonemap_exposure = 1.0
+tonemap_exposure = 1.18
 ssao_enabled = true
-ssao_radius = 0.35
-ssao_intensity = 1.6
+ssao_radius = 0.3
+ssao_intensity = 1.2
 glow_enabled = false
 fog_enabled = false
 adjustment_enabled = true
-adjustment_saturation = 0.92
-adjustment_contrast = 1.05
+adjustment_saturation = 0.94
+adjustment_contrast = 1.12
 
 [resource]
 script = ExtResource("1_theme")
@@ -48,9 +52,22 @@ part_visuals = {
 "Item": {"sword": ExtResource("8_sword"), "axe": ExtResource("9_axe"), "shield": ExtResource("10_shield"), "potion": ExtResource("11_potion"), "helmet": ExtResource("12_helmet"), "bow": ExtResource("13_bow"), "staff": ExtResource("14_staff"), "chest": ExtResource("15_chest"), "coin_purse": ExtResource("16_purse"), "lantern": ExtResource("17_lantern"), "scroll": ExtResource("18_scroll"), "relic": ExtResource("19_relic"), "crate": ExtResource("20_crate")},
 }
 part_fallbacks = {"Enemy": "lettered_standee", "Item": "lettered_standee", "Dice": "brass_die_paper_tray", "Note": "folded_letter", "MapTable": "inked_map_sheet", "ChoiceCard": "standing_card", "PriceTag": "paper_tag", "Say": "paper_bubble", "CoinPile": "paper_coins"}
-palette = {"bg": Color(0.106, 0.102, 0.09, 1), "surface": Color(0.949, 0.91, 0.835, 1), "ink": Color(0.106, 0.102, 0.09, 1), "muted": Color(0.847, 0.796, 0.69, 1), "accent": Color(0.851, 0.22, 0.118, 1), "danger": Color(0.851, 0.22, 0.118, 1), "success": Color(0.106, 0.102, 0.09, 1), "outline": Color(0.106, 0.102, 0.09, 1)}
+palette = {"bg": Color(0.106, 0.102, 0.09, 1), "surface": Color(0.973, 0.953, 0.91, 1), "ink": Color(0.106, 0.102, 0.09, 1), "muted": Color(0.43, 0.4, 0.353, 1), "paper_shadow": Color(0.875, 0.835, 0.76, 1), "accent": Color(0.851, 0.22, 0.118, 1), "danger": Color(0.62, 0.11, 0.09, 1), "success": Color(0.235, 0.431, 0.341, 1), "outline": Color(0.106, 0.102, 0.09, 1), "hud_ink": Color(0.106, 0.102, 0.09, 1), "hud_panel": Color(0.973, 0.953, 0.91, 1), "hud_border": Color(0.106, 0.102, 0.09, 1), "table": Color(0.36, 0.27, 0.21, 1), "mat": Color(0.93, 0.9, 0.84, 1), "mat_line": Color(0.78, 0.73, 0.64, 1), "trim": Color(0.106, 0.102, 0.09, 1)}
+part_styles = {
+"ChoiceCard": {"height": 0.66},
+"Dice": {"d20": Color(0.79, 0.6, 0.3, 1), "d6": Color(0.82, 0.68, 0.47, 1)},
+"Enemy": {"height": 1.0, "plate_width": 0.7},
+"Inspector": {"button": Color(0.973, 0.953, 0.91, 1), "code": Color(0.93, 0.9, 0.84, 1), "corner": 0, "danger_ink": Color(0.851, 0.22, 0.118, 1), "ink": Color(0.106, 0.102, 0.09, 1), "knob": Color(0.973, 0.953, 0.91, 1), "muted": Color(0.43, 0.4, 0.353, 1), "on_accent": Color(0.973, 0.953, 0.91, 1), "panel": Color(0.973, 0.953, 0.91, 1), "pressed_ink": Color(0.851, 0.22, 0.118, 1), "ruled": true, "rule": Color(0.106, 0.102, 0.09, 1), "shadow": Color(0.08, 0.05, 0.03, 0.5), "shadow_offset": Vector2(6, 7), "shadow_size": 1, "string": Color(0.235, 0.431, 0.341, 1), "thumb": Color(0.93, 0.9, 0.84, 1), "track": Color(0.875, 0.835, 0.76, 1)},
+"Item": {"height": 0.58, "plate_width": 0.44},
+"MapTable": {"landmark_height": 0.27},
+"Note": {"height": 0.62},
+"Stage": {"cloth": Color(0.15, 0.16, 0.2, 1), "desk": Color(0.18, 0.145, 0.125, 1), "lamp_angle": 42.0, "lamp_color": Color(1, 0.86, 0.69, 1), "lamp_energy": 6.0, "lamp_falloff": 3.0},
+"Prompt": {"ink": Color(0.106, 0.102, 0.09, 1), "plate": Color(1.22, 1.19, 1.12, 1), "rule": Color(0.106, 0.102, 0.09, 1)}
+}
+part_transition = "fold"
 display_font = ExtResource("2_display")
 ui_font = ExtResource("3_body")
+ui_font_bold = SubResource("FontVariation_bold")
 environment = SubResource("Environment_paper")
 key_light_color = Color(1, 0.89, 0.74, 1)
 fill_light_color = Color(0.62, 0.66, 0.78, 1)

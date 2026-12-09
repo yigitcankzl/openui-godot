@@ -45,7 +45,7 @@ static func material(art: Texture2D, world_size: Vector2, theme: Resource = null
 	mat.set_shader_parameter("grain_normal", GRAIN_NORMAL)
 	mat.set_shader_parameter("world_size", world_size)
 	mat.set_shader_parameter("paper_color", color(theme, "surface", PAPER))
-	mat.set_shader_parameter("back_color", color(theme, "muted", SHADOW_PAPER))
+	mat.set_shader_parameter("back_color", color(theme, "paper_shadow", SHADOW_PAPER))
 	mat.set_shader_parameter("ink_color", color(theme, "ink", INK))
 	mat.set_shader_parameter("accent_color", color(theme, "accent", VERMILION))
 	return mat
@@ -102,7 +102,7 @@ static func flat(art: Texture2D, size: Vector2, theme: Resource = null, lift := 
 static func tab(width: float, depth: float, theme: Resource = null) -> MeshInstance3D:
 	var mesh := flat(plain(), Vector2(width, depth), theme, 0.0015)
 	mesh.position.z = -depth * 0.5
-	(mesh.material_override as ShaderMaterial).set_shader_parameter("paper_color", color(theme, "muted", SHADOW_PAPER))
+	(mesh.material_override as ShaderMaterial).set_shader_parameter("paper_color", color(theme, "paper_shadow", SHADOW_PAPER))
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mesh
 
