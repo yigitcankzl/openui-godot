@@ -49,7 +49,8 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	state.quest_accepted.connect(_spawn_marker)
-	player.capture_mouse()
+	if TavernIntro.wanted(): add_child(TavernIntro.new(player, not force_replay and OpenUILLMClient.is_configured()))
+	else: player.capture_mouse()
 
 
 func _process(delta: float) -> void:
@@ -228,8 +229,8 @@ func _build_npcs_and_surfaces() -> void:
 	board.show_program(WELCOME % ["Quest Board", "Ask Mara what work is posted. Press E next to her."])
 	board.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/mara_quests.oui"},
-		{"match": ["danger", "pays", "hard", "best"], "file": "res://examples/tavern_3d/recordings/mara_dangerous.oui"},
-		{"match": ["easy", "quick", "simple", "safe"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui"},
+		{"match": ["danger", "pays", "hard", "best", "risk", "monster", "fight", "reward", "gold", "well"], "file": "res://examples/tavern_3d/recordings/mara_dangerous.oui"},
+		{"match": ["easy", "quick", "simple", "safe", "fast", "small", "short"], "file": "res://examples/tavern_3d/recordings/mara_easy.oui"},
 	]
 	mara = TavernNPC.make("Mara", "Innkeeper", "mara")
 	mara.position = Vector3(-1.5, 0.0, -3.3)
@@ -246,8 +247,8 @@ func _build_npcs_and_surfaces() -> void:
 	shop.show_program(WELCOME % ["Brom's Forge", "Ask Brom what he has for sale. Press E next to him."])
 	shop.recordings = [
 		{"match": [], "file": "res://examples/tavern_3d/recordings/brom_shop.oui"},
-		{"match": ["weapon", "sword", "best", "attack"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
-		{"match": ["afford", "gold", "cheap", "budget"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui"},
+		{"match": ["weapon", "sword", "best", "attack", "axe", "blade", "dagger", "bow", "armor", "shield", "fight"], "file": "res://examples/tavern_3d/recordings/brom_weapons.oui"},
+		{"match": ["afford", "gold", "cheap", "budget", "price", "cost", "money", "coin", "much"], "file": "res://examples/tavern_3d/recordings/brom_budget.oui"},
 	]
 	var frame := _box(Vector3(3.0, 1.62, -2.47), Vector3(1.62, 1.17, 0.06), _material("medieval_wood", 0.8, Color("7a5a3a")), false)
 	frame.rotation.x = deg_to_rad(-14.0)
@@ -335,6 +336,7 @@ func begin_talk(npc: TavernNPC) -> void:
 	var questions := MARA_QUESTIONS if npc == mara else BROM_QUESTIONS
 	for i in _talk_buttons.get_child_count():
 		(_talk_buttons.get_child(i) as Button).text = questions[i]
+	_talk_panel.custom_minimum_size.x = minf(760.0, get_viewport().get_visible_rect().size.x - 24.0)
 	_talk_panel.visible = true
 	_talk_input.grab_focus()
 
@@ -446,7 +448,7 @@ func _build_hud() -> void:
 	pill.position = Vector2(14, 14)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pill_label := Label.new()
-	pill_label.text = ("live · " + str(OpenUILLMClient.load_configuration().get("model", ""))) if live else "replay"
+	pill_label.text = TavernIntro.mode_text(live, str(OpenUILLMClient.load_configuration().get("model", "")))
 	pill_label.add_theme_font_size_override("font_size", 15)
 	pill_label.add_theme_color_override("font_color", Color("f2e3c0"))
 	pill.add_child(pill_label)
