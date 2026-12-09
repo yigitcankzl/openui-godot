@@ -162,7 +162,7 @@ func _build_hud() -> void:
 	status_col.add_child(_items)
 	layer.add_child(status)
 	_journal.name = "QuestJournal"
-	_journal.position = Vector2(-340, 60)
+	_journal.position = Vector2(450, 164)
 	_journal.custom_minimum_size = Vector2(300, 0)
 	_journal.modulate.a = 0.0
 	_journal.add_theme_stylebox_override("panel", _panel(Color("2b2116", 0.94), Color("c89b54")))
@@ -217,9 +217,9 @@ func _show_view_item(item_id: String) -> void:
 	_view_item = _make_item(item_id)
 	_view_item.name = "HeldItem"
 	_player.camera.add_child(_view_item)
-	_view_item.position = Vector3(0.56, -0.43, -1.0)
+	_view_item.position = Vector3(0.52, -0.50, -0.88)
 	_view_item.rotation = Vector3(0.05, -0.35, -0.22)
-	_view_item.scale = Vector3.ONE * 0.72
+	_view_item.scale = Vector3.ONE * 0.34
 
 
 func _spawn_coins() -> void:
@@ -254,7 +254,7 @@ func _animate_gold(next: int) -> void:
 
 func _refresh_owned() -> void:
 	for child in _items.get_children(): child.queue_free()
-	var glyphs := {"sword": "†", "shield": "◆", "potion": "+", "helmet": "◒", "key": "⌁"}
+	var glyphs := {"dagger": "╱", "sword": "⚔", "shield": "⬟", "potion": "⚗", "helmet": "⌂", "key": "⚿", "gem": "◇", "scroll": "▤"}
 	for item in _state.inventory:
 		var icon := Label.new()
 		icon.text = str(glyphs.get(str(item.icon), "•"))
@@ -271,7 +271,7 @@ func _on_quest_accepted(quest: Dictionary) -> void:
 	_fly_quest(quest)
 	_refresh_quests()
 	var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_parallel(true)
-	tween.tween_property(_journal, "position:x", 18.0, 0.42).set_delay(0.2)
+	tween.tween_property(_journal, "position:x", 450.0, 0.42).set_delay(0.2)
 	tween.tween_property(_journal, "modulate:a", 1.0, 0.3).set_delay(0.2)
 
 

@@ -36,11 +36,36 @@ func _build(kind: String) -> void:
 	character.name = "KayKitCharacter"
 	character.scale = Vector3.ONE * 1.08
 	add_child(character)
+	# Mara keeps the Rogue silhouette but not its combat loadout. A small mug
+	# makes her role legible at the wide shot and leaves the idle pose friendly.
+	if kind == "mara":
+		for attachment_name in ["Knife", "Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Throwable"]:
+			var attachment := character.find_child(attachment_name, true, false)
+			if attachment != null: attachment.visible = false
+		_add_mug()
+	else:
+		# Brom is a shopkeeper; the imported axe and shield dominate his counter.
+		for attachment_name in ["1H_Axe", "1H_Axe_Offhand", "2H_Axe", "Barbarian_Round_Shield"]:
+			var attachment := character.find_child(attachment_name, true, false)
+			if attachment != null: attachment.visible = false
 	animator = character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_head = character.find_child("head", true, false) as Node3D
 	_set_animation("Idle")
 	_nameplate(npc_name, 0.0026, 48, Color("ffe9b8"), 2.28)
 	_nameplate(title, 0.0017, 44, Color("d9b57a"), 2.08)
+
+
+func _add_mug() -> void:
+	var packed := load("res://assets/kaykit_adventurers/items/mug_full.gltf") as PackedScene
+	if packed == null: return
+	var mug := packed.instantiate() as Node3D
+	mug.name = "InnkeeperMug"
+	mug.scale = Vector3.ONE * 0.22
+	# Keep it beside the Rogue's right hand in NPC space. The imported
+	# hand-slot transform is weapon-specific and hides a mug inside the rig.
+	mug.position = Vector3(0.42, 0.82, 0.22)
+	mug.rotation = Vector3(0.0, 0.0, deg_to_rad(-8.0))
+	add_child(mug)
 
 
 func _set_animation(animation_name: String) -> void:

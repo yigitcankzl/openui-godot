@@ -5,15 +5,15 @@ extends Control
 ## `xray.attach(view, host)` where host is a Control or Node3D.
 
 const PANEL_WIDTH := 440.0
-const BG := Color("101821")
-const PANEL := Color("17232d")
-const MUTED := Color("8194a3")
-const CODE := Color("dbe7ed")
-const ID := Color("ffd479")
-const COMPONENT := Color("78d6c1")
-const STRING := Color("e9a6a6")
-const STATE := Color("9fc9ff")
-const ACTION := Color("d3a6ff")
+const BG := Color("2a2117")
+const PANEL := Color("2b2116")
+const MUTED := Color("c9ae7c")
+const CODE := Color("f4e3c0")
+const ID := Color("f6cf72")
+const COMPONENT := Color("8fd6b8")
+const STRING := Color("f0a6a1")
+const STATE := Color("a9c9ef")
+const ACTION := Color("d8b0ef")
 
 var view: OpenUIView
 var active := false
@@ -32,6 +32,7 @@ var _hover_id := ""
 var _blink := true
 var _blink_timer := 0.0
 var _flash_timer: Timer
+var _panel_on_right := false
 
 
 func attach(target_view: OpenUIView, host: Node) -> OpenUIXRay:
@@ -78,13 +79,28 @@ func set_active(enabled: bool) -> void:
 	_chip.modulate = Color("ffe0a0") if active else Color("b8c7d1")
 	_panel.visible = active
 	if active:
-		_panel.position.x = -PANEL_WIDTH
+		_panel.position.x = _panel_hidden_x()
 		var tween := create_tween()
 		tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(_panel, "position:x", 0.0, 0.28)
+		tween.tween_property(_panel, "position:x", _panel_target_x(), 0.28)
 	else:
-		_panel.position.x = -PANEL_WIDTH
+		_panel.position.x = _panel_hidden_x()
 	_outline.clear_hover()
+
+
+func set_panel_side(on_right: bool) -> void:
+	_panel_on_right = on_right
+	if _panel == null: return
+	_panel.position.x = _panel_target_x() if active else _panel_hidden_x()
+
+
+func _panel_target_x() -> float:
+	if not _panel_on_right: return 0.0
+	return get_viewport_rect().size.x - PANEL_WIDTH - 24.0
+
+
+func _panel_hidden_x() -> float:
+	return _panel_target_x() + PANEL_WIDTH if _panel_on_right else -PANEL_WIDTH
 
 
 func _ready() -> void:
@@ -111,7 +127,8 @@ func _build_ui() -> void:
 	_chip.text = "X-ray  [X]"
 	_chip.flat = true
 	_chip.focus_mode = Control.FOCUS_NONE
-	_chip.position = Vector2(18, 58)
+	_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_chip.position = Vector2(-56, 14)
 	_chip.custom_minimum_size = Vector2(112, 32)
 	_chip.add_theme_font_size_override("font_size", 14)
 	_chip.pressed.connect(toggle)
@@ -121,14 +138,14 @@ func _build_ui() -> void:
 	_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	_panel.anchor_bottom = 0.88
 	_panel.offset_left = 12
-	_panel.offset_top = 92
+	_panel.offset_top = 164
 	_panel.offset_right = PANEL_WIDTH
 	_panel.offset_bottom = -12
 	_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = PANEL
-	style.border_color = Color("385365")
+	style.border_color = Color("b88a45")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(10)
 	style.set_content_margin_all(14)
@@ -278,9 +295,9 @@ func _unhover_line(id: String) -> void:
 
 func _row_style(id: String, is_open: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.34, 0.28, 0.16, 0.34) if is_open else Color(0, 0, 0, 0)
+	box.bg_color = Color(0.52, 0.35, 0.16, 0.34) if is_open else Color(0, 0, 0, 0)
 	if not id.is_empty() and _completed.has(id): box.bg_color = Color(1, 1, 1, 0.025)
-	if id == _hover_id: box.bg_color = Color(0.28, 0.46, 0.49, 0.3)
+	if id == _hover_id: box.bg_color = Color(0.54, 0.38, 0.18, 0.3)
 	box.set_corner_radius_all(3)
 	return box
 
