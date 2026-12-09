@@ -76,7 +76,7 @@ class ChartControl:
 	func _init() -> void:
 		custom_minimum_size = Vector2(240, 220); mouse_filter = Control.MOUSE_FILTER_STOP; gui_input.connect(_input)
 	func set_data(next: Dictionary, colors: OpenUITheme) -> void:
-		props = next; palette = colors; custom_minimum_size.y = float(props.get("height", 220)); animation = 0.0; set_process(true); queue_redraw()
+		props = next; palette = colors; custom_minimum_size.y = _number(props.get("height"), 220.0); animation = 0.0; set_process(true); queue_redraw()
 	func _process(delta: float) -> void:
 		animation = minf(1.0, animation + delta * 3.5); queue_redraw(); if animation >= 1.0: set_process(false)
 	func _input(event: InputEvent) -> void:
@@ -91,12 +91,12 @@ class ChartControl:
 		for s in series.size():
 			var points := PackedVector2Array(); var color := _chart_color(s)
 			for i in count:
-				var value := float(data[i].get(series[s], 0)); var x_value := float(i)
-				if chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is int or chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is float: x_value = float(data[i].get(str(props.get("x", "")), i))
+				var value := _number(data[i].get(series[s], 0), 0.0); var x_value := float(i)
+				if chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is int or chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is float: x_value = _number(data[i].get(str(props.get("x", "")), i), float(i))
 				var point := Vector2(plot.position.x + (plot.size.x * x_value / maxf(1.0, _x_max(data, props))), plot.end.y - plot.size.y * value / maximum * animation); points.append(point)
 				if chart_type == "bar":
 					var width := step * 0.68 / series.size(); var base := 0.0
-					if bool(props.get("stacked", false)): for prior in s: base += float(data[i].get(series[prior], 0))
+					if _boolean(props.get("stacked"), false): for prior in s: base += _number(data[i].get(series[prior], 0), 0.0)
 					var top := plot.end.y - plot.size.y * (base + value) / maximum * animation; var bottom := plot.end.y - plot.size.y * base / maximum * animation; draw_rect(Rect2(point.x - step * 0.34 + s * width, top, width - 2, bottom - top), color)
 				elif chart_type == "scatter": draw_circle(point, 4, color)
 			if chart_type == "line" or chart_type == "area":
@@ -106,11 +106,11 @@ class ChartControl:
 		var legend_x := plot.position.x
 		for s in series.size(): draw_rect(Rect2(legend_x, size.y - 22, 10, 10), _chart_color(s)); draw_string(ThemeDB.fallback_font, Vector2(legend_x + 14, size.y - 12), str(series[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, palette.muted); legend_x += 18 + str(series[s]).length() * 8
 	func _draw_polar(data: Array, series: Array, plot: Rect2, donut: bool) -> void:
-		var field := str(series[0]) if not series.is_empty() else "value"; var total := 0.0; for row in data: total += maxf(0, float(row.get(field, 0)))
+		var field := str(series[0]) if not series.is_empty() else "value"; var total := 0.0; for row in data: total += maxf(0, _number(row.get(field, 0), 0.0))
 		if total <= 0: return
 		var center := plot.get_center(); var radius := minf(plot.size.x, plot.size.y) * 0.42; var angle := -PI / 2
 		for i in data.size():
-			var next := angle + TAU * maxf(0, float(data[i].get(field, 0))) / total * animation; var points := PackedVector2Array([center]); for j in 25: var t := lerpf(angle, next, float(j) / 24.0); points.append(center + Vector2(cos(t), sin(t)) * radius)
+			var next := angle + TAU * maxf(0, _number(data[i].get(field, 0), 0.0)) / total * animation; var points := PackedVector2Array([center]); for j in 25: var t := lerpf(angle, next, float(j) / 24.0); points.append(center + Vector2(cos(t), sin(t)) * radius)
 			draw_colored_polygon(points, _chart_color(i)); angle = next
 		if donut: draw_circle(center, radius * 0.52, palette.surface)
 	func _series() -> Array:
@@ -122,12 +122,16 @@ class ChartControl:
 		var maximum := 0.0
 		for row in data:
 			var total := 0.0
-			for field in series: total += float(row.get(field, 0)) if bool(props.get("stacked", false)) else 0.0; maximum = maxf(maximum, total)
-			if not bool(props.get("stacked", false)): for field in series: maximum = maxf(maximum, float(row.get(field, 0)))
+			for field in series: total += _number(row.get(field, 0), 0.0) if _boolean(props.get("stacked"), false) else 0.0; maximum = maxf(maximum, total)
+			if not _boolean(props.get("stacked"), false): for field in series: maximum = maxf(maximum, _number(row.get(field, 0), 0.0))
 		return maxf(1.0, maximum)
 	func _x_max(data: Array, _unused: Dictionary) -> float:
-		var maximum := 0.0; var x_key := str(props.get("x", "")); for i in data.size(): maximum = maxf(maximum, float(data[i].get(x_key, i)))
+		var maximum := 0.0; var x_key := str(props.get("x", "")); for i in data.size(): maximum = maxf(maximum, _number(data[i].get(x_key, i), float(i)))
 		return maxf(1.0, maximum)
+	func _number(value: Variant, fallback: float) -> float:
+		return float(value) if value is int or value is float or (value is String and str(value).is_valid_float()) else fallback
+	func _boolean(value: Variant, fallback: bool) -> bool:
+		return value if value is bool else fallback
 	func _chart_color(index: int) -> Color: return [palette.chart1, palette.chart2, palette.chart3, palette.chart4, palette.chart5, palette.chart6][index % 6]
 	func _tooltip(position: Vector2) -> String:
 		var data: Array = props.get("data", []); if data.is_empty(): return ""

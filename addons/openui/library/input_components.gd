@@ -26,9 +26,9 @@ static func update(control: Control, type_name: String, props: Dictionary, _pale
 	match type_name:
 		"Button":
 			var button := control as Button
-			button.text = str(props.get("label", "Button")); button.icon = _icon(str(props.get("icon", ""))); button.disabled = bool(props.get("disabled", false))
+			button.text = str(props.get("label", "Button")); button.icon = _icon(str(props.get("icon", ""))); button.disabled = _boolean(props.get("disabled"), false)
 			_apply_button_variant(button, props, _palette)
-			control.size_flags_horizontal = Control.SIZE_EXPAND_FILL if bool(props.get("block", false)) else Control.SIZE_SHRINK_BEGIN
+			control.size_flags_horizontal = Control.SIZE_EXPAND_FILL if _boolean(props.get("block"), false) else Control.SIZE_SHRINK_BEGIN
 		"IconButton":
 			var icon_button := control as Button
 			icon_button.text = ""; icon_button.icon = _icon(str(props.get("icon", "")))
@@ -40,8 +40,8 @@ static func update(control: Control, type_name: String, props: Dictionary, _pale
 				check_label = Label.new(); check_label.name = "OpenUILabel"; check_label.mouse_filter = Control.MOUSE_FILTER_IGNORE; check.add_child(check_label)
 			check.text = ""; check_label.text = str(props.get("label", "")); check_label.position = Vector2(28, 2); check_label.size = Vector2(260, 28); check_label.add_theme_color_override("font_color", _palette.ink)
 			check_label.add_theme_constant_override("outline_size", 0)
-			if bool(props.get("lineThrough", false)) and bool(props.get("checked", false)): check_label.text = "̶" + check_label.text
-			check.button_pressed = bool(props.get("checked", false)); check.custom_minimum_size.x = maxf(80, check_label.get_theme_font("font").get_string_size(check_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 34)
+			if _boolean(props.get("lineThrough"), false) and _boolean(props.get("checked"), false): check_label.text = "̶" + check_label.text
+			check.button_pressed = _boolean(props.get("checked"), false); check.custom_minimum_size.x = maxf(80, check_label.get_theme_font("font").get_string_size(check_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 34)
 		"Input":
 			_update_label(control, props)
 			var input := field(control) as LineEdit
@@ -52,7 +52,7 @@ static func update(control: Control, type_name: String, props: Dictionary, _pale
 			var area := field(control) as TextEdit
 			area.placeholder_text = str(props.get("placeholder", ""))
 			area.text = str(props.get("value", ""))
-			area.custom_minimum_size.y = clampf(float(props.get("rows", 3)), 2.0, 20.0) * 24.0
+			area.custom_minimum_size.y = clampf(_number(props.get("rows"), 3.0), 2.0, 20.0) * 24.0
 		"Select":
 			_update_label(control, props)
 			var select := field(control) as OptionButton
@@ -87,6 +87,10 @@ static func update(control: Control, type_name: String, props: Dictionary, _pale
 
 static func _number(value: Variant, fallback: float) -> float:
 	return float(value) if value is float or value is int or (value is String and str(value).is_valid_float()) else fallback
+
+
+static func _boolean(value: Variant, fallback: bool) -> bool:
+	return value if value is bool else fallback
 
 
 static func _icon(name: String) -> Texture2D:
