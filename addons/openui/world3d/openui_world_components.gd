@@ -205,6 +205,7 @@ class ItemPart extends WorldPart:
 	var _visual := Node3D.new()
 	var _tag: PriceTagPart
 	var _display_mode := ""
+	var _rarity := ""
 	var _plinth: Node3D
 	var _plinth_top := StandardMaterial3D.new()
 	var _plinth_rim := StandardMaterial3D.new()
@@ -326,7 +327,11 @@ class ItemPart extends WorldPart:
 		var base: Variant = world_theme.style("Item", "display_base", null) if world_theme != null else null
 		_plinth_top.albedo_color = base if base is Color else Color("2a2420")
 		_plinth_top.roughness = 0.6
-		_plinth_rim.albedo_color = world_theme.color("accent", Color("e8913a")) if world_theme != null else Color("e8913a")
+		_plinth_rim.albedo_color = rarity_color(_rarity, world_theme)
+		# A named rarity glows faintly so it still reads in a dark room.
+		_plinth_rim.emission_enabled = not _rarity.is_empty() and _rarity != "common"
+		_plinth_rim.emission = _plinth_rim.albedo_color
+		_plinth_rim.emission_energy_multiplier = 0.6
 		_plinth_rim.roughness = 0.4
 		_plinth_rim.metallic = 0.3
 
@@ -345,12 +350,29 @@ class ItemPart extends WorldPart:
 			if not rebuilt and key == _asset_key: _build_model(key)
 			_tint_key = next_tint
 			_apply_tint(next_tint)
+		var next_rarity := str(next.get("rarity", "")).to_lower()
+		if next_rarity != _rarity:
+			_rarity = next_rarity
+			if _plinth != null: _style_plinth()
 		if _tag != null:
 			_tag.configure({
 				"text": str(next.get("name", "Item")),
 				"price": 0 if bool(next.get("owned", false)) else next.get("price", 0),
 				"owned": bool(next.get("owned", false)),
 			})
+
+	## Plinth rim colour for a rarity: a theme may set Item styles "rarity_<name>"; the defaults
+	## climb from muted through success and blue to the accent.
+	static func rarity_color(rarity: String, theme_res: OpenUIWorldTheme) -> Color:
+		var accent := theme_res.color("accent", Color("e8913a")) if theme_res != null else Color("e8913a")
+		if rarity.is_empty(): return accent
+		var themed: Variant = theme_res.style("Item", "rarity_" + rarity, null) if theme_res != null else null
+		if themed is Color: return themed
+		match rarity:
+			"common": return theme_res.color("muted", Color("8a7a66")) if theme_res != null else Color("8a7a66")
+			"fine": return theme_res.color("success", Color("7f9a55")) if theme_res != null else Color("7f9a55")
+			"rare": return Color("5b7fa6")
+		return accent
 
 	func shop_slot_position(index: int, count: int, slot_spacing: float) -> void:
 		if _lifted: return
@@ -359,6 +381,9 @@ class ItemPart extends WorldPart:
 		var arc := [0.04, 0.1, 0.1, 0.04]
 		var z := float(arc[mini(index, arc.size() - 1)]) if count > 2 else 0.04
 		position = Vector3(x, 0.0, z)
+		if _display_mode == "tabletop":
+			rotation = Vector3.ZERO  # the plinth and tent card keep their own pose on every relayout
+			return
 		if _tag != null:
 			_tag.lay_flat(false)
 			_tag.position = Vector3(0.0, -0.085, 0.34 - z)
@@ -1148,7 +1173,8 @@ class CoinPilePart extends WorldPart:
 						if active == null: continue
 						var tinted := active.duplicate() as StandardMaterial3D
 						tinted.albedo_color = active.albedo_color * (tint as Color)
-						tinted.roughness = maxf(tinted.roughness, 0.45)
+						tinted.roughness = float(world_theme.style("CoinPile", "scene_roughness", maxf(tinted.roughness, 0.45)))
+						tinted.metallic = float(world_theme.style("CoinPile", "scene_metallic", tinted.metallic))
 						mesh.set_surface_override_material(i, tinted)
 			_label.visible = false
 			add_child(_label)

@@ -65,9 +65,9 @@ part_fallbacks = {"ChoiceCard": "choice_generic", "CoinPile": "coin_generic", "D
 part_styles = {
 "Dice": {"chalk_idle": false, "body": Color(0.82, 0.76, 0.64, 1), "numbers": Color(0.43, 0.09, 0.07, 1), "tray_felt": Color(0.2, 0.13, 0.1, 1), "tray_rim": Color(0.16, 0.11, 0.08, 1)},
 "Enemy": {"base_color": Color(0.17, 0.15, 0.13, 1), "base_rim_color": Color(0.64, 0.15, 0.12, 1), "eye_color": Color(1, 0.55, 0.2, 1), "figure_dark": Color(0.1, 0.09, 0.083, 1), "figure_light": Color(0.88, 0.82, 0.7, 1), "figure_shader": ExtResource("19_figure"), "hp_full_color": Color(0.79, 0.53, 0.25, 1), "paint": 0.1, "plate_edge": Color(0.55, 0.45, 0.33, 1), "rune_color": Color(0.91, 0.45, 0.18, 1), "rune_rest": 0.0, "smoke_color": Color(0.42, 0.36, 0.3, 1), "standee_card": Color(0.85, 0.79, 0.67, 1)},
-"CoinPile": {"emission": 0.0, "glint": 0.12, "gold": Color(0.78, 0.6, 0.27, 1), "scene": ExtResource("20_coins"), "scene_tint": Color(0.8, 0.72, 0.56, 1)},
+"CoinPile": {"emission": 0.0, "glint": 0.12, "gold": Color(0.78, 0.6, 0.27, 1), "scene": ExtResource("20_coins"), "scene_metallic": 0.55, "scene_roughness": 0.38, "scene_tint": Color(0.72, 0.68, 0.4, 1)},
 "Item": {"display_base": Color(0.16, 0.12, 0.1, 1), "scale_helmet": 1.25, "scale_relic": 1.0},
-"MapTable": {"ink": Color(0.17, 0.11, 0.07, 1), "label": Color(0.16, 0.09, 0.05, 1), "paper": Color(0.78, 0.71, 0.57, 1), "paper_dark": Color(0.6, 0.5, 0.36, 1), "water": Color(0.4, 0.46, 0.44, 1)},
+"MapTable": {"pawn": Color(0.82, 0.5, 0.18, 1), "ink": Color(0.17, 0.11, 0.07, 1), "label": Color(0.16, 0.09, 0.05, 1), "paper": Color(0.78, 0.71, 0.57, 1), "paper_dark": Color(0.6, 0.5, 0.36, 1), "water": Color(0.4, 0.46, 0.44, 1)},
 "PriceTag": {"glow": 0.12, "ink": Color(0.16, 0.1, 0.06, 1), "price": Color(0.5, 0.26, 0.07, 1)}
 }
 palette = {"accent": Color(0.91, 0.569, 0.227, 1), "bg": Color(0.078, 0.063, 0.051, 1), "danger": Color(0.639, 0.149, 0.122, 1), "ink": Color(0.89, 0.835, 0.733, 1), "mat": Color(0.115, 0.085, 0.066, 1), "mat_line": Color(0.27, 0.2, 0.15, 1), "muted": Color(0.62, 0.55, 0.45, 1), "outline": Color(0.3, 0.23, 0.17, 1), "success": Color(0.49, 0.6, 0.35, 1), "surface": Color(0.169, 0.118, 0.086, 1), "table": Color(0.42, 0.33, 0.26, 1), "trim": Color(0.72, 0.53, 0.25, 1)}

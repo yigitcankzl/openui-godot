@@ -152,6 +152,7 @@ var _font_sc: Font
 
 var _node_points: Dictionary = {}
 var _node_markers: Dictionary = {}
+var _pawn_mat := StandardMaterial3D.new()
 var _syncing_exports := false
 var world_theme: OpenUIWorldTheme
 
@@ -173,6 +174,8 @@ func _apply_paper_colors() -> void:
 	for key in ["paper", "paper_dark", "ink", "water"]:
 		var value: Variant = world_theme.style("MapTable", key, null) if world_theme != null else null
 		if value is Color: _map_material.set_shader_parameter(key, Vector3(value.r, value.g, value.b))
+	var pawn: Variant = world_theme.style("MapTable", "pawn", null) if world_theme != null else null
+	_pawn_mat.albedo_color = pawn if pawn is Color else Color("2c4f9e")
 
 
 func _style_place_label(label: Label3D) -> void:
@@ -335,7 +338,7 @@ func _build_map_surface() -> void:
 
 
 func _build_figurine() -> void:
-	var lacquer := StandardMaterial3D.new()
+	var lacquer := _pawn_mat
 	lacquer.albedo_color = Color("2c4f9e")
 	lacquer.roughness = 0.25
 	lacquer.clearcoat_enabled = true

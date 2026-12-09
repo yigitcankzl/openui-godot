@@ -114,6 +114,8 @@ var _name_text := Label3D.new()
 var _hp_text := Label3D.new()
 var _bar_mats: Array[StandardMaterial3D] = []
 var _level_text := Label3D.new()
+var _plate := MeshInstance3D.new()
+var _plate_mat := StandardMaterial3D.new()
 var _base := Node3D.new()
 var _base_rim_mat := StandardMaterial3D.new()
 var _base_top_mat := StandardMaterial3D.new()
@@ -417,7 +419,7 @@ func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority:
 	label.outline_size = 14
 	label.shaded = false
 	label.no_depth_test = false
-	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	label.alpha_cut = Label3D.ALPHA_CUT_DISABLED
 	label.fixed_size = false
 	label.render_priority = priority
 	_bar.add_child(label)
@@ -426,7 +428,17 @@ func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority:
 func _build_health_bar() -> void:
 	_bar.position = Vector3(0, BAR_HEIGHT, 0)
 	add_child(_bar)
-	# A small dark plate: name on top, a thin HP gauge with the numbers beside it.
+	# A small dark plate: name on top, a thin HP gauge with the numbers beside it. The plate is
+	# opaque, so it writes depth and depth of field keeps the whole nameplate sharp.
+	var plate_mesh := QuadMesh.new()
+	plate_mesh.size = Vector2(1, 1)
+	_plate.mesh = plate_mesh
+	_plate_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_plate_mat.albedo_color = Color("120d0a")
+	_plate.material_override = _plate_mat
+	_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plate.position = Vector3(0, 0.02, -0.002)
+	_bar.add_child(_plate)
 	_bar_quad(Vector2(BAR_WIDTH + 0.02, 0.05), Color("d9cbb0", 0.85), 1, Vector3(0, -0.02, 0))
 	_bar_quad(Vector2(BAR_WIDTH, 0.034), Color("120d0a", 0.96), 2, Vector3(0, -0.02, 0))
 	_bar_fill = _bar_quad(Vector2(1, 0.026), Color("cb473f"), 3, Vector3(0, -0.02, 0))
@@ -508,6 +520,7 @@ func _style_from_theme() -> void:
 		_name_text.font = world_theme.bold_font()
 		_hp_text.font = world_theme.bold_font()
 		_level_text.font = world_theme.bold_font()
+	_plate_mat.albedo_color = Color(_theme_color("bg", Color("120d0a")).darkened(0.25), 1.0)
 	if _bar_mats.size() >= 2:
 		_bar_mats[0].albedo_color = Color(_theme_style("plate_edge", ink.darkened(0.25)), _bar_mats[0].albedo_color.a)
 		_bar_mats[1].albedo_color = Color(_theme_color("bg", Color("120d0a")), _bar_mats[1].albedo_color.a)
@@ -736,6 +749,12 @@ func _sync_health() -> void:
 	_name_text.text = display_name.substr(0, 64)
 	_fit_label(_name_text, 64, BAR_WIDTH * 1.7)
 	_name_text.position.y = 0.068 + (0.045 if not _fallback_requested.is_empty() else 0.0)
+	var name_width := (_name_text.font if _name_text.font != null else ThemeDB.fallback_font).get_multiline_string_size(_name_text.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _name_text.font_size).x * _name_text.pixel_size
+	var plate_width := maxf(BAR_WIDTH + 0.36, name_width + 0.12)
+	var plate_top := _name_text.position.y + 0.05 + (0.05 if not _fallback_requested.is_empty() else 0.0)
+	var plate_bottom := -0.06
+	_plate.scale = Vector3(plate_width, plate_top - plate_bottom, 1.0)
+	_plate.position = Vector3(0, (plate_top + plate_bottom) * 0.5, -0.002)
 	_hp_text.text = "%d/%d" % [_hp, _max_hp]
 	var lv := int(_props.get("level", 0))
 	_level_text.text = "LV %d" % lv if lv > 0 else ""
@@ -814,6 +833,10 @@ func _set_bar_alpha(alpha: float) -> void:
 		c2.a = alpha
 		mat.albedo_color = c2
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if alpha >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA
+	var plate_color := _plate_mat.albedo_color
+	plate_color.a = alpha
+	_plate_mat.albedo_color = plate_color
+	_plate_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if alpha >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA
 	for label in [_name_text, _hp_text, _level_text]:
 		label.modulate.a = alpha
 		label.outline_modulate.a = alpha * 0.95

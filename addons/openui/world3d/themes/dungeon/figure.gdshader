@@ -23,7 +23,9 @@ void fragment() {
 	ALBEDO = painted * tint.rgb;
 	ROUGHNESS = mix(0.82, 0.55, shaped);
 	SPECULAR = 0.3;
-	EMISSION = flash.rgb * flash.a;
+	// Focus and hit flashes live on the silhouette edge, so a dark figure is outlined, not repainted.
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	EMISSION = flash.rgb * flash.a * (0.25 + 3.0 * fresnel);
 	// Dithered fade keeps the figure opaque (and shadow-casting) while it dissolves.
 	if (fade < 0.999) {
 		float n = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453);

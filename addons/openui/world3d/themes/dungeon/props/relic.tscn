@@ -16,7 +16,7 @@ roughness = 0.08
 metallic = 0.0
 emission_enabled = true
 emission = Color(1.000, 0.541, 0.165, 1.00)
-emission_energy_multiplier = 0.35
+emission_energy_multiplier = 0.12
 rim_enabled = true
 rim = 0.6
 rim_tint = 0.2
@@ -171,6 +171,6 @@ position = Vector3(-0.11, 0.03, -0.09)
 [node name="Glow" type="OmniLight3D" parent="."]
 position = Vector3(0, 0.3, 0.06)
 light_color = Color(1.000, 0.604, 0.259, 1.00)
-light_energy = 0.35
+light_energy = 0.15
 omni_range = 0.7
 omni_attenuation = 1.6
