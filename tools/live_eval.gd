@@ -101,7 +101,7 @@ func _run() -> void:
 	await _run_ui_suite("live_2d", LIVE_2D_REQUESTS)
 	await _run_editor_suite()
 	_write_report()
-	print("live eval: %d calls, %d clean" % [_calls, _clean_count()])
+	print("live eval: %d calls, %d usable renders, %d clean" % [_calls, _usable_count(), _clean_count()])
 	quit(0 if _failure.is_empty() else 1)
 
 
@@ -290,6 +290,7 @@ func _ask_and_measure(suite: String, request: Dictionary, session: OpenUISession
 	for component in request.get("components", []):
 		if not output.contains(str(component)) and not (patch and view.program_text().contains(str(component))): missing_components.append(str(component))
 	var empty_render := view.rendered_node_count() <= 0 or view.last_result.get("root") == null
+	var usable_render := error.is_empty() and fatal_errors.is_empty() and not empty_render
 	var clean := error.is_empty() and fatal_errors.is_empty() and unresolved.is_empty() and unknown.is_empty() and missing_tools.is_empty() and missing_components.is_empty() and not empty_render
 	var raw_path := OUT_ROOT + "/" + _label + "/" + call_id + ".oui"
 	var raw_file := FileAccess.open(raw_path, FileAccess.WRITE)
@@ -299,8 +300,10 @@ func _ask_and_measure(suite: String, request: Dictionary, session: OpenUISession
 		"suite": suite,
 		"prompt_id": str(request.id),
 		"patch": patch,
+		"usable_render": usable_render,
 		"clean": clean,
 		"error": error,
+		"fatal_errors": fatal_errors,
 		"parse_errors": fatal_errors,
 		"unresolved": unresolved,
 		"unknown_components": unknown,
@@ -333,6 +336,14 @@ func _clean_count() -> int:
 	return count
 
 
+func _usable_count() -> int:
+	var count := 0
+	for row in _rows:
+		if bool(row.get("usable_render", false)): count += 1
+	return count
+
+
 func _write_report() -> void:
 	var file := FileAccess.open(OUT_ROOT + "/" + _label + ".json", FileAccess.WRITE)
-	if file != null: file.store_string(JSON.stringify({"label": _label, "calls": _calls, "rows": _rows}, "  "))
+	if file != null:
+		file.store_string(JSON.stringify({"label": _label, "calls": _calls, "usable_renders": _usable_count(), "clean": _clean_count(), "rows": _rows}, "  "))

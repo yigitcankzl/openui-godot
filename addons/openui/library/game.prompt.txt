@@ -350,6 +350,11 @@ example that mentions FormControl, KPICard, KpiCard, SelectItem, @If, or other n
 absent from the signatures above as obsolete; use Form, Card, Select options, and
 ternary expressions instead.
 
+Three checks prevent common failures:
+- Query/Mutation are top-level statements only: `quests = Query("get_quests", {}, [])`, never `QuestLog(Query(...))`.
+- Run takes the declared reference: `accept = Mutation("accept_quest", {})`, then `Action([@Run(accept)])`; never `@Run("accept")` or `@Run(accept))`.
+- Use the exact requested game names: `Waypoint`, `ItemCompare`, `QuestLog`, `InventoryGrid`, and `DialogueChoices` are not interchangeable aliases.
+
 Before sending the answer, verify all of these:
 1. The first statement is 'root = Col([...])'; every referenced statement is defined
    and reachable from root, and every Query/Mutation has a normal identifier.

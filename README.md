@@ -8,7 +8,7 @@ A pure-GDScript renderer for [OpenUI Lang](https://github.com/thesysdev/openui):
 
 **59/59** L1 conformance · **12/12** L2 conformance · **46/50** Intelligent UI components full · **55/59** functions full · no GDExtension, no C#, no web view. Godot 4.7.
 
-Live-model eval: **40% clean renders** in the final bounded run; see [docs/EVALS.md](docs/EVALS.md).
+Live-model eval: **55/55 usable renders (100%), 42/55 clean (76%)** in the final bounded run; see [docs/EVALS.md](docs/EVALS.md).
 
 ## Why it is interesting
 

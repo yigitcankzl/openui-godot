@@ -35,14 +35,19 @@ func component_names() -> Array:
 
 
 func is_component_slot(schema: Dictionary) -> bool:
-	var refs: Array[String] = []
-	_collect_refs(schema, refs)
-	if refs.is_empty():
-		return false
-	for ref in refs:
-		if not components.has(ref):
-			return false
-	return true
+	# A union is a component slot only when every branch is a registered
+	# component.  Mixed data/component unions (for example List's
+	# `string | ListItem`) must keep their scalar values.
+	if schema.has("$ref"):
+		return components.has(ref_name(schema))
+	for key in ["anyOf", "oneOf"]:
+		if not schema.has(key) or not schema[key] is Array or schema[key].is_empty():
+			continue
+		for choice in schema[key]:
+			if not choice is Dictionary or not is_component_slot(choice):
+				return false
+		return true
+	return false
 
 
 func ref_name(schema: Dictionary) -> String:
