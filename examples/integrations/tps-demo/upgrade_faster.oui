@@ -1,0 +1,13 @@
+root = Col([
+  Title("ARMORY // UPGRADE LINK", "lg"),
+  Text("Incoming request: I want to shoot faster", "md", "muted"),
+  Row([Badge(weapon.equipped, "info"), Text(weapon.credits, "sm", "muted")], 8),
+  Card([Title("RAPID COIL", "md"), Text("Fire rate 0.22s → 0.11s", "sm"), Text("Keeps damage at 10 · 45 rounds", "sm", "muted"), Button("BUY & EQUIP · 35", Action([@Run(buyRapid), @Run(weapon)]), "solid", "success", "md", "bolt", false, true)], "soft", 8, 12),
+  Card([Title("IMPACT ROUNDS", "md"), Text("Damage 10 → 18", "sm"), Text("Fire rate unchanged · 30 rounds", "sm", "muted"), Button("BUY & EQUIP · 45", Action([@Run(buyImpact), @Run(weapon)]), "outline", "primary", "md", "target", false, true)], "soft", 8, 12),
+  Card([Title("RESERVE MAGAZINE", "md"), Text("Ammo 30 → 75", "sm"), Text("For long firefights", "sm", "muted"), Button("BUY & EQUIP · 25", Action([@Run(buyReserve), @Run(weapon)]), "outline", "primary", "md", "layers", false, true)], "soft", 8, 12)
+])
+
+weapon = Query("get_weapon", {}, {credits: 100, fire_rate: 0.22, damage: 10, ammo: 30, equipped: "Standard SMG"})
+buyRapid = Mutation("buy_upgrade", {upgrade_id: "rapid"})
+buyImpact = Mutation("buy_upgrade", {upgrade_id: "impact"})
+buyReserve = Mutation("buy_upgrade", {upgrade_id: "reserve"})
