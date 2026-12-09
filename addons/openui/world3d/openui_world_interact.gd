@@ -8,6 +8,8 @@ signal focused(part: Node3D)
 var _focused: Node3D
 var _prompt := Label3D.new()
 var _prompt_lift := 0.7
+var _plate: MeshInstance3D
+var _plate_style: Dictionary = {}
 
 
 func set_world_theme(theme: OpenUIWorldTheme) -> void:
@@ -15,6 +17,18 @@ func set_world_theme(theme: OpenUIWorldTheme) -> void:
 	_prompt.font = theme.font()
 	_prompt.modulate = theme.color("accent", Color("d79a3d"))
 	_prompt.outline_modulate = theme.color("bg", Color("10151b"))
+	# Optional: theme.part_styles.Prompt = {plate: Color, ink: Color, rule: Color} sets the
+	# prompt on a printed strip (paper) instead of outlined lettering.
+	_plate_style = {}
+	var plate: Variant = theme.style("Prompt", "plate", null)
+	if plate is Color:
+		_plate_style = {"plate": plate, "rule": theme.style("Prompt", "rule", theme.color("outline"))}
+		_prompt.modulate = theme.style("Prompt", "ink", theme.color("ink"))
+		_prompt.font = theme.bold_font()
+		_prompt.outline_size = 0
+	else:
+		_prompt.outline_size = 10
+	_update_plate()
 
 
 func _ready() -> void:
@@ -77,6 +91,45 @@ func activate_focused() -> void:
 func _place_prompt() -> void:
 	if not is_instance_valid(_focused): return
 	_prompt.global_position = _focused.global_position + Vector3(0, _prompt_lift, 0)
+	_update_plate()
+
+
+## The printed strip behind the prompt: a billboard card sized to the lettering, drawn
+## just under it (same no-depth pass), with a thin rule as its border.
+func _update_plate() -> void:
+	if _plate_style.is_empty():
+		if _plate != null: _plate.visible = false
+		return
+	if _plate == null:
+		_plate = MeshInstance3D.new()
+		_plate.name = "PromptPlate"
+		_plate.mesh = QuadMesh.new()
+		_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		material.no_depth_test = true
+		material.render_priority = -1
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_plate.material_override = material
+		var rule := MeshInstance3D.new()
+		rule.name = "Rule"
+		rule.mesh = QuadMesh.new()
+		rule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rule_material := material.duplicate() as StandardMaterial3D
+		rule_material.render_priority = -2
+		rule.material_override = rule_material
+		_plate.add_child(rule)
+		_prompt.add_child(_plate)
+	var font := _prompt.font if _prompt.font != null else ThemeDB.fallback_font
+	var text_size := font.get_string_size(_prompt.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _prompt.font_size) * _prompt.pixel_size
+	var size := text_size + Vector2(0.09, 0.035)
+	(_plate.mesh as QuadMesh).size = size
+	(_plate.material_override as StandardMaterial3D).albedo_color = _plate_style.plate
+	var rule := _plate.get_node("Rule") as MeshInstance3D
+	(rule.mesh as QuadMesh).size = size + Vector2(0.006, 0.006)
+	(rule.material_override as StandardMaterial3D).albedo_color = _plate_style.rule
+	_plate.visible = _prompt.visible and not _prompt.text.is_empty()
 
 
 ## Height of the part's visible top above its origin, plus a margin, so the prompt floats clear of the object.
@@ -85,7 +138,8 @@ func _lift_above(part: Node3D) -> float:
 	var top := 0.0
 	for mesh in part.find_children("*", "MeshInstance3D", true, false):
 		var instance := mesh as MeshInstance3D
-		if instance.mesh == null or not instance.is_visible_in_tree() or instance.get_parent() is Label3D: continue
+		if instance.mesh == null or not instance.is_visible_in_tree() or instance.get_parent() is Label3D or instance.layers == 0: continue
+		if instance.name == "PromptPlate" or instance.name == "Rule": continue
 		var box := instance.global_transform * instance.get_aabb()
 		top = maxf(top, box.end.y - part.global_position.y)
 	return clampf(top, 0.3, 1.6) + 0.14
