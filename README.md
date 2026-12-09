@@ -56,9 +56,9 @@ All examples work with no network and no key: when no LLM is configured they rep
 
 The addon has been dropped into three pinned Godot games. Each integration keeps the original game scene and adds a small host bridge plus an offline `.oui` replay:
 
-- [Godot TPS demo](examples/integrations/tps-demo/README.md) — in-world armory terminal; 152 integration lines + 3 patched gameplay lines. [Screenshot](docs/shots/game-tps-demo-terminal.png)
-- [GDQuest Open RPG](examples/integrations/godot-open-rpg/README.md) — Smith shop bound to the real inventory resource; 77 integration lines. [Screenshot](docs/shots/game-godot-open-rpg-shop.png)
-- [Kenney Starter Kit City Builder](examples/integrations/Starter-Kit-City-Builder/README.md) — advisor cards select the real Builder preview; 76 integration lines. [Screenshot](docs/shots/game-Starter-Kit-City-Builder-advisor.png)
+- [Godot TPS demo](examples/integrations/tps-demo/README.md) — in-world armory terminal; 237 integration lines + 3 patched gameplay lines. [Before](docs/shots/game-tps-demo-before.png) · [After](docs/shots/game-tps-demo-after.png)
+- [GDQuest Open RPG](examples/integrations/godot-open-rpg/README.md) — Smith shop bound to the real inventory resource; 177 integration lines. [Before](docs/shots/game-godot-open-rpg-before.png) · [After](docs/shots/game-godot-open-rpg-after.png)
+- [Kenney Starter Kit City Builder](examples/integrations/Starter-Kit-City-Builder/README.md) — advisor cards select the real Builder preview; 198 integration lines. [Before](docs/shots/game-Starter-Kit-City-Builder-before.png) · [After](docs/shots/game-Starter-Kit-City-Builder-after.png)
 
 Run `tools/games/setup.sh <name>` to clone the exact upstream commit outside this repository, copy `addons/openui`, apply the small scene patch, and install the integration files.
 

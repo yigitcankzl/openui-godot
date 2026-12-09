@@ -6,4 +6,8 @@ The existing 3D city builder remains the game. OpenUI adds an advisor panel with
 
 Upstream attribution: Kenney Starter Kit City Builder, MIT Copyright (c) 2026 Kenney. The upstream README and LICENSE.md identify the included 2D sprites, 3D models, and sound effects as CC0. Run `tools/games/setup.sh Starter-Kit-City-Builder` to clone the pinned commit, copy OpenUI, apply the patch, and install these files. The `.oui` recording works offline; live LLM use remains optional through the existing client.
 
-Integration game-side code: 0 patched lines; 76 lines of new integration GDScript (advisor panel, replay stream, city Query, and selector Mutation tools).
+Integration game-side code: 0 patched lines; 198 lines of new integration GDScript (prebuilt town staging, Kenney-styled advisor panel, replay stream, city Query, selector Mutation tools, and shot hooks).
+
+Showcase shots:
+- `docs/shots/game-Starter-Kit-City-Builder-before.png`
+- `docs/shots/game-Starter-Kit-City-Builder-after.png`

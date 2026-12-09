@@ -1,10 +1,11 @@
 root = Col([
   Title("ARMORY // UPGRADE LINK", "lg"),
-  Text("Incoming request: I want to shoot faster", "md", "muted"),
-  Row([Badge(weapon.equipped, "info"), Text(weapon.credits, "sm", "muted")], 8),
-  Card([Title("RAPID COIL", "md"), Text("Fire rate 0.22s → 0.11s", "sm"), Text("Keeps damage at 10 · 45 rounds", "sm", "muted"), Button("BUY & EQUIP · 35", Action([@Run(buyRapid), @Run(weapon)]), "solid", "success", "md", "bolt", false, true)], "soft", 8, 12),
-  Card([Title("IMPACT ROUNDS", "md"), Text("Damage 10 → 18", "sm"), Text("Fire rate unchanged · 30 rounds", "sm", "muted"), Button("BUY & EQUIP · 45", Action([@Run(buyImpact), @Run(weapon)]), "outline", "primary", "md", "target", false, true)], "soft", 8, 12),
-  Card([Title("RESERVE MAGAZINE", "md"), Text("Ammo 30 → 75", "sm"), Text("For long firefights", "sm", "muted"), Button("BUY & EQUIP · 25", Action([@Run(buyReserve), @Run(weapon)]), "outline", "primary", "md", "layers", false, true)], "soft", 8, 12)
+  Text("Request: tune this SMG for faster sustained fire.", "sm", "muted"),
+  Row([Badge(weapon.equipped, "info"), Badge("BASE 0.22s", "warning"), Badge("CREDITS " + weapon.credits, "neutral")], 2),
+  Card([Title("RAPID COIL", "md"), Text("0.22s -> 0.11s per round", "sm"), Text("Damage stays 10, ammo rises to 45.", "sm", "muted"), Button("BUY & EQUIP · 35", Action([@Run(buyRapid), @Run(weapon)]), "solid", "success", "md", "bolt", false, true)], "soft", 8, 10),
+  Card([Title("IMPACT ROUNDS", "md"), Text("Damage 10 -> 18", "sm"), Text("Fire cadence unchanged at 0.22s.", "sm", "muted"), Button("BUY & EQUIP · 45", Action([@Run(buyImpact), @Run(weapon)]), "outline", "primary", "md", "target", false, true)], "soft", 8, 10),
+  Card([Title("RESERVE MAGAZINE", "md"), Text("Ammo 30 -> 75", "sm"), Text("Long mag for holdout fights.", "sm", "muted"), Button("BUY & EQUIP · 25", Action([@Run(buyReserve), @Run(weapon)]), "outline", "primary", "md", "layers", false, true)], "soft", 8, 10),
+  Text("Current: " + weapon.fire_rate + "s / dmg " + weapon.damage + " / ammo " + weapon.ammo, "sm", "muted")
 ])
 
 weapon = Query("get_weapon", {}, {credits: 100, fire_rate: 0.22, damage: 10, ammo: 30, equipped: "Standard SMG"})
