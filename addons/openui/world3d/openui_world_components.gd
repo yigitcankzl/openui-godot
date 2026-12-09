@@ -152,7 +152,7 @@ class ItemPart extends WorldPart:
 		add_child(_visual)
 		_tag = PriceTagPart.new()
 		_tag.name = "PriceTag"
-		_tag.position = Vector3(0.0, 0.05, 0.42)
+		_tag.position = Vector3(0.0, -0.085, 0.34)
 		add_child(_tag)
 		var body := StaticBody3D.new()
 		body.collision_layer = 8
@@ -160,9 +160,9 @@ class ItemPart extends WorldPart:
 		body.set_meta("openui_part", self)
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(0.56, 0.72, 0.56)
+		box.size = Vector3(0.52, 0.5, 0.5)
 		shape.shape = box
-		shape.position.y = 0.32
+		shape.position.y = 0.26
 		body.add_child(shape)
 		add_child(body)
 		configure(props)
@@ -184,13 +184,14 @@ class ItemPart extends WorldPart:
 		if _lifted: return
 		var spread := minf(slot_spacing, 0.78)
 		var x := (index - (count - 1) * 0.5) * spread
-		var arc := [0.12, 0.28, 0.28, 0.12]
-		var z := float(arc[mini(index, arc.size() - 1)])
-		position = Vector3(x, 0.02, z)
-		rotation = Vector3(0, deg_to_rad(float(index - (count - 1) * 0.5) * 4.0), 0)
+		var arc := [0.04, 0.1, 0.1, 0.04]
+		var z := float(arc[mini(index, arc.size() - 1)]) if count > 2 else 0.04
+		position = Vector3(x, 0.0, z)
+		if _tag != null: _tag.position = Vector3(0.0, -0.085, 0.34 - z)
+		rotation = Vector3(0, deg_to_rad(float(index - (count - 1) * 0.5) * -5.0), 0)
 
 	func shop_coin_position(count: int) -> void:
-		position = Vector3(1.23 if count < 4 else 1.42, 0.02, 0.23)
+		position = Vector3(1.28, 0.0, 0.12)
 
 	func is_lifted() -> bool:
 		return _lifted
@@ -198,11 +199,18 @@ class ItemPart extends WorldPart:
 	func lift_to_hand(hand: Node3D) -> void:
 		if _lifted or hand == null: return
 		_lifted = true
-		var target := hand.global_transform
-		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tween.tween_property(self, "global_position", target.origin, 0.48)
-		tween.parallel().tween_property(self, "global_rotation", target.basis.get_euler() + Vector3(-0.25, 0.0, -0.35), 0.48)
-		tween.parallel().tween_property(self, "scale", Vector3.ONE * 0.72, 0.48)
+		# Only the wares leave the counter. The tag stays behind with its SOLD stamp.
+		var start := _visual.global_position
+		var finish := hand.global_position
+		var control := start.lerp(finish, 0.45) + Vector3(0, 0.55, 0)
+		var tween := create_tween()
+		tween.tween_method(func(t: float) -> void:
+			var a := start.lerp(control, t)
+			var b := control.lerp(finish, t)
+			_visual.global_position = a.lerp(b, t)
+			_visual.scale = Vector3.ONE * lerpf(1.0, 0.55, t)
+			_visual.rotation.y = t * 2.4, 0.0, 1.0, 0.52).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_callback(func() -> void: _visual.visible = false)
 
 	func appear() -> void:
 		if not is_inside_tree(): return
@@ -214,7 +222,7 @@ class ItemPart extends WorldPart:
 		tween.tween_callback(_dust)
 
 	func interaction_label() -> String:
-		if bool(props.get("owned", false)): return "Owned · " + str(props.get("name", "Item"))
+		if bool(props.get("owned", false)): return ""
 		return "[E] Buy %s · %dg" % [str(props.get("name", "Item")), int(props.get("price", 0))]
 
 	func activate() -> void:
@@ -222,22 +230,8 @@ class ItemPart extends WorldPart:
 		super.activate()
 
 	func purchase_juice() -> void:
-		for i in 6:
-			var coin := MeshInstance3D.new()
-			coin.name = "PurchaseCoin"
-			var mesh := CylinderMesh.new()
-			mesh.top_radius = 0.055
-			mesh.bottom_radius = 0.055
-			mesh.height = 0.018
-			coin.mesh = mesh
-			coin.material_override = _material(Color("e7b43f"), 0.35, 0.7)
-			coin.position = Vector3((i - 2.5) * 0.045, 0.16 + (i % 2) * 0.04, 0)
-			add_child(coin)
-			var target := Vector3((i - 2.5) * 0.07, 0.9 + (i % 3) * 0.08, 0.35)
-			var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tween.tween_property(coin, "position", target, 0.38).set_delay(i * 0.025)
-			tween.parallel().tween_property(coin, "scale", Vector3.ONE * 0.1, 0.38).set_delay(i * 0.025)
-			tween.tween_callback(coin.queue_free)
+		# The HUD coins and the SOLD stamp carry the moment; the tag just gets a nudge.
+		if _tag != null and _tag.has_method("nudge"): _tag.call("nudge")
 
 	func _build_model(key: String) -> void:
 		for child in _visual.get_children(): child.queue_free()
@@ -255,14 +249,14 @@ class ItemPart extends WorldPart:
 
 	func _model_config(key: String) -> Dictionary:
 		if key.contains("shield"):
-			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.34, "offset": Vector3(0, 0.18, 0), "rotation": Vector3(PI * 0.5, 0, 0)}
+			return {"path": ITEMS + "shield_round_color.gltf", "scale": 0.4, "offset": Vector3(0, 0.22, 0.0), "rotation": Vector3(deg_to_rad(-12.0), 0, 0)}
 		if key.contains("potion") or key.contains("heal"):
-			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.34, "offset": Vector3(0, 0.12, 0), "rotation": Vector3.ZERO}
+			return {"path": DUNGEON + "bottle_A_labeled_green.gltf.glb", "scale": 0.5, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO}
 		if key.contains("helm"):
-			return {"path": CHARACTERS + "Barbarian.glb", "scale": 1.05, "offset": Vector3(0, 0.1, 0), "rotation": Vector3.ZERO, "helmet": true}
+			return {"path": CHARACTERS + "Barbarian.glb", "scale": 1.3, "offset": Vector3(0, 0.1, 0), "rotation": Vector3.ZERO, "helmet": true}
 		if key.contains("sword") or key.contains("blade") or key.contains("dagger"):
-			return {"path": ITEMS + "sword_1handed.gltf", "scale": 0.34, "offset": Vector3(0, 0.22, 0), "rotation": Vector3(0, 0, deg_to_rad(-38.0))}
-		return {"path": DUNGEON + "box_small.gltf.glb", "scale": 0.34, "offset": Vector3(0, 0.14, 0), "rotation": Vector3.ZERO}
+			return {"path": ITEMS + "sword_1handed.gltf", "scale": 0.42, "offset": Vector3(0, 0.26, 0), "rotation": Vector3(0, 0, deg_to_rad(-38.0))}
+		return {"path": DUNGEON + "box_small.gltf.glb", "scale": 0.4, "offset": Vector3(0, 0.0, 0), "rotation": Vector3.ZERO}
 
 	func _dust() -> void:
 		for i in 5:
@@ -289,74 +283,371 @@ class ItemPart extends WorldPart:
 
 
 class PriceTagPart extends WorldPart:
-	var _label := Label3D.new()
+	const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
+	const FONT_SC := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
+	const CARD := Vector2(0.37, 0.205)
+
+	static var _tag_shader: Shader
+	static var _blotch: NoiseTexture2D
+	static var _fiber: NoiseTexture2D
+
+	var _pivot := Node3D.new()
+	var _name_label := Label3D.new()
+	var _price_label := Label3D.new()
+	var _stamp := Node3D.new()
 	var _paper: MeshInstance3D
+	var _owned := false
+	var _ready_done := false
+	var _stamped := false
 
 	func _ready() -> void:
-		var paper := MeshInstance3D.new()
-		_paper = paper
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.56, 0.19, 0.018)
-		paper.mesh = mesh
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color("ddc38b")
-		material.roughness = 0.92
-		paper.material_override = material
-		add_child(paper)
-		_label.position.z = 0.012
-		_label.pixel_size = 0.0011
-		_label.font_size = 31
-		_label.modulate = Color("39291d")
-		_label.outline_size = 3
-		_label.outline_modulate = Color(1, 0.9, 0.62, 0.6)
-		add_child(_label)
+		_build()
+		_ready_done = true
 		configure(props)
+
+	func _build() -> void:
+		var cord_mat := StandardMaterial3D.new()
+		cord_mat.albedo_color = Color("2a1a10")
+		cord_mat.roughness = 1.0
+		var brass := StandardMaterial3D.new()
+		brass.albedo_color = Color("c8993f")
+		brass.metallic = 0.8
+		brass.roughness = 0.35
+		# The tag hangs from a brass hook under the counter lip, so it never hides the ware above it.
+		_pivot.rotation.x = deg_to_rad(-7.0)
+		add_child(_pivot)
+		var hook := MeshInstance3D.new()
+		var hook_mesh := SphereMesh.new()
+		hook_mesh.radius = 0.014
+		hook_mesh.height = 0.028
+		hook.mesh = hook_mesh
+		hook.material_override = brass
+		hook.position = Vector3(0, 0.0, 0.0)
+		_pivot.add_child(hook)
+		for x in [-0.09, 0.09]:
+			var cord := MeshInstance3D.new()
+			var cord_mesh := CylinderMesh.new()
+			cord_mesh.top_radius = 0.0035
+			cord_mesh.bottom_radius = 0.0035
+			cord_mesh.height = 0.07
+			cord_mesh.radial_segments = 5
+			cord.mesh = cord_mesh
+			cord.material_override = cord_mat
+			cord.position = Vector3(x * 0.5, -0.03, 0.0)
+			cord.rotation.z = -x * 2.2
+			cord.scale = Vector3(1, 1.02, 1)
+			_pivot.add_child(cord)
+		_paper = MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.orientation = PlaneMesh.FACE_Z
+		plane.size = CARD
+		plane.subdivide_width = 12
+		plane.subdivide_depth = 8
+		_paper.mesh = plane
+		_paper.position = Vector3(0, -0.058 - CARD.y * 0.5, 0.0)
+		_paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_paper.material_override = _paper_material()
+		_pivot.add_child(_paper)
+		for label in [_name_label, _price_label]:
+			label.font = load(FONT) as Font
+			label.shaded = false
+			label.double_sided = false
+			label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+			label.render_priority = 2
+			label.modulate = Color("2a1709")
+			label.outline_size = 0
+			label.pixel_size = 0.0006
+			_paper.add_child(label)
+		_name_label.position = Vector3(0, 0.03, 0.004)
+		_price_label.font = load(FONT_SC) as Font
+		_price_label.position = Vector3(0, -0.048, 0.004)
+		_price_label.modulate = Color("7a2418")
+		_build_stamp()
+
+	func _box(at: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
+		var instance := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		instance.mesh = mesh
+		instance.material_override = material
+		instance.position = at
+		add_child(instance)
+		return instance
+
+	func _paper_material() -> ShaderMaterial:
+		if _tag_shader == null:
+			var note: GDScript = load("res://addons/openui/world3d/parts/note.gd")
+			var code: String = str(note.get("PAPER_SHADER"))
+			# Same parchment look as the quest note; drop the note's ink rules and folds.
+			code = code.replace("col *= 1.0 - crease_h - crease_v;", "")
+			code = code.replace("col = mix(col, vec3(0.2, 0.12, 0.06), max(rule1, rule2) * 0.85);", "")
+			code = code.replace("float edge = 1.0 - smoothstep(0.0, 0.065, d + (n_mid - 0.5) * 0.04);", "float edge = 1.0 - smoothstep(0.0, 0.02, d + (n_mid - 0.5) * 0.012);")
+			code = code.replace("col = mix(col, burn_color, edge * 0.85);", "col = mix(col, burn_color, edge * 0.55);")
+			_tag_shader = Shader.new()
+			_tag_shader.code = code
+			_blotch = _noise(311, 0.012)
+			_fiber = _noise(97, 0.04)
+		var material := ShaderMaterial.new()
+		material.shader = _tag_shader
+		material.set_shader_parameter("paper_size", CARD)
+		material.set_shader_parameter("curl", 0.008)
+		material.set_shader_parameter("glow", 0.9)
+		material.set_shader_parameter("blotch", _blotch)
+		material.set_shader_parameter("fiber", _fiber)
+		return material
+
+	static func _noise(seed_value: int, freq: float) -> NoiseTexture2D:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+		noise.fractal_octaves = 4
+		noise.frequency = freq
+		noise.seed = seed_value
+		var texture := NoiseTexture2D.new()
+		texture.noise = noise
+		texture.width = 128
+		texture.height = 128
+		texture.seamless = true
+		return texture
+
+	func _build_stamp() -> void:
+		_stamp.visible = false
+		_stamp.position = Vector3(0.0, -0.04, 0.006)
+		_stamp.rotation.z = deg_to_rad(-11.0)
+		_paper.add_child(_stamp)
+		var ink := StandardMaterial3D.new()
+		ink.albedo_color = Color("b3261e")
+		ink.roughness = 0.6
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var w := 0.23
+		var h := 0.085
+		var t := 0.008
+		for edge in [Vector3(0, h * 0.5, 0), Vector3(0, -h * 0.5, 0)]:
+			_ink_quad(Vector2(w, t), edge, ink)
+		for edge in [Vector3(w * 0.5, 0, 0), Vector3(-w * 0.5, 0, 0)]:
+			_ink_quad(Vector2(t, h), edge, ink)
+		var word := Label3D.new()
+		word.text = "SOLD"
+		word.font = load(FONT_SC) as Font
+		word.font_size = 74
+		word.pixel_size = 0.0011
+		word.shaded = false
+		word.modulate = Color("b3261e")
+		word.outline_size = 0
+		word.render_priority = 3
+		word.position = Vector3(0, -0.002, 0.001)
+		_stamp.add_child(word)
+
+	func _ink_quad(size: Vector2, at: Vector3, material: Material) -> void:
+		var quad := MeshInstance3D.new()
+		var mesh := QuadMesh.new()
+		mesh.size = size
+		quad.mesh = mesh
+		quad.material_override = material
+		quad.position = at
+		quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stamp.add_child(quad)
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
-		if _label == null: return
-		var price := int(next.get("price", 0))
+		if not _ready_done: return
 		var text := str(next.get("text", ""))
+		var price := int(next.get("price", 0))
 		var owned := bool(next.get("owned", false))
-		_label.text = "%s · %dg" % [text, price] if not owned else "%s · SOLD" % text
-		_label.modulate = Color("a7382d") if owned else Color("39291d")
-		if _paper != null:
-			var material := _paper.material_override as StandardMaterial3D
-			if material != null: material.albedo_color = Color("d7a86a") if owned else Color("ead5a1")
+		_set_text(_name_label, text, 0.30, 92)
+		_set_text(_price_label, "%d gold" % price, 0.30, 100)
+		_price_label.visible = not owned
+		_name_label.position.y = 0.045 if owned else 0.03
+		if owned and not _owned:
+			_owned = true
+			slam_stamp(is_inside_tree() and visible)
+		elif not owned:
+			_owned = false
+			_stamped = false
+			_stamp.visible = false
+
+	func _set_text(label: Label3D, text: String, max_width: float, size: int) -> void:
+		label.text = text
+		var font := label.font
+		var fit := size
+		while fit > 40 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x * label.pixel_size > max_width: fit -= 4
+		label.font_size = fit
+
+	func set_focused(on: bool) -> void:
+		if _paper != null: (_paper.material_override as ShaderMaterial).set_shader_parameter("glow", 2.4 if on else 0.9)
+
+	func nudge() -> void:
+		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(_pivot, "rotation:x", deg_to_rad(-2.0), 0.07)
+		tween.tween_property(_pivot, "rotation:x", deg_to_rad(-7.0), 0.2)
+
+	func is_stamped() -> bool:
+		return _stamped
+
+	func slam_stamp(animate := true) -> void:
+		if _stamped: return
+		_stamped = true
+		_stamp.visible = true
+		if not animate:
+			_stamp.scale = Vector3.ONE
+			return
+		_stamp.scale = Vector3.ONE * 2.6
+		_stamp.position.z = 0.34
+		var tween := create_tween()
+		tween.tween_interval(0.12)
+		tween.tween_property(_stamp, "scale", Vector3.ONE, 0.11).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(_stamp, "position:z", 0.006, 0.11).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		tween.tween_callback(_stamp_impact)
+
+	func _stamp_impact() -> void:
+		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(_pivot, "rotation:x", deg_to_rad(4.0), 0.05)
+		tween.tween_property(_pivot, "rotation:x", deg_to_rad(-7.0), 0.32)
+		for i in 7:
+			var fleck := MeshInstance3D.new()
+			var sphere := SphereMesh.new()
+			sphere.radius = 0.006
+			sphere.height = 0.012
+			fleck.mesh = sphere
+			var material := StandardMaterial3D.new()
+			material.albedo_color = Color("b3261e")
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			fleck.material_override = material
+			fleck.position = Vector3(0, -0.01, 0.01)
+			_paper.add_child(fleck)
+			var angle := float(i) / 7.0 * TAU + 0.4
+			var target := Vector3(cos(angle) * 0.16, sin(angle) * 0.08 - 0.01, 0.03)
+			var fly := create_tween().set_parallel(true)
+			fly.tween_property(fleck, "position", target, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			fly.tween_property(fleck, "scale", Vector3.ONE * 0.1, 0.22)
+			fly.chain().tween_callback(fleck.queue_free)
 
 
 class SayPart extends WorldPart:
+	const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
+	const FONT_SC := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
+	const BUBBLE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never;
+
+uniform vec2 box = vec2(1.3, 0.5);
+uniform float tail = 0.16;
+uniform vec3 paper_light : source_color = vec3(0.96, 0.89, 0.7);
+uniform vec3 paper_dark : source_color = vec3(0.86, 0.73, 0.5);
+uniform vec3 ink : source_color = vec3(0.23, 0.12, 0.06);
+
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+
+float rbox(vec2 p, vec2 b, float r) {
+	vec2 q = abs(p) - b + r;
+	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+void fragment() {
+	vec2 size = box + vec2(0.0, tail);
+	vec2 p = (UV - 0.5) * size;
+	p.y = -p.y;
+	vec2 c = p - vec2(0.0, tail * 0.5);
+	float d = rbox(c, box * 0.5, 0.07);
+	// speech tail below the bubble, leaning toward the speaker
+	vec2 t = p - vec2(box.x * 0.3, -box.y * 0.5 - tail * 0.2 + tail * 0.5);
+	float tw = 0.075 * clamp((tail * 0.5 + t.y) / tail + 0.5, 0.0, 1.0);
+	float tail_d = max(abs(t.x + (t.y + tail * 0.5) * 0.7) - tw, abs(t.y) - tail * 0.5 + 0.004);
+	d = min(d, tail_d);
+	if (d > 0.0) discard;
+	float shade = clamp(-d / 0.12, 0.0, 1.0);
+	vec3 col = mix(paper_dark, paper_light, smoothstep(0.0, 0.5, shade + 0.25 * (0.5 - UV.y)));
+	float rim = smoothstep(0.016, 0.006, -d);
+	col = mix(col, ink, rim);
+	ALBEDO = col;
+	ALPHA = 0.97;
+}
+"""
+
+	var _rig := Node3D.new()
 	var _bubble := MeshInstance3D.new()
+	var _name_label := Label3D.new()
 	var _label := Label3D.new()
+	var _material := ShaderMaterial.new()
+	var _ready_done := false
+	var offset_right := 0.95
+	var offset_up := 0.42
+	var head_height := 1.75
 
 	func _ready() -> void:
+		_rig.name = "SpeechRig"
+		add_child(_rig)
 		_bubble.name = "SpeechBubble"
-		var bubble_mesh := QuadMesh.new()
-		bubble_mesh.size = Vector2(1.86, 0.46)
-		_bubble.mesh = bubble_mesh
-		var bubble_material := StandardMaterial3D.new()
-		bubble_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bubble_material.albedo_color = Color(0.12, 0.06, 0.035, 0.92)
-		bubble_material.roughness = 0.9
-		bubble_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		bubble_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		_bubble.material_override = bubble_material
-		_bubble.position = Vector3(0, 2.58, 0.025)
-		add_child(_bubble)
-		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_label.no_depth_test = true
-		_label.pixel_size = 0.0016
-		_label.font_size = 36
-		_label.outline_size = 5
-		_label.outline_modulate = Color(0.08, 0.04, 0.02, 0.92)
-		_label.modulate = Color("fff0c9")
-		_label.position = Vector3(0, 2.58, 0.045)
-		add_child(_label)
+		var shader := Shader.new()
+		shader.code = BUBBLE_SHADER
+		_material.shader = shader
+		_material.render_priority = 1
+		_bubble.mesh = QuadMesh.new()
+		_bubble.material_override = _material
+		_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_rig.add_child(_bubble)
+		for label in [_name_label, _label]:
+			label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			label.no_depth_test = true
+			label.shaded = false
+			label.outline_size = 0
+			label.pixel_size = 0.0011
+			label.render_priority = 2
+			label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_rig.add_child(label)
+		_name_label.font = load(FONT_SC) as Font
+		_name_label.font_size = 62
+		_name_label.modulate = Color("8c2a1c")
+		_label.font = load(FONT) as Font
+		_label.font_size = 76
+		_label.modulate = Color("2a1709")
+		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_label.width = 880.0
+		_label.line_spacing = -6.0
+		_ready_done = true
 		configure(props)
 
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
-		if _label != null: _label.text = "%s\n%s" % [str(next.get("speaker", "")).to_upper(), str(next.get("text", ""))]
+		if not _ready_done: return
+		var speaker := str(next.get("speaker", "")).to_upper()
+		var text := str(next.get("text", ""))
+		_name_label.text = speaker
+		_label.text = text
+		var font := _label.font
+		var body := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _label.width, _label.font_size)
+		var text_w := minf(body.x, _label.width) * _label.pixel_size
+		var text_h := body.y * _label.pixel_size
+		var head_h := 0.085 if not speaker.is_empty() else 0.0
+		var box := Vector2(maxf(text_w + 0.26, 0.7), text_h + head_h + 0.17)
+		_material.set_shader_parameter("box", box)
+		var quad := _bubble.mesh as QuadMesh
+		quad.size = box + Vector2(0.0, 0.16)
+		# Bubble centre sits at local origin; text is laid out inside the rounded box.
+		_bubble.position = Vector3.ZERO
+		var box_center_y := 0.08
+		_label.position = Vector3(0.0, box_center_y - head_h * 0.5, 0.0)
+		_name_label.position = Vector3(0.0, box_center_y + box.y * 0.5 - 0.075, 0.0)
+		_name_label.visible = not speaker.is_empty()
+		_place()
+
+	func _process(_delta: float) -> void:
+		_place()
+
+	func _place() -> void:
+		if not _ready_done or not is_inside_tree(): return
+		var camera := get_viewport().get_camera_3d()
+		var head := global_position + Vector3(0, head_height, 0)
+		var spot := head + Vector3(-offset_right, offset_up, 0.0)
+		if camera != null:
+			var right := camera.global_basis.x
+			right.y = 0.0
+			right = right.normalized()
+			spot = head - right * offset_right + Vector3(0, offset_up, 0)
+		_rig.global_position = spot
 
 
 class CoinPilePart extends WorldPart:
@@ -378,9 +669,9 @@ class CoinPilePart extends WorldPart:
 		for i in 7:
 			if packed == null: break
 			var coin := packed.instantiate() as Node3D
-			coin.scale = Vector3.ONE * 0.19
-			coin.position = Vector3((i % 3 - 1) * 0.075, (i / 3) * 0.026, (i % 2) * 0.055)
-			coin.rotation = Vector3(PI * 0.5, i * 0.7, 0)
+			coin.scale = Vector3.ONE * 0.28
+			coin.position = Vector3((i % 3 - 1) * 0.1, (i / 3) * 0.035, (i % 2) * 0.075)
+			coin.rotation = Vector3(PI * 0.5 + (0.0 if i % 3 == 0 else 0.32 * (1 if i % 2 == 0 else -1)), i * 0.9, 0)
 			add_child(coin)
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_label.pixel_size = 0.0011
@@ -388,4 +679,5 @@ class CoinPilePart extends WorldPart:
 		_label.outline_size = 8
 		_label.modulate = Color("ffd66b")
 		_label.position = Vector3(0, 0.3, 0)
+		_label.visible = false # the HUD already shows the purse; a floating number would sit on Brom's face
 		add_child(_label)

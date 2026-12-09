@@ -27,9 +27,9 @@ func _run() -> void:
 	_player.camera.fov = 57.0
 	_player.look_at_point(Vector3(3.35, 1.38, -2.05))
 	_shop.ask("Show me your best weapons.")
-	await create_timer(0.55).timeout
+	await create_timer(0.8).timeout
 	await _snap("world-shop-stream-1.png")
-	await create_timer(0.65).timeout
+	await create_timer(0.5).timeout
 	await _snap("world-shop-stream-2.png")
 	await create_timer(1.35).timeout
 	await _snap("world-shop-stream-3.png")

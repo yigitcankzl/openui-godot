@@ -26,7 +26,7 @@ func _run() -> void:
 	await create_timer(0.2).timeout
 	await _snap("/tmp/world-buy-before.png")
 	world_shop.view.activate("sword")
-	await create_timer(0.14).timeout
+	await create_timer(0.3).timeout
 	await _snap("res://docs/shots/world-buy.png")
 	await create_timer(0.75).timeout
 	await _snap("/tmp/world-followup-before.png")
