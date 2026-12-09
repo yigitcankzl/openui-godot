@@ -15,7 +15,7 @@ signal tool_call(name: String, args: Dictionary, callback: Callable)
 var current_program := ""
 var history: Array[Dictionary] = []
 
-var _view: OpenUIView
+var _view: Node
 var _client: OpenUILLMClient
 var _editing := false
 var _pending_history := ""
@@ -25,17 +25,17 @@ var _tool_names: Array[String] = []
 func _ready() -> void:
 	var view_node := get_node_or_null(view_path)
 	var client_node := get_node_or_null(client_path)
-	if view_node is OpenUIView and client_node is OpenUILLMClient:
+	if view_node != null and view_node.has_method("push") and view_node.has_method("apply_patch") and client_node is OpenUILLMClient:
 		bind(view_node, client_node)
 	else:
-		failed.emit("OpenUISession needs an OpenUIView and OpenUILLMClient")
+		failed.emit("OpenUISession needs an OpenUI view and OpenUILLMClient")
 
 
-func bind(view: OpenUIView, client: OpenUILLMClient) -> void:
+func bind(view: Node, client: OpenUILLMClient) -> void:
 	_view = view
 	_client = client
-	if not _view.action.is_connected(_on_action): _view.action.connect(_on_action)
-	if not _view.tool_call.is_connected(_on_tool_call): _view.tool_call.connect(_on_tool_call)
+	if not _view.is_connected("action", _on_action): _view.connect("action", _on_action)
+	if not _view.is_connected("tool_call", _on_tool_call): _view.connect("tool_call", _on_tool_call)
 	if not _client.chunk.is_connected(_on_chunk): _client.chunk.connect(_on_chunk)
 	if not _client.done.is_connected(_on_done): _client.done.connect(_on_done)
 	if not _client.failed.is_connected(_on_failed): _client.failed.connect(_on_failed)
@@ -68,7 +68,7 @@ func cancel() -> void:
 
 func register_tool(name: String, implementation: Callable) -> void:
 	if _view == null: return
-	_view.register_tool(name, implementation)
+	_view.call("register_tool", name, implementation)
 	if not _tool_names.has(name): _tool_names.append(name)
 
 
@@ -77,13 +77,13 @@ func model_name() -> String:
 
 
 func _on_chunk(text: String) -> void:
-	if not _editing: _view.push(text)
+	if not _editing: _view.call("push", text)
 
 
 func _on_done(text: String) -> void:
-	if _editing: _view.apply_patch(text)
-	else: _view.end_stream()
-	current_program = _view.program_text()
+	if _editing: _view.call("apply_patch", text)
+	else: _view.call("end_stream")
+	current_program = str(_view.call("program_text"))
 	history.append({"role": "user", "content": _pending_history})
 	history.append({"role": "assistant", "content": text})
 	while history.size() > 8: history.pop_front()

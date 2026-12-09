@@ -1,0 +1,20 @@
+root = Area([counter, shelf, speech])
+player = Query("get_player", {}, {gold: 120, hp: 72, max_hp: 100, inventory: []})
+stock = Query("get_shop_stock", {}, [
+  {id: "iron_sword", name: "Iron Sword", price: 60, stat: "+8 ATK", icon: "sword", owned: false},
+  {id: "oak_shield", name: "Oak Shield", price: 45, stat: "+5 DEF", icon: "shield", owned: false},
+  {id: "healing_potion", name: "Healing Potion", price: 25, stat: "+40 HP", icon: "potion", owned: false},
+  {id: "steel_helm", name: "Steel Helm", price: 70, stat: "+6 DEF", icon: "helmet", owned: false}
+])
+counter = Counter([sword, shield, potion, coins], "counter", 0.72)
+shelf = Shelf([helm], "shelf", 0.65)
+speech = Say("Brom", "Pick one up. Good steel tells its own story.")
+sword = Item(stock[0].name, stock[0].icon, stock[0].price, stock[0].stat, Action([@Run(buySword), @Run(stock), @Run(player)]), stock[0].owned)
+shield = Item(stock[1].name, stock[1].icon, stock[1].price, stock[1].stat, Action([@Run(buyShield), @Run(stock), @Run(player)]), stock[1].owned)
+potion = Item(stock[2].name, stock[2].icon, stock[2].price, stock[2].stat, Action([@Run(buyPotion), @Run(stock), @Run(player)]), stock[2].owned)
+coins = CoinPile(player.gold)
+helm = Item(stock[3].name, stock[3].icon, stock[3].price, stock[3].stat, Action([@Run(buyHelm), @Run(stock), @Run(player)]), stock[3].owned)
+buySword = Mutation("buy_item", {item_id: "iron_sword"})
+buyShield = Mutation("buy_item", {item_id: "oak_shield"})
+buyPotion = Mutation("buy_item", {item_id: "healing_potion"})
+buyHelm = Mutation("buy_item", {item_id: "steel_helm"})
