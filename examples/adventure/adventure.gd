@@ -538,16 +538,20 @@ func _scan_subtitle() -> void:
 		create_tween().tween_property(_subtitle_box, "modulate:a", 1.0, 0.6).set_delay(0.25)
 
 
+var _theme_applied := false
+
+
 ## Re-dresses the table, the practical lights and every HUD string in the theme's two fonts.
 func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 	if theme == null: return
-	_stage.apply_theme(theme)
+	_stage.apply_theme(theme, maxf(view.theme_transition_length(), 0.0) + 0.4 if _theme_applied else 0.0)
+	_theme_applied = true
 	var rim := get_node_or_null("RimLight") as SpotLight3D
 	if rim != null: rim.light_color = theme.fill_light_color
 	if _candle != null: _candle.light_color = theme.key_light_color.lerp(theme.color("accent"), 0.5)
 	var display := theme.font(true)
 	var body := theme.font()
-	var ink := theme.color("ink")
+	var ink := theme.overlay_ink()
 	var accent := theme.color("accent")
 	var shadow := Color(theme.color("bg"), 0.9)
 	_style_label(_hud_title, display, 34, accent, shadow)

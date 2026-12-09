@@ -48,7 +48,11 @@ var trim: StandardMaterial3D
 var practicals: Array[Light3D] = []
 
 
+var _fade: Tween
+var _root: Node3D
+
 func build(root: Node3D, table_height: float, table_z: float) -> void:
+	_root = root
 	var preview := preload("res://examples/parts_preview/preview_stage.gd")
 	wood = preview.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.3, 1.3, 1.3), Color("6a5d52"), 0.72)
 	dark_wood = preview.pbr("oak_wood_planks", "oak_wood_planks", Vector3(1.1, 1.1, 1.1), Color("3e342d"), 0.85)
@@ -85,13 +89,44 @@ func build(root: Node3D, table_height: float, table_z: float) -> void:
 		preview.box(root, Vector3(side * 1.605, table_height + 0.052, table_z), Vector3(0.012, 0.004, 1.42), trim)
 
 
-func apply_theme(theme: OpenUIWorldTheme) -> void:
+## Restyles the table from the theme palette; with fade > 0 the colours cross-fade.
+func apply_theme(theme: OpenUIWorldTheme, fade := 0.0) -> void:
 	if theme == null or mat == null: return
-	wood.albedo_color = theme.color("table", Color("6a5d52"))
-	dark_wood.albedo_color = theme.color("table", Color("6a5d52")).darkened(0.42)
-	mat.set_shader_parameter("base_color", theme.color("mat", Color("2a1c14")))
-	mat.set_shader_parameter("line_color", theme.color("mat_line", theme.color("muted")))
-	mat.set_shader_parameter("border_color", theme.color("trim", theme.color("accent")))
-	trim.albedo_color = theme.color("trim", theme.color("accent"))
+	var from := _colors()
+	var to := [
+		theme.color("table", Color("6a5d52")),
+		theme.color("table", Color("6a5d52")).darkened(0.42),
+		theme.color("mat", Color("2a1c14")),
+		theme.color("mat_line", theme.color("muted")),
+		theme.color("trim", theme.color("accent")),
+		theme.key_light_color,
+	]
+	if _fade != null and _fade.is_valid(): _fade.kill()
+	if fade <= 0.0 or from.is_empty() or _root == null or not _root.is_inside_tree():
+		_set_colors(to)
+		return
+	_fade = _root.create_tween()
+	_fade.tween_method(func(t: float) -> void:
+		var mixed := []
+		for i in to.size(): mixed.append((from[i] as Color).lerp(to[i], t))
+		_set_colors(mixed), 0.0, 1.0, fade).set_trans(Tween.TRANS_SINE)
+
+
+func _colors() -> Array:
+	if mat.get_shader_parameter("base_color") == null: return []
+	var light_color := Color.WHITE
 	for light in practicals:
-		if is_instance_valid(light): light.light_color = theme.key_light_color
+		if is_instance_valid(light): light_color = light.light_color
+	return [wood.albedo_color, dark_wood.albedo_color, mat.get_shader_parameter("base_color"),
+		mat.get_shader_parameter("line_color"), mat.get_shader_parameter("border_color"), light_color]
+
+
+func _set_colors(c: Array) -> void:
+	wood.albedo_color = c[0]
+	dark_wood.albedo_color = c[1]
+	mat.set_shader_parameter("base_color", c[2])
+	mat.set_shader_parameter("line_color", c[3])
+	mat.set_shader_parameter("border_color", c[4])
+	trim.albedo_color = c[4]
+	for light in practicals:
+		if is_instance_valid(light): light.light_color = c[5]

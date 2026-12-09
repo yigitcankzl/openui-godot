@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Theme proof shots for docs/shots/. Run under Xvfb with Forward+ (Vulkan):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --rendering-method forward_plus \
-##     --resolution 1280x720 --path . -s tools/shoot_theme_dungeon.gd [-- map ambush loot shop switch edit item]
+##     --fixed-fps 30 --resolution 1280x720 --path . -s tools/shoot_theme_dungeon.gd [-- map ambush loot shop switch edit item]
 ## Optional: -- theme=<id> to switch target for the midway shot (default: first other installed theme).
 
 const MAP := """
@@ -25,9 +25,9 @@ voice = Say("Storyteller", "The vault gives up its bell. Take it.", "storyteller
 """
 const SHOP := """
 root = Area([blade, tonic, helm, voice])
-blade = Item("Fen Blade", "sword", 60, "Balanced steel", "", false, "counter")
+blade = Item("Fen Blade", "sword", 60, "Balanced steel", "", false, "counter", "", "rare")
 tonic = Item("Lamp Tonic", "potion", 25, "Restores 4 HP", "", false, "counter")
-helm = Item("Bailiff's Helm", "helmet", 70, "Dented, honest", "", false, "counter")
+helm = Item("Bailiff's Helm", "helmet", 70, "Dented, honest", "", false, "counter", "", "fine")
 voice = Say("Brom", "Steel, a tonic, a helm. Coin first.", "storyteller")
 """
 
@@ -68,15 +68,21 @@ func _run() -> void:
 		await _stage(SHOP, "counter", 1.0, 1.8)
 		await _snap("theme-dungeon-shop.png")
 	if _want("edit"):
-		await _stage(AMBUSH, "enemy_floor", 1.0, 2.0)
+		await _stage(AMBUSH, "enemy_floor", 1.15, 2.0)
+		_make_room_for_panel(0.3)
 		_open_editor("bailiff")
 		await _settle(0.9)
+		scene._edit_overlay.inspector._set_param("hp", 9)  # show a live edit: bar drops, argument lights up
+		await _settle(0.8)
 		await _snap("edit-panel-dungeon.png")
 		scene._edit_overlay.close_inspector()
 	if _want("item"):
-		await _stage(SHOP, "counter", 1.0, 1.8)
+		await _stage(SHOP, "counter", 1.35, 1.8)
+		_make_room_for_panel(0.3)
 		_open_editor("blade")
 		await _settle(0.9)
+		scene._edit_overlay.inspector._set_param("price", 75)
+		await _settle(0.8)
 		await _snap("edit-panel-item.png")
 		scene._edit_overlay.close_inspector()
 	if _want("switch"):
@@ -90,11 +96,13 @@ func _run() -> void:
 		if target.is_empty():
 			push_warning("no second theme installed; midway shot skipped")
 		else:
+			# Run with --fixed-fps so shader-compile hitches cannot skip the tween ahead.
 			scene.view.set_theme(target, true)
-			await _settle(float(OS.get_environment("MIDWAY_AT")) if OS.get_environment("MIDWAY_AT").is_valid_float() else 0.42)
+			await _settle(float(OS.get_environment("MIDWAY_AT")) if OS.get_environment("MIDWAY_AT").is_valid_float() else 0.45)
 			await _snap("theme-switch-midway.png")
 			await _settle(1.4)
-			await _snap("theme-switch-after.png")
+			# Kept out of docs/: a reference frame for the review, not a deliverable.
+			root.get_texture().get_image().save_png("/tmp/theme-switch-after.png")
 	quit()
 
 
@@ -105,6 +113,11 @@ func _stage(program: String, pose: String, zoom: float, wait: float) -> void:
 	scene.view.interactor.focus_part(null)
 	scene.focus_on(pose, {"zoom": zoom})
 	await _settle(wait)
+
+
+## Slides the framing so the subject sits left of the inspector panel.
+func _make_room_for_panel(amount: float) -> void:
+	scene.cam_target += scene.camera.global_basis.x * amount
 
 
 func _open_editor(statement_id: String) -> void:
