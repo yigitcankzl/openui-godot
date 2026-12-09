@@ -174,7 +174,11 @@ func program_text() -> String:
 
 func activate(statement_id: String) -> void:
 	var part := statement_node(statement_id)
-	if part != null and part.has_method("activate"): part.call("activate")
+	if part == null: return
+	if part.has_method("activate"):
+		part.call("activate")
+	elif part.has_method("_activate"):
+		part.call("_activate")
 
 
 func _emit_completed(ids: Array) -> void:
@@ -289,8 +293,11 @@ func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent
 	var anchor_name := str(props.get("anchor", "")).to_lower()
 	if anchor_name.is_empty() and type_name == "Say": anchor_name = str(props.get("speaker", "")).to_lower()
 	var anchor := _anchors.get(anchor_name) as Node3D
-	if anchor != null and is_instance_valid(anchor): part.global_transform = anchor.global_transform
-	elif parent == _mount and type_name != "Area": part.position = Vector3.ZERO
+	var offset := Vector3(float(props.get("x", 0.0)), float(props.get("y", 0.0)), float(props.get("z", 0.0)))
+	if anchor != null and is_instance_valid(anchor):
+		part.global_transform = anchor.global_transform
+		part.global_position = anchor.global_position + offset
+	elif parent == _mount and type_name != "Area": part.position = offset
 
 
 func _reposition_anchors() -> void:
@@ -312,7 +319,7 @@ func _on_part_activated(event: Dictionary, part: Node3D) -> void:
 	var plan: Variant = event.get("action", props.get("action"))
 	var label := str(event.get("label", props.get("name", props.get("label", ""))))
 	if plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label)
-	else: _emit_assistant(label, null, false)
+	else: _emit_assistant(label, null, false, event)
 
 
 func _run_actions(steps: Array, index: int, label: String) -> void:
@@ -348,14 +355,14 @@ func _run_actions(steps: Array, index: int, label: String) -> void:
 	_run_actions(steps, index + 1, label)
 
 
-func _emit_assistant(message: String, context: Variant, has_context: bool) -> void:
+func _emit_assistant(message: String, context: Variant, has_context: bool, world_event: Dictionary = {}) -> void:
 	var params := {}
 	if has_context: params.context = context
-	_emit_event("continue_conversation", message, params)
+	_emit_event("continue_conversation", message, params, world_event)
 
 
-func _emit_event(type_name: String, message: String, params: Dictionary) -> void:
-	action.emit({"type": type_name, "params": params, "humanFriendlyMessage": message, "formName": null, "formState": state_snapshot()})
+func _emit_event(type_name: String, message: String, params: Dictionary, world_event: Dictionary = {}) -> void:
+	action.emit({"type": type_name, "params": params, "humanFriendlyMessage": message, "formName": null, "formState": state_snapshot(), "world_event": world_event})
 
 
 func _rerender() -> void:
