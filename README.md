@@ -50,6 +50,12 @@ Set up the shell once: `source tools/env.sh` (puts Godot at `$GODOT` and keeps u
 
 All examples work with no network and no key: when no LLM is configured they replay recorded model output through the same streaming path as a live response.
 
+## Game Kit
+
+A reusable game UI library on top of the renderer: drag-and-drop inventory, item compare tooltips, branching dialogue, quest log, loot window, cooldown buttons, and world-bound `Waypoint` / `Highlight` components that act on your game objects through a small `OpenUIWorld` registry. Themable per game, works with streaming, bindings, actions and tools, and runs offline from recordings in the tavern. See [docs/GAME_KIT.md](docs/GAME_KIT.md).
+
+![Item compare and a highlighted prop on Brom's counter](docs/shots/kit-compare.png)
+
 ## Conformance
 
 ```bash
@@ -59,7 +65,7 @@ $GODOT --headless --path . -s tests/run_conformance.gd
 # L2 conformance: 12/12
 ```
 
-The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`.
+The L1/L2 fixtures come from the OpenUI repository. Other headless checks: `tests/smoke_render.gd`, `run_functions.gd`, `gallery_smoke.gd`, `live_smoke.gd` (pass `replay`), `tavern_smoke.gd`, `editor_tools_smoke.gd`, `game_kit_smoke.gd`.
 
 ## Streaming notes
 

@@ -103,6 +103,7 @@ class CompareControl:
 	var hint := Label.new()
 	var _signature := ""
 	func _init() -> void:
+		custom_minimum_size.x = 240
 		column.add_theme_constant_override("separation", 2)
 		add_child(column)
 		column.add_child(title)
@@ -121,9 +122,9 @@ class CompareControl:
 		if signature == _signature: return
 		_signature = signature
 		var empty := item_name.is_empty() or stats.is_empty()
-		OpenUIGameKit._label(title, item_name, 18, OpenUIGameKit.rarity_color(rarity, palette).lerp(palette.ink, 0.35) if not rarity.is_empty() else palette.ink, palette, true)
+		OpenUIGameKit._label(title, item_name, 20, OpenUIGameKit.rarity_color(rarity, palette).lerp(palette.ink, 0.35) if not rarity.is_empty() else palette.ink, palette, true)
 		title.visible = not empty
-		OpenUIGameKit._label(versus, ("vs %s (equipped)" % equipped_name) if not equipped_name.is_empty() else "vs nothing equipped", 13, palette.muted, palette)
+		OpenUIGameKit._label(versus, ("vs %s (equipped)" % equipped_name) if not equipped_name.is_empty() else "vs nothing equipped", 14, palette.muted, palette)
 		versus.visible = not empty
 		OpenUIGameKit._label(hint, "Hover an item to compare it with your gear.", 14, palette.faint, palette)
 		hint.visible = empty
@@ -141,13 +142,13 @@ class CompareControl:
 			row.add_theme_constant_override("separation", 10)
 			var name_label := Label.new()
 			name_label.custom_minimum_size.x = 64
-			OpenUIGameKit._label(name_label, stat_name, 14, palette.muted, palette)
+			OpenUIGameKit._label(name_label, stat_name, 16, palette.muted, palette)
 			var values := Label.new()
 			values.custom_minimum_size.x = 76
-			OpenUIGameKit._label(values, "%s > %s" % [OpenUIGameKit._fmt(before), OpenUIGameKit._fmt(after)], 14, palette.ink, palette)
+			OpenUIGameKit._label(values, "%s > %s" % [OpenUIGameKit._fmt(before), OpenUIGameKit._fmt(after)], 16, palette.ink, palette)
 			var delta_label := Label.new()
 			var color := palette.success if delta > 0.0 else (palette.danger if delta < 0.0 else palette.faint)
-			OpenUIGameKit._label(delta_label, ("%+d" % int(delta) if is_equal_approx(delta, roundf(delta)) else "%+.1f" % delta) + " " + stat_name if not is_zero_approx(delta) else "same", 15, color, palette, true)
+			OpenUIGameKit._label(delta_label, ("%+d" % int(delta) if is_equal_approx(delta, roundf(delta)) else "%+.1f" % delta) + " " + stat_name if not is_zero_approx(delta) else "same", 17, color, palette, true)
 			row.add_child(name_label)
 			row.add_child(values)
 			row.add_child(delta_label)
@@ -168,6 +169,7 @@ class ChoicesControl:
 	var chosen := -1
 	var _signature := ""
 	func _init() -> void:
+		custom_minimum_size.x = 300
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 3)
 		add_child(column)
@@ -220,13 +222,16 @@ class ChoicesControl:
 
 class QuestLogControl:
 	extends VBoxContainer
+	var header := PanelContainer.new()
 	var title := Label.new()
 	var rows := VBoxContainer.new()
 	var empty := Label.new()
 	var _signature := ""
 	func _init() -> void:
+		custom_minimum_size.x = 260
 		add_theme_constant_override("separation", 4)
-		add_child(title)
+		header.add_child(title)
+		add_child(header)
 		rows.add_theme_constant_override("separation", 5)
 		add_child(rows)
 		add_child(empty)
@@ -236,8 +241,9 @@ class QuestLogControl:
 		var signature := JSON.stringify([quests, heading, palette.preset_name])
 		if signature == _signature: return
 		_signature = signature
+		header.add_theme_stylebox_override("panel", palette.panel(true))
 		OpenUIGameKit._label(title, heading, 18, palette.ink, palette, true)
-		title.visible = not heading.is_empty()
+		header.visible = not heading.is_empty()
 		OpenUIGameKit._label(empty, "No quests yet.", 14, palette.faint, palette)
 		empty.visible = quests.is_empty()
 		OpenUIGameKit._clear(rows)
@@ -253,7 +259,7 @@ class QuestLogControl:
 		panel.add_child(body)
 		var badge := StatusMark.new()
 		badge.status = status
-		badge.tint = {"done": palette.success, "failed": palette.danger, "available": palette.faint}.get(status, palette.warning)
+		badge.tint = {"done": palette.success, "failed": palette.danger, "available": palette.muted}.get(status, palette.warning.darkened(0.12))
 		badge.ink = palette.ink
 		body.add_child(badge)
 		var column := VBoxContainer.new()
@@ -279,7 +285,7 @@ class QuestLogControl:
 			bar.back = palette.ink
 			column.add_child(bar)
 		var tag := Label.new()
-		OpenUIGameKit._label(tag, {"done": "DONE", "failed": "FAILED", "available": "OPEN"}.get(status, "%d%%" % int(clampf(float(progress), 0.0, 1.0) * 100.0) if (progress is float or progress is int) else "ACTIVE"), 13, badge.tint.darkened(0.1) if status != "available" else palette.faint, palette, true)
+		OpenUIGameKit._label(tag, {"done": "DONE", "failed": "FAILED", "available": "OPEN"}.get(status, "%d%%" % int(clampf(float(progress), 0.0, 1.0) * 100.0) if (progress is float or progress is int) else "ACTIVE"), 13, badge.tint.darkened(0.1), palette, true)
 		tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		body.add_child(tag)
 		return panel
@@ -324,6 +330,7 @@ class LootControl:
 	var plan: Variant
 	var _signature := ""
 	func _init() -> void:
+		custom_minimum_size.x = 230
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 5)
 		add_child(column)
@@ -392,17 +399,21 @@ class CooldownFill:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		if ratio <= 0.0: return
 		if radial:
 			var center := Vector2(size.y * 0.5 + 6.0, size.y * 0.5)
 			var radius := size.y * 0.5 - 5.0
+			if ratio <= 0.0:
+				# Ready: a full ring with a tick, like a charged ability icon.
+				draw_arc(center, radius, 0.0, TAU, 32, Color(tint, 0.95), 2.5)
+				draw_line(center, center + Vector2(0, -radius * 0.6), Color(tint, 0.95), 2.5)
+				return
 			var points := PackedVector2Array([center])
 			var steps := 36
 			var start := -PI * 0.5
 			for i in steps + 1: points.append(center + Vector2.from_angle(start + TAU * ratio * float(i) / float(steps)) * radius)
 			draw_colored_polygon(points, Color(0, 0, 0, 0.55))
 			draw_arc(center, radius, 0.0, TAU, 32, Color(tint, 0.9), 2.0)
-		else:
+		elif ratio > 0.0:
 			var fill := Rect2(Vector2.ZERO, Vector2(size.x * ratio, size.y))
 			draw_rect(fill, Color(0, 0, 0, 0.45))
 			draw_line(Vector2(fill.size.x, 2), Vector2(fill.size.x, size.y - 2), Color(tint, 0.9), 2.0)
@@ -636,5 +647,7 @@ class HighlightControl:
 		active_target = wanted if known else ""
 		_settle(wanted, known, theme_value)
 		if known:
+			# The glow in the world is the feedback; the chip only exists to report unknown targets.
 			label.text = "Highlighting: " + w.target_label(wanted)
 			_style(theme_value.color(color_name, theme_value.warning), theme_value)
+			visible = false

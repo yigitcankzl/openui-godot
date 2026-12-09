@@ -4,17 +4,14 @@ root = Col([
     Coin(player.gold)
   ], 16, "center"),
   DialogueLine("Brom", "Point at a blade and I'll show ye how it stacks against that rusty thing on yer belt."),
-  Row([
-    Col([
-      ItemSlot(stock[0].id, stock[0].name, stock[0].price, stock[0].stat, stock[0].icon, Action([@Run(buySword), @Run(stock), @Run(player)]), stock[0].owned, $hover),
-      ItemSlot(stock[1].id, stock[1].name, stock[1].price, stock[1].stat, stock[1].icon, Action([@Run(buyShield), @Run(stock), @Run(player)]), stock[1].owned, $hover),
-      ItemSlot(stock[3].id, stock[3].name, stock[3].price, stock[3].stat, stock[3].icon, Action([@Run(buyHelm), @Run(stock), @Run(player)]), stock[3].owned, $hover)
-    ], 6),
-    Col([
-      ItemCompare(inspect.name, inspect.stats, equipped.stats, equipped.name, inspect.rarity),
-      Highlight($hover == "" ? "" : "shop_" + $hover, "warning")
-    ], 6)
-  ], 14, "start")
+  Grid([
+    ItemSlot(stock[0].id, stock[0].name, stock[0].price, stock[0].stat, stock[0].icon, Action([@Run(buySword), @Run(stock), @Run(player)]), stock[0].owned, $hover),
+    ItemSlot(stock[1].id, stock[1].name, stock[1].price, stock[1].stat, stock[1].icon, Action([@Run(buyShield), @Run(stock), @Run(player)]), stock[1].owned, $hover),
+    ItemSlot(stock[3].id, stock[3].name, stock[3].price, stock[3].stat, stock[3].icon, Action([@Run(buyHelm), @Run(stock), @Run(player)]), stock[3].owned, $hover),
+    ItemSlot(stock[2].id, stock[2].name, stock[2].price, stock[2].stat, stock[2].icon, Action([@Run(buyPotion), @Run(stock), @Run(player)]), stock[2].owned, $hover)
+  ], 2, 240, 10),
+  ItemCompare(inspect.name, inspect.stats, equipped.stats, equipped.name, inspect.rarity),
+  Highlight($hover == "" ? "" : "shop_" + $hover, "warning")
 ])
 
 $hover = ""
@@ -32,3 +29,4 @@ inspect = Query("get_item", {item_id: $hover}, {id: "", name: "", stats: {}, rar
 buySword = Mutation("buy_item", {item_id: "iron_sword"})
 buyShield = Mutation("buy_item", {item_id: "oak_shield"})
 buyHelm = Mutation("buy_item", {item_id: "steel_helm"})
+buyPotion = Mutation("buy_item", {item_id: "healing_potion"})

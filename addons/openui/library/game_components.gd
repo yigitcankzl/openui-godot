@@ -148,6 +148,7 @@ class CardControl:
 	signal bound_value(value: Variant)
 	var hover_id := ""
 	var hover_bound := false
+	var _hover_sent := ""
 	var body := HBoxContainer.new()
 	var icon := IconControl.new()
 	var column := VBoxContainer.new()
@@ -164,8 +165,8 @@ class CardControl:
 	var was_done := false
 	func _init(with_icon: bool) -> void:
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mouse_entered.connect(func() -> void: if hover_bound: bound_value.emit(hover_id))
-		mouse_exited.connect(func() -> void: if hover_bound: bound_value.emit(""))
+		mouse_entered.connect(_hover_changed.bind(true))
+		mouse_exited.connect(_hover_changed.bind(false))
 		body.add_theme_constant_override("separation", 10)
 		add_child(body)
 		if with_icon: body.add_child(icon)
@@ -190,6 +191,15 @@ class CardControl:
 		stamp.add_theme_constant_override("outline_size", 2)
 		add_child(stamp)
 		add_child(pin)
+	## The view re-lays out on every state write and briefly hides controls, which fires mouse_exited,
+	## so an exit only counts when the pointer really left the card.
+	func _hover_changed(entered: bool) -> void:
+		if not hover_bound: return
+		if not entered and is_inside_tree() and get_global_rect().has_point(get_viewport().get_mouse_position()): return
+		var value := hover_id if entered else ""
+		if value == _hover_sent: return
+		_hover_sent = value
+		bound_value.emit(value)
 	func set_actions_disabled(value: bool) -> void:
 		button.set_meta("stream_locked", value)
 		button.disabled = value or bool(button.get_meta("done", false))
@@ -476,10 +486,15 @@ static func _update_inventory(control: GridControl, props: Dictionary, palette: 
 				badge.name = "Count"
 				badge.text = "x%d" % count
 				badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-				badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-				badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
-				badge.position = Vector2(-4, -2)
+				badge.anchor_left = 1.0
+				badge.anchor_right = 1.0
+				badge.anchor_top = 1.0
+				badge.anchor_bottom = 1.0
+				badge.offset_left = -44.0
+				badge.offset_right = -6.0
+				badge.offset_top = -4.0 - palette.font_size(13) * 1.4
+				badge.offset_bottom = -4.0
+				badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				badge.add_theme_font_size_override("font_size", palette.font_size(13))
 				badge.add_theme_color_override("font_color", palette.ink)
 				badge.add_theme_color_override("font_outline_color", palette.surface)

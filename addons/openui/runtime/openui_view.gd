@@ -320,7 +320,7 @@ func _place(control: Control, parent: Control, order: int) -> void:
 func _connect_control(control: Control, type_name: String) -> void:
 	if control.has_signal("feedback"): control.feedback.connect(func(kind: String) -> void: component_feedback.emit(kind))
 	# Game Kit controls: `bound_value` writes the component's $binding, `run_action` runs an action plan.
-	if control.has_signal("bound_value"): control.bound_value.connect(func(value: Variant) -> void: if not _reconciling and not _streaming: _write_input(control, value, "game"))
+	if control.has_signal("bound_value"): control.bound_value.connect(_on_bound_value.bind(control))
 	if control.has_signal("run_action"): control.run_action.connect(_on_plan.bind(control))
 	if type_name == "Button" or type_name == "IconButton" or type_name == "Pressable":
 		(control as Button).pressed.connect(_on_button.bind(control))
@@ -402,6 +402,13 @@ func _on_button(control: Control) -> void:
 		_run_actions(plan.actions, 0, label, form_name)
 	else:
 		_emit_assistant(label, null, false, form_name)
+
+
+func _on_bound_value(value: Variant, control: Control) -> void:
+	if _streaming: return
+	# Hover can fire while a re-layout shows controls under a still mouse; apply it right after.
+	if _reconciling: _on_bound_value.call_deferred(value, control)
+	elif is_instance_valid(control): _write_input(control, value, "game")
 
 
 func _on_plan(plan: Variant, label: String, control: Control) -> void:

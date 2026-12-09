@@ -100,19 +100,29 @@ func _make_marker(target: String, label_text: String, color: Color) -> Node:
 	if node is Node3D:
 		var root := Node3D.new()
 		root.name = "OpenUIWaypoint"
-		var diamond := MeshInstance3D.new()
+		var diamond := Node3D.new()
 		diamond.name = "Diamond"
-		var mesh := PrismMesh.new()
-		mesh.size = Vector3(0.34, 0.34, 0.34)
-		diamond.mesh = mesh
-		diamond.rotation_degrees = Vector3(180, 0, 0)
 		diamond.position.y = 1.7
 		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.albedo_color = color
-		material.no_depth_test = true
-		diamond.material_override = material
-		diamond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = 1.4
+		material.roughness = 0.35
+		for flip in [false, true]:
+			var half := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 0.17
+			cone.height = 0.26
+			cone.radial_segments = 4
+			cone.rings = 1
+			half.mesh = cone
+			half.material_override = material
+			half.position.y = 0.13 if not flip else -0.13
+			half.rotation_degrees.x = 180.0 if flip else 0.0
+			half.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			diamond.add_child(half)
 		root.add_child(diamond)
 		var label := Label3D.new()
 		label.name = "Label"
@@ -195,22 +205,22 @@ func _draw_edge_arrows() -> void:
 		if direction.length() < 1.0: direction = Vector2.DOWN
 		direction = direction.normalized()
 		# Clamp to the screen border along the direction.
-		var half := size * 0.5 - Vector2(48, 48)
+		var half := size * 0.5 - Vector2(70, 60)
 		var scale := minf(half.x / maxf(absf(direction.x), 0.001), half.y / maxf(absf(direction.y), 0.001))
 		var point := center + direction * scale
 		var color: Color = entry.color
 		var side := Vector2(-direction.y, direction.x)
-		var tip := point + direction * 20.0
-		var points := PackedVector2Array([tip, point - direction * 10.0 + side * 15.0, point - direction * 4.0, point - direction * 10.0 - side * 15.0])
+		var tip := point + direction * 30.0
+		var points := PackedVector2Array([tip, point - direction * 14.0 + side * 22.0, point - direction * 5.0, point - direction * 14.0 - side * 22.0])
 		_hud.draw_colored_polygon(points, color)
 		_hud.draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color(0, 0, 0, 0.7), 2.0)
 		var text: String = str(entry.label)
-		var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
-		var text_pos := point - direction * 34.0 - text_size * 0.5 + Vector2(0, 6)
+		var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+		var text_pos := point - direction * 52.0 - text_size * 0.5 + Vector2(0, 6)
 		text_pos.x = clampf(text_pos.x, 8.0, size.x - text_size.x - 8.0)
 		text_pos.y = clampf(text_pos.y, 20.0, size.y - 8.0)
-		_hud.draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color.BLACK)
-		_hud.draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color.lightened(0.3))
+		_hud.draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 7, Color.BLACK)
+		_hud.draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, color.lightened(0.3))
 
 
 # ------------------------------------------------------------------ highlights
@@ -294,7 +304,7 @@ func _inside_marker(child: Node, boundary: Node) -> bool:
 
 func _overlay_material_for(color: Color) -> ShaderMaterial:
 	var shader := Shader.new()
-	shader.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never;\nuniform vec4 glow : source_color = vec4(1.0, 0.8, 0.3, 1.0);\nvoid fragment() {\n\tfloat rim = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.6);\n\tfloat pulse = 0.72 + 0.28 * sin(TIME * 4.2);\n\tALBEDO = glow.rgb * (0.38 + rim * 1.7) * pulse;\n\tALPHA = clamp(0.30 + rim, 0.0, 1.0);\n}\n"
+	shader.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never;\nuniform vec4 glow : source_color = vec4(1.0, 0.8, 0.3, 1.0);\nvoid fragment() {\n\tfloat rim = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.0);\n\tfloat pulse = 0.72 + 0.28 * sin(TIME * 4.2);\n\tALBEDO = glow.rgb * (0.12 + rim * 1.6) * pulse;\n\tALPHA = clamp(0.30 + rim, 0.0, 1.0);\n}\n"
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("glow", color)
