@@ -93,3 +93,17 @@ If the proxy fails, the board shows the error; reload and clear `OPENUI_WEB_PROX
   Esc releases the mouse (browser behaviour); click again to resume. H shows the controls card again.
 - The game ignores one oversized relative mouse movement right after pointer lock engages (a Chromium quirk).
 - Audio is not used. Fonts are Godot's built-in.
+
+## Measurements (local, 2026-12-09)
+
+| File | Raw | gzip -9 |
+|------|-----|---------|
+| `index.wasm` | 39.5 MB | 10.1 MB |
+| `index.pck` | 45.3 MB | 44.9 MB (textures are already compressed) |
+| `index.js` | 0.28 MB | 0.07 MB |
+
+Excluding the unused material-set `.gltf` copies cut the pck from 54.8 MB to 45.3 MB. Further cuts need the 1k
+textures re-imported as VRAM-compressed (import files are not tracked in this repo, so it is a manual editor step).
+Local engine start (loader to first frame) was 4-9 s in headless Chromium on a loaded machine; on a real connection
+the download dominates (about 55 MB over the wire). Headless Chromium has no GPU, so FPS is not representative
+(0.6-13 fps with SwiftShader depending on resolution and machine load).
