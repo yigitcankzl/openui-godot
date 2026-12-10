@@ -29,6 +29,7 @@ const FIELDS := {
 	"CoinPile": [["amount", "Gold", "int", 0, 9999, 5]],
 	"Say": [["speaker", "Speaker", "text"], ["text", "Line", "multiline"]],
 	"PriceTag": [["text", "Text", "text"], ["price", "Price", "int", 0, 9999, 5]],
+	"Prop": [["label", "Label", "text"]],
 }
 const SWATCHES := ["", "ink", "accent", "danger", "success", "muted", "#5b7fa6", "#3d3a37"]
 
@@ -101,7 +102,7 @@ func open(part: Node3D) -> void:
 	_build_code()
 	var params := view.part_parameters(part_type)
 	_build_fields(params)
-	if params.has("model") and _theme != null and not _theme.visual_keys(part_type).is_empty(): _build_models()
+	if not _model_param(params).is_empty() and _theme != null and not _theme.visual_keys(part_type).is_empty(): _build_models(_model_param(params))
 	if params.has("tint"): _build_colours()
 	_build_size(params.has("scale"))
 	_build_actions()
@@ -177,14 +178,21 @@ func _build_header() -> void:
 	row.add_child(close_button)
 
 
-func _build_models() -> void:
-	_body.add_child(_caption("Model"))
+## The parameter a thumbnail grid picks: an Enemy/Item "model", a Prop's scenery "key".
+func _model_param(params: Array[String]) -> String:
+	if params.has("model"): return "model"
+	if part_type == "Prop" and params.has("key"): return "key"
+	return ""
+
+
+func _build_models(param := "model") -> void:
+	_body.add_child(_caption("Scenery" if param == "key" else "Model"))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 4)
 	_body.add_child(grid)
-	var current := str(_props().get("model", ""))
+	var current := str(_props().get(param, ""))
 	for key in _theme.visual_keys(part_type):
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 2)
@@ -197,7 +205,7 @@ func _build_models() -> void:
 		button.expand_icon = true
 		button.tooltip_text = key
 		button.set_meta("role", "thumb")
-		button.pressed.connect(_set_param.bind("model", key))
+		button.pressed.connect(_set_param.bind(param, key))
 		cell.add_child(button)
 		var name := Label.new()
 		name.text = _short_key(key)
@@ -517,7 +525,7 @@ func _set_param(param: String, value: Variant) -> void:
 	target = view.statement_node(statement_id)
 	_sync_field(param, value)
 	if param == "name" or param == "title" or param == "label": _title.text = _display_name()
-	if param == "model":
+	if param == "model" or (param == "key" and part_type == "Prop"):
 		for key in _thumb_buttons: (_thumb_buttons[key] as Button).button_pressed = key == str(value)
 	if param == "tint":
 		for swatch in _swatch_buttons: swatch.button_pressed = str(swatch.get_meta("swatch")) == str(value)

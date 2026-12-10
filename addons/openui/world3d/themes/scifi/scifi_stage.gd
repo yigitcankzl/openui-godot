@@ -25,6 +25,7 @@ const ANCHORS := {
 	"board": [Vector3(0.42, TABLE_TOP, 0.32), 1.0],
 	"counter": [Vector3(0.0, TABLE_TOP, 0.42), 1.0],
 	"shelf": [Vector3(0.0, TABLE_TOP, 0.1), 0.9],
+	"scenery": [Vector3(0.0, TABLE_TOP, 0.42), 0.3],
 }
 
 var host: Node

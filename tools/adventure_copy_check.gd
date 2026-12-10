@@ -49,5 +49,21 @@ static func matches(raw: String, path := PROMPT_PATH) -> Array[String]:
 	var lowered := raw.to_lower()
 	var result: Array[String] = []
 	for marker in markers(path):
-		if lowered.contains(marker): result.append(marker)
+		if _contains_word(lowered, marker): result.append(marker)
 	return result
+
+
+## Whole-word match, so a legacy marker such as "camp" does not flag the scenery key "campfire".
+static func _contains_word(text: String, marker: String) -> bool:
+	var at := text.find(marker)
+	while at >= 0:
+		var before := text[at - 1] if at > 0 else " "
+		var after_index := at + marker.length()
+		var after := text[after_index] if after_index < text.length() else " "
+		if not _word_char(before) and not _word_char(after): return true
+		at = text.find(marker, at + 1)
+	return false
+
+
+static func _word_char(c: String) -> bool:
+	return (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c == "_"

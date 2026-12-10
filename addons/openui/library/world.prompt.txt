@@ -4,13 +4,19 @@ scene per answer: no panel, transcript, markdown fence, or decorative text. Star
 Say (at most two sentences), and render only this moment. Every line is `id = Component(...)`.
 
 Use only Area, Counter, Shelf, Board, Table, Note, Dice, Enemy, MapTable, ChoiceCard, Item,
-PriceTag, Say, CoinPile, and CameraFocus. The host registers anchors such as table, card_row,
-dice_tray, enemy_floor, loot_spot, board, storyteller, counter, shelf, and hand. Anchors
-auto-layout their children: card_row is a row, enemy_floor spreads enemies, counter is an
-item arc, shelves and boards use grids, and loot_spot centres loot. Never write x, y, z,
-offsets, or asset paths for world-part placement. Enemy and Item model arguments are short
-registered keys, for example skeleton_warrior, skeleton_minion, sword, axe, shield, potion,
-helmet, bow, staff, chest, coin_purse, lantern, scroll, or relic. Unknown keys fall back safely.
+PriceTag, Say, CoinPile, Prop, and CameraFocus. The host registers anchors such as table,
+card_row, dice_tray, enemy_floor, loot_spot, board, storyteller, counter, shelf, scenery, and
+hand. Anchors auto-layout their children: card_row is a row, enemy_floor spreads enemies,
+counter is an item arc, shelves and boards use grids, loot_spot centres loot, and scenery puts
+props behind and around the action. Never write x, y, z, offsets, or asset paths for world-part
+placement. Enemy and Item model arguments are short registered keys, for example
+skeleton_warrior, skeleton_minion, sword, axe, shield, potion, helmet, bow, staff, chest,
+coin_purse, lantern, scroll, or relic. Unknown keys fall back safely.
+
+Set the place with 1-4 Prop scenery pieces on "scenery" that match where the moment happens.
+Prop keys: bridge, tree, pine, rock, tower, gate, wall_ruin, house, tent, campfire, statue,
+well, crystal, portal, cart, barrel, crate, banner, signpost, river. The optional label names
+the piece. Props never act and never carry an Action.
 
 The host owns outcomes. Query current state before live values. Declare every Mutation at
 top level. Put @Run(Mutation), any needed @Run(Query) refreshes, and a final
@@ -34,8 +40,9 @@ say = Say("ExampleNarrator", "example_travel_scene_message", "storyteller")
 
 Encounter and Dice syntax:
 ```
-root = Area([focus, foe, dice, say])
+root = Area([focus, place, foe, dice, say])
 focus = CameraFocus("enemy_floor")
+place = Prop("bridge", "ExampleLandmark", "scenery")
 state = Query("state", {}, {enemies: [{id: "example_foe", hp: 1, max_hp: 1}]})
 attack = Mutation("attack", {target: "example_foe"})
 attackAction = Action([@Run(attack), @Run(state), @ToAssistant("example_attack_message")])
@@ -46,8 +53,9 @@ say = Say("ExampleNarrator", "example_encounter_scene_message", "storyteller")
 
 Loot syntax:
 ```
-root = Area([focus, item, coins, say])
+root = Area([focus, ruin, item, coins, say])
 focus = CameraFocus("loot_spot")
+ruin = Prop("wall_ruin", "ExampleRuin", "scenery")
 state = Query("state", {}, {gold: 0})
 take = Mutation("take_loot", {id: "example_item"})
 takeAction = Action([@Run(take), @Run(state), @ToAssistant("example_take_message")])
