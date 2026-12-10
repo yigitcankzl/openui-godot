@@ -454,6 +454,10 @@ func _bake_world_pressed() -> void:
 	_set_world_status("baked scene · " + str(result.path))
 
 
+func bake_current_world_view() -> void:
+	_bake_world_pressed()
+
+
 func _scene_name(text: String) -> String:
 	var slug := text.strip_edges().to_snake_case()
 	if slug.is_empty():

@@ -14,16 +14,22 @@ func _enter_tree() -> void:
 	_holder.default_slot = EditorDock.DOCK_SLOT_RIGHT_UL
 	_holder.add_child(_dock)
 	add_dock(_holder)
+	add_tool_menu_item("OpenUI → Bake current world view", _bake_current_world_view)
 	if OS.get_environment("OPENUI_EDITOR_DEMO") == "1": _demo()
 	if OS.get_environment("OPENUI_WORLD_EDIT_DEMO") == "1": _world_edit_demo()
 
 
 func _exit_tree() -> void:
+	remove_tool_menu_item("OpenUI → Bake current world view")
 	if _holder == null: return
 	remove_dock(_holder)
 	_holder.queue_free()
 	_holder = null
 	_dock = null
+
+
+func _bake_current_world_view() -> void:
+	if _dock != null: _dock.bake_current_world_view()
 
 
 ## OPENUI_EDITOR_DEMO=1 (used for screenshots): select every demo enemy and send the demo prompt.

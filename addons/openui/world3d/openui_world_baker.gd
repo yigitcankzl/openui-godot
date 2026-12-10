@@ -23,15 +23,27 @@ static func save_view_to_path(view: OpenUIWorldView, path: String, context: Arra
 	baked_root.free()
 	if pack_error != OK:
 		return {"status": "pack_failed", "code": pack_error}
+	var result := _save_packed_to_path(packed, path)
+	if result.status == "ok" or not path.begins_with("res://"):
+		return result
+	# Exported games commonly mount res:// read-only. Keep the editor/dev-build path useful,
+	# but make the same Bake button usable there by falling back only after the res:// write fails.
+	var fallback := "user://baked/%s" % path.get_file()
+	var fallback_result := _save_packed_to_path(packed, fallback)
+	if fallback_result.status == "ok": fallback_result["fallback_from"] = path
+	return fallback_result
+
+
+static func _save_packed_to_path(packed: PackedScene, path: String) -> Dictionary:
 	var base_dir := path.get_base_dir()
 	var absolute_dir := ProjectSettings.globalize_path(base_dir)
 	if not DirAccess.dir_exists_absolute(absolute_dir):
 		var mkdir_error := DirAccess.make_dir_recursive_absolute(absolute_dir)
 		if mkdir_error != OK:
-			return {"status": "mkdir_failed", "code": mkdir_error}
+			return {"status": "mkdir_failed", "code": mkdir_error, "path": path}
 	var save_error := ResourceSaver.save(packed, path)
 	if save_error != OK:
-		return {"status": "save_failed", "code": save_error}
+		return {"status": "save_failed", "code": save_error, "path": path}
 	return {"status": "ok", "path": path}
 
 
@@ -39,11 +51,9 @@ static func save_view(view: OpenUIWorldView, scene_name: String, context: Array 
 	var clean_name := scene_name.strip_edges().to_snake_case()
 	if clean_name.is_empty():
 		clean_name = "openui_world"
+	var theme_id := str(view.current_theme().id if view != null and view.current_theme() != null else "dungeon").to_snake_case()
+	if not clean_name.ends_with("_%s" % theme_id): clean_name += "_%s" % theme_id
 	var dir_path := "res://baked"
-	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(dir_path)):
-		var mkdir_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
-		if mkdir_error != OK:
-			return {"status": "mkdir_failed", "code": mkdir_error}
 	return save_view_to_path(view, "%s/%s.tscn" % [dir_path, clean_name], context)
 
 
@@ -55,16 +65,26 @@ static func build_root(view: OpenUIWorldView, context: Array = []) -> Node3D:
 	root.name = "BakedWorld"
 	root.set_meta("openui_baked_mode", "world_snapshot")
 	root.set_meta("openui_baked_note", ACTION_DOC)
+	root.set_meta("openui_baked_program", view.program_text())
 	var count := 0
 	var scenery := Node3D.new()
 	scenery.name = "Scenery"
 	root.add_child(scenery)
-	for source in context:
+	var sources := context.duplicate()
+	# A world snapshot should be runnable when opened directly. Hosts commonly keep these
+	# outside bake_context() because they are not part of the gameplay scene itself.
+	var host := view.get_parent()
+	if host != null:
+		for candidate in host.get_children():
+			if candidate is Camera3D or candidate is WorldEnvironment:
+				if not sources.has(candidate): sources.append(candidate)
+	for source in sources:
 		if not is_instance_valid(source) or not source is Node3D:
 			continue
 		var copy := (source as Node3D).duplicate(DUPLICATE_FLAGS) as Node3D
 		if copy == null:
 			continue
+		_freeze_baked_theme_behaviour(copy)
 		scenery.add_child(copy)
 		copy.transform = view.global_transform.affine_inverse() * (source as Node3D).global_transform
 	for child in mount.get_children():
@@ -102,11 +122,33 @@ static func _strip_generated_children(node: Node) -> void:
 	var script := node.get_script() as Script
 	var self_building := script != null and script.resource_path.begins_with(PARTS_DIR)
 	for child in node.get_children():
+		if _is_theme_skin(child):
+			# PaperSkin/ScifiSkin are deliberately generated, but their visible meshes are
+			# the themed bake. Keep the static subtree and remove only the theme behaviour.
+			(child as Node).set_meta("openui_baked_skin", true)
+			_freeze_baked_skin(child)
+			continue
 		if self_building and not child.has_meta("openui_managed"):
 			node.remove_child(child)
 			child.free()
 		else:
 			_strip_generated_children(child)
+
+
+static func _is_theme_skin(node: Node) -> bool:
+	return node.has_meta("openui_theme_skip") or node.is_in_group("paper_skin") or node.is_in_group("scifi_skin")
+
+
+static func _freeze_baked_skin(node: Node) -> void:
+	_freeze_baked_theme_behaviour(node)
+
+
+static func _freeze_baked_theme_behaviour(node: Node) -> void:
+	var script := node.get_script() as Script
+	if script != null and (script.resource_path.ends_with("paper_skin.gd") or script.resource_path.ends_with("scifi_skin.gd") or script.resource_path.ends_with("paper_stage.gd") or script.resource_path.ends_with("scifi_stage.gd")):
+		node.set_script(null)
+	for child in node.get_children():
+		_freeze_baked_theme_behaviour(child)
 
 
 static func _apply_action_metadata_recursive(node: Node) -> void:
