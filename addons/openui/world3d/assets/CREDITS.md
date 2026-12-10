@@ -12,6 +12,7 @@ The bundled dungeon theme uses only CC0 assets already shipped with this reposit
 - Pirata One (display) by Rodrigo Fuenzalida and Spectral (UI/body) by Production Type — SIL Open Font License 1.1, from the Google Fonts repository; license texts in `themes/dungeon/fonts/OFL-*.txt`.
 - `themes/dungeon/props/coin*.gltf.glb` — coin and coin-stack models from KayKit Dungeon Remastered 1.0 by Kay Lousberg, CC0 1.0 (same license as `kaykit_dungeon/LICENSE.txt`).
 - `themes/dungeon/props/dressing/` (the game-master's tavern corner): `candle_triple`, `skull_candle`, `lantern_hanging`, `lantern_standing`, `bench`, `candle_melted`, `candle_thin` from KayKit Halloween Bits 1.0 by Kay Lousberg, and `shelf_small_candles`, `banner_patternA_red` from KayKit Dungeon Remastered 1.0, all CC0 1.0 (license in `props/dressing/LICENSE.txt`). The books, scrolls, dice tower, dice bag, rug and the marker drawing on the battle mat are built in `dungeon_stage.gd` from Godot primitives and generated textures.
+- `themes/dungeon/scenery/models/halloween/` — trees, arches and post from KayKit Halloween Bits 1.0 by Kay Lousberg, CC0 1.0 (`LICENSE.txt` beside them). `themes/dungeon/scenery/models/dungeon/` — rubble, broken wall, barrels, crates, banner, plank floor and box from KayKit Dungeon Remastered 1.0, CC0 1.0 (`LICENSE.txt` beside them). The scenery pieces (`scenery/<key>.tscn`) are composed from these and Godot primitives by `tools/dungeon_art/build_scenery.gd`; the statue is the KayKit Adventurers Barbarian posed and carved in stone. The water and portal shaders are authored for this repository.
 - The reliquary (`props/relic.tscn`), great helm (`props/helmet.tscn`), coin-pile arrangement and the painted-miniature shader (`figure.gdshader`) were authored for this repository from Godot primitives; no third-party geometry.
 
 ## Theme sounds (`themes/<id>/sounds/`)
@@ -21,3 +22,11 @@ All CC0 1.0, renamed by what they do (`tick`, `complete`, `spawn`, `roll`, `swit
 - [Interface Sounds](https://opengameart.org/content/interface-sounds) by Kenney (www.kenney.nl), CC0 1.0. Paper: `tick_002`, `scratch_001`, `click_003`, `minimize_001`. Sci-fi: `tick_004`, `select_001`, `maximize_008`, `click_001`, `switch_002`. Dungeon: `tick_001`, `drop_001`, `click_005`, `open_001`.
 - [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) on OpenGameArt, CC0 1.0: `inventory/wood-small.wav` (paper and dungeon `roll`) and `inventory/metal-small1.wav` (sci-fi `roll`), converted to Ogg Vorbis.
 - Paper `spawn.ogg` is `assets/audio/note_pin.ogg` (`bookFlip1.ogg`) and dungeon `spawn.ogg` is `assets/audio/stamp_thud.ogg` (`bookPlace1.ogg`), both from [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio), CC0 1.0 (see `assets/audio/CREDITS.md`).
+
+## Sci-fi theme (`themes/scifi/`)
+
+- `themes/scifi/scenery_models/` — base module, tall structure, rocks, cargo and space truck from KayKit Space Base Bits 1.0 by Kay Lousberg, CC0 1.0 (`LICENSE.txt` beside them), baked into hologram meshes `props/prop_<key>.res` with the dungeon scenery by `tools/scifi_art/bake_scifi_props.gd`.
+
+## Paper theme (`themes/paper/`)
+
+- The scenery cut-outs `cutouts/prop_<key>.png` are drawn procedurally by `tools/paper_art/gen_paper_art.py` in the theme's ink style; no third-party art (Kenney Scribble Dungeons was considered, but its tiles are top-down and the pop-ups need side views).

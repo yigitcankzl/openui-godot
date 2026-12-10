@@ -16,6 +16,7 @@ const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
 const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
 const WORLD_THEME_SCRIPT := preload("res://addons/openui/world3d/openui_world_theme.gd")
 const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const SCENERY_LAYOUT := preload("res://addons/openui/world3d/openui_scenery_layout.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
@@ -927,6 +928,7 @@ func _resolve_bindings(value: Variant) -> Variant:
 func _place_at_anchor(part: Node3D, type_name: String, props: Dictionary, parent: Node3D) -> void:
 	var anchor_name := str(props.get("anchor", "")).to_lower()
 	if anchor_name.is_empty() and type_name == "Say": anchor_name = str(props.get("speaker", "")).to_lower()
+	if anchor_name.is_empty() and type_name == "Prop": anchor_name = "scenery"
 	var anchor := _anchors.get(anchor_name) as Node3D
 	if anchor == null and type_name != "Area" and not _fallback_anchor_name.is_empty():
 		anchor = _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
@@ -947,14 +949,20 @@ func _reposition_anchors() -> void:
 
 func _layout_anchor_groups() -> void:
 	var groups: Dictionary = {}
+	var scenery: Array = []
+	var others: Array = []
 	for key in _nodes:
 		var value: Variant = _nodes[key]
 		if not is_instance_valid(value): continue
 		var part := value as Node3D
 		var props: Dictionary = part.get_meta("openui_props", {})
 		var anchor_name := str(props.get("anchor", "")).to_lower()
-		if anchor_name.is_empty(): continue
 		var type_name := str(_types.get(key, ""))
+		if type_name == "Prop" and (anchor_name.is_empty() or anchor_name == "scenery" or not _anchors.has(anchor_name)):
+			scenery.append(part)
+			continue
+		others.append(part)
+		if anchor_name.is_empty(): continue
 		var eligible := (anchor_name == "card_row" and type_name == "ChoiceCard") \
 			or (anchor_name == "enemy_floor" and type_name == "Enemy") \
 			or (anchor_name == "counter" and (type_name == "Item" or type_name == "CoinPile")) \
@@ -973,6 +981,11 @@ func _layout_anchor_groups() -> void:
 			_layout_row(anchor, parts, 0.9 * figure_scale, 1.8 if figure_scale >= 1.0 else 1.45)
 		elif anchor_name == "counter": _layout_arc(anchor, parts, 0.52, 0.08)
 		elif anchor_name == "loot_spot": _layout_loot(anchor, parts)
+	# Scenery goes last: it is laid out around wherever the other parts ended up.
+	if not scenery.is_empty():
+		var stage := _anchors.get("scenery") as Node3D
+		if stage == null or not is_instance_valid(stage): stage = _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
+		if stage != null and is_instance_valid(stage): SCENERY_LAYOUT.layout(stage, scenery, others)
 
 
 func _layout_row(anchor: Node3D, parts: Array, minimum_width: float, fill_ratio: float) -> void:
@@ -1364,6 +1377,9 @@ func _normalize_edit_changes(type_name: String, changes: Dictionary) -> Dictiona
 	var normalized := {}
 	for raw_key in changes:
 		var key := str(raw_key)
+		if type_name == "Prop" and key.to_lower() in ["model", "variant", "name", "title"]:
+			normalized["key" if key.to_lower() in ["model", "variant"] else "label"] = changes[raw_key]
+			continue
 		match key.to_lower():
 			"name", "title": normalized["title" if type_name == "Note" else "name"] = changes[raw_key]
 			"colour", "color", "tint": normalized["tint"] = str(changes[raw_key])

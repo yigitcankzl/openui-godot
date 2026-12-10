@@ -407,14 +407,16 @@ func _setup_world_preview() -> void:
 	_add_world_anchor("purse", Vector3(0.72, 0.02, 0.95))
 	_add_world_anchor("storyteller", Vector3(0.0, 0.0, -1.1))
 	_add_world_anchor("hand", Vector3(1.5, 1.2, 1.2))
+	_add_world_anchor("scenery", Vector3(0.0, 0.02, 0.0)).scale = Vector3.ONE * 0.5
 
 
-func _add_world_anchor(name: String, at: Vector3) -> void:
+func _add_world_anchor(name: String, at: Vector3) -> Marker3D:
 	var marker := Marker3D.new()
 	marker.name = "PreviewAnchor_" + name
 	marker.position = at
 	_world_scene_root.add_child(marker)
 	_world_view.register_anchor(name, marker)
+	return marker
 
 
 func _register_world_tools() -> void:

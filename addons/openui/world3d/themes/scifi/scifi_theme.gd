@@ -15,7 +15,7 @@ extends OpenUIWorldTheme
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
 const SKIN := preload("res://addons/openui/world3d/themes/scifi/scifi_skin.gd")
 const STAGE := preload("res://addons/openui/world3d/themes/scifi/scifi_stage.gd")
-const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag", "Say", "CoinPile", "Dice"]
+const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag", "Say", "CoinPile", "Dice", "Prop"]
 const SILENT := ["Area", "Counter", "Shelf", "Board", "Table", "CameraFocus"]
 
 ## Where the table sits in the host's world and how the crew leans over it.
@@ -145,7 +145,7 @@ func thumbnail_subject(part_type: String, key: String) -> Node3D:
 	if mesh == null: return null
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	if part_type == "Enemy":
+	if part_type == "Enemy" or part_type == "Prop":
 		# the table's hologram is additive, which a transparent thumbnail cannot keep: the same
 		# faceted fresnel and scanlines, written with alpha instead
 		if _thumb_shader == null:
@@ -153,7 +153,7 @@ func thumbnail_subject(part_type: String, key: String) -> Node3D:
 			_thumb_shader.code = THUMB_HOLO
 		var mat := ShaderMaterial.new()
 		mat.shader = _thumb_shader
-		mat.set_shader_parameter("tint", color("danger"))
+		mat.set_shader_parameter("tint", color("danger") if part_type == "Enemy" else color("terrain", color("ink")))
 		node.material_override = mat
 	return node
 

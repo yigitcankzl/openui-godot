@@ -130,6 +130,10 @@ func _ready() -> void:
 	view.register_anchor("loot_spot", _anchor("LootAnchor", Vector3(0.0, TABLE_HEIGHT + 0.02, 0.62), 0.62, "tabletop"))
 	view.register_anchor("counter", _anchor("CounterAnchor", Vector3(0.0, TABLE_HEIGHT + 0.02, 0.56), 0.56, "tabletop"))
 	view.register_anchor("purse", _anchor("PurseAnchor", Vector3(1.05, TABLE_HEIGHT + 0.03, 0.9), 0.9))
+	# Scenery (Prop parts) stands behind and around the action on the table, at miniature scale.
+	var scenery := _anchor("SceneryAnchor", Vector3(0.0, TABLE_HEIGHT + 0.02, 0.5), 0.27)
+	scenery.set_meta("openui_scenery_extent", Vector2(5.4, 2.3))  # the table top, in prop units
+	view.register_anchor("scenery", scenery)
 	view.register_anchor("storyteller", _anchor("StorytellerAnchor", Vector3(0, -0.48, -2.18)))
 	hand = _anchor("HudHand", Vector3.ZERO)
 	view.register_anchor("hand", hand)

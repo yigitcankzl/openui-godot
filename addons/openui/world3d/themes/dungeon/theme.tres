@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=24 format=3]
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=44 format=3]
 
 [ext_resource type="Script" path="res://addons/openui/world3d/themes/dungeon/dungeon_theme.gd" id="1_theme"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Warrior.glb" id="2_warrior"]
@@ -27,6 +27,26 @@
 [ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/dungeon/sounds/roll.ogg" id="s_roll"]
 [ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/dungeon/sounds/switch.ogg" id="s_switch"]
 [ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/dungeon/sounds/click.ogg" id="s_click"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/bridge.tscn" id="p_bridge"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/tree.tscn" id="p_tree"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/pine.tscn" id="p_pine"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/rock.tscn" id="p_rock"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/tower.tscn" id="p_tower"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/gate.tscn" id="p_gate"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/wall_ruin.tscn" id="p_wall_ruin"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/house.tscn" id="p_house"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/tent.tscn" id="p_tent"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/campfire.tscn" id="p_campfire"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/statue.tscn" id="p_statue"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/well.tscn" id="p_well"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/crystal.tscn" id="p_crystal"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/portal.tscn" id="p_portal"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/cart.tscn" id="p_cart"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/barrel.tscn" id="p_barrel"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/crate.tscn" id="p_crate"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/banner.tscn" id="p_banner"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/signpost.tscn" id="p_signpost"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/river.tscn" id="p_river"]
 
 [sub_resource type="Environment" id="Environment_dungeon"]
 background_mode = 1
@@ -66,9 +86,10 @@ id = "dungeon"
 display_name = "Dungeon"
 part_visuals = {
 "Enemy": {"skeleton_mage": ExtResource("5_mage"), "skeleton_minion": ExtResource("3_minion"), "skeleton_rogue": ExtResource("4_rogue"), "skeleton_warrior": ExtResource("2_warrior")},
+"Prop": {"banner": ExtResource("p_banner"), "barrel": ExtResource("p_barrel"), "bridge": ExtResource("p_bridge"), "campfire": ExtResource("p_campfire"), "cart": ExtResource("p_cart"), "crate": ExtResource("p_crate"), "crystal": ExtResource("p_crystal"), "gate": ExtResource("p_gate"), "house": ExtResource("p_house"), "pine": ExtResource("p_pine"), "portal": ExtResource("p_portal"), "river": ExtResource("p_river"), "rock": ExtResource("p_rock"), "signpost": ExtResource("p_signpost"), "statue": ExtResource("p_statue"), "tent": ExtResource("p_tent"), "tower": ExtResource("p_tower"), "tree": ExtResource("p_tree"), "wall_ruin": ExtResource("p_wall_ruin"), "well": ExtResource("p_well")},
 "Item": {"axe": ExtResource("7_axe"), "bow": ExtResource("10_bow"), "chest": ExtResource("13_chest"), "helmet": ExtResource("15_helmet"), "potion": ExtResource("9_potion"), "relic": ExtResource("14_relic"), "scroll": ExtResource("12_scroll"), "shield": ExtResource("8_shield"), "staff": ExtResource("11_staff"), "sword": ExtResource("6_sword")}
 }
-part_fallbacks = {"ChoiceCard": "choice_generic", "CoinPile": "coin_generic", "Dice": "dice_generic", "Enemy": "enemy_standee", "Item": "item_standee", "MapTable": "map_generic", "Note": "note_generic", "PriceTag": "tag_generic", "Say": "say_generic"}
+part_fallbacks = {"ChoiceCard": "choice_generic", "CoinPile": "coin_generic", "Dice": "dice_generic", "Enemy": "enemy_standee", "Item": "item_standee", "MapTable": "map_generic", "Note": "note_generic", "PriceTag": "tag_generic", "Prop": "prop_marker", "Say": "say_generic"}
 part_styles = {
 "Stream": {"script": ExtResource("s_stream")},
 "Dice": {"chalk_idle": false, "body": Color(0.82, 0.76, 0.64, 1), "numbers": Color(0.43, 0.09, 0.07, 1), "tray_felt": Color(0.2, 0.13, 0.1, 1), "tray_rim": Color(0.16, 0.11, 0.08, 1)},

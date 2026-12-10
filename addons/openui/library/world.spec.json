@@ -15,9 +15,10 @@
     "PriceTag": {"signature": "PriceTag(text: string, price?: number)", "description": "A small physical paper tag."},
     "Say": {"signature": "Say(speaker: string, text: string, anchor?: string)", "description": "A short speech subtitle above a registered storyteller anchor."},
     "CoinPile": {"signature": "CoinPile(amount: number, anchor?: string)", "description": "A small physical pile of coins showing live gold."},
+    "Prop": {"signature": "Prop(key: string, label?: string, anchor?: string)", "description": "A piece of scenery that sets the place (bridge, tree, tower, campfire...). Key is a registered scenery key; the host lays props out behind and around the action."},
     "CameraFocus": {"signature": "CameraFocus(target: string, zoom?: number)", "description": "Invisible director: the seated player's camera smoothly glances toward a registered anchor (table, enemy_floor, loot_spot, board). Use one per scene so the new objects are framed."}
   },
-  "componentGroups": [{"name": "World", "components": ["Area", "Counter", "Shelf", "Board", "Table", "Note", "Dice", "Enemy", "MapTable", "ChoiceCard", "Item", "PriceTag", "Say", "CoinPile", "CameraFocus"]}],
+  "componentGroups": [{"name": "World", "components": ["Area", "Counter", "Shelf", "Board", "Table", "Note", "Dice", "Enemy", "MapTable", "ChoiceCard", "Item", "PriceTag", "Say", "CoinPile", "Prop", "CameraFocus"]}],
   "functions": {},
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -37,6 +38,7 @@
       "PriceTag": {"$ref": "#/$defs/PriceTag"},
       "Say": {"$ref": "#/$defs/Say"},
       "CoinPile": {"$ref": "#/$defs/CoinPile"},
+      "Prop": {"$ref": "#/$defs/Prop"},
       "CameraFocus": {"$ref": "#/$defs/CameraFocus"}
     },
     "required": ["Area"],
@@ -57,6 +59,7 @@
       "PriceTag": {"type": "object", "properties": {"text": {"type": "string"}, "price": {"type": "number"}}, "required": ["text"], "additionalProperties": false},
       "Say": {"type": "object", "properties": {"speaker": {"type": "string"}, "text": {"type": "string"}, "anchor": {"type": "string"}}, "required": ["speaker", "text"], "additionalProperties": false},
       "CoinPile": {"type": "object", "properties": {"amount": {"type": "number"}, "anchor": {"type": "string"}}, "required": ["amount"], "additionalProperties": false},
+      "Prop": {"type": "object", "properties": {"key": {"type": "string"}, "label": {"type": "string"}, "anchor": {"type": "string"}}, "required": ["key"], "additionalProperties": false},
       "CameraFocus": {"type": "object", "properties": {"target": {"type": "string"}, "zoom": {"type": "number"}}, "required": ["target"], "additionalProperties": false}
     },
     "functions": {}

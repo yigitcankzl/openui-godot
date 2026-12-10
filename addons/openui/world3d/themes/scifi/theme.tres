@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=22 format=3]
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://addons/openui/world3d/themes/scifi/scifi_theme.gd" id="1_theme"]
 [ext_resource type="FontFile" path="res://addons/openui/world3d/themes/scifi/fonts/ChakraPetch-Bold.ttf" id="2_display"]
@@ -27,6 +27,25 @@
 [ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/roll.ogg" id="s_roll"]
 [ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/switch.ogg" id="s_switch"]
 [ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/click.ogg" id="s_click"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_bridge.res" id="p_bridge"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_tree.res" id="p_tree"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_pine.res" id="p_pine"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_rock.res" id="p_rock"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_tower.res" id="p_tower"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_gate.res" id="p_gate"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_wall_ruin.res" id="p_wall_ruin"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_house.res" id="p_house"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_tent.res" id="p_tent"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_campfire.res" id="p_campfire"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_statue.res" id="p_statue"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_well.res" id="p_well"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_crystal.res" id="p_crystal"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_portal.res" id="p_portal"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_cart.res" id="p_cart"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_barrel.res" id="p_barrel"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_crate.res" id="p_crate"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_banner.res" id="p_banner"]
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/prop_signpost.res" id="p_signpost"]
 
 [sub_resource type="Environment" id="Environment_scifi"]
 background_mode = 1
@@ -66,10 +85,11 @@ id = "scifi"
 display_name = "Sci-fi · Holo-table"
 part_visuals = {
 "Enemy": {"skeleton_warrior": ExtResource("4_skeleton_warrior"), "skeleton_minion": ExtResource("5_skeleton_minion"), "skeleton_rogue": ExtResource("6_skeleton_rogue"), "skeleton_mage": ExtResource("7_skeleton_mage")},
+"Prop": {"banner": ExtResource("p_banner"), "barrel": ExtResource("p_barrel"), "bridge": ExtResource("p_bridge"), "campfire": ExtResource("p_campfire"), "cart": ExtResource("p_cart"), "crate": ExtResource("p_crate"), "crystal": ExtResource("p_crystal"), "gate": ExtResource("p_gate"), "house": ExtResource("p_house"), "pine": ExtResource("p_pine"), "portal": ExtResource("p_portal"), "rock": ExtResource("p_rock"), "signpost": ExtResource("p_signpost"), "statue": ExtResource("p_statue"), "tent": ExtResource("p_tent"), "tower": ExtResource("p_tower"), "tree": ExtResource("p_tree"), "wall_ruin": ExtResource("p_wall_ruin"), "well": ExtResource("p_well")},
 "Item": {"sword": ExtResource("8_sword"), "axe": ExtResource("9_axe"), "shield": ExtResource("10_shield"), "potion": ExtResource("11_potion"), "helmet": ExtResource("12_helmet"), "bow": ExtResource("13_bow"), "staff": ExtResource("14_staff"), "chest": ExtResource("15_chest"), "coin_purse": ExtResource("16_coin_purse"), "lantern": ExtResource("17_lantern"), "scroll": ExtResource("18_scroll"), "relic": ExtResource("19_relic"), "crate": ExtResource("20_crate")},
 }
-part_fallbacks = {"Enemy": "no_match_hologram", "Item": "uncatalogued_crate", "Dice": "gunmetal_die_hex_ring", "Note": "holo_brief", "MapTable": "sector_chart", "ChoiceCard": "holo_route_card", "PriceTag": "holo_tag", "Say": "comms_panel", "CoinPile": "credit_chips"}
-palette = {"bg": Color(0.043, 0.063, 0.125, 1), "surface": Color(0.035, 0.063, 0.118, 1), "ink": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "accent": Color(0.247, 0.878, 0.91, 1), "danger": Color(1, 0.624, 0.18, 1), "success": Color(0.486, 0.941, 0.784, 1), "outline": Color(0.165, 0.208, 0.314, 1), "hull": Color(0.765, 0.812, 0.875, 1), "hud_ink": Color(0.918, 0.965, 1, 1), "hud_panel": Color(0.012, 0.031, 0.067, 0.86), "hud_border": Color(0.247, 0.878, 0.91, 0.8), "table": Color(0.06, 0.08, 0.13, 1), "mat": Color(0.016, 0.035, 0.07, 1), "mat_line": Color(0.12, 0.42, 0.48, 1), "trim": Color(0.247, 0.878, 0.91, 1)}
+part_fallbacks = {"Prop": "no_match_hologram", "Enemy": "no_match_hologram", "Item": "uncatalogued_crate", "Dice": "gunmetal_die_hex_ring", "Note": "holo_brief", "MapTable": "sector_chart", "ChoiceCard": "holo_route_card", "PriceTag": "holo_tag", "Say": "comms_panel", "CoinPile": "credit_chips"}
+palette = {"bg": Color(0.043, 0.063, 0.125, 1), "surface": Color(0.035, 0.063, 0.118, 1), "ink": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "accent": Color(0.247, 0.878, 0.91, 1), "danger": Color(1, 0.624, 0.18, 1), "success": Color(0.486, 0.941, 0.784, 1), "outline": Color(0.165, 0.208, 0.314, 1), "hull": Color(0.765, 0.812, 0.875, 1), "hud_ink": Color(0.918, 0.965, 1, 1), "hud_panel": Color(0.012, 0.031, 0.067, 0.86), "hud_border": Color(0.247, 0.878, 0.91, 0.8), "table": Color(0.06, 0.08, 0.13, 1), "mat": Color(0.016, 0.035, 0.07, 1), "mat_line": Color(0.12, 0.42, 0.48, 1), "trim": Color(0.247, 0.878, 0.91, 1), "terrain": Color(0.33, 0.72, 1, 1)}
 lexicon = {"currency": "CREDITS", "currency_short": "CR", "price": "{amount} {currency_short}", "buy_prompt": "[E] Buy {name} · {price}", "take_prompt": "[E] Recover {name}", "hp": "VITALS", "speaker": "COMMS // {speaker}"}
 part_styles = {
 "Stream": {"script": ExtResource("s_stream")},
@@ -78,6 +98,7 @@ part_styles = {
 "Enemy": {"height": 1.0, "plate_width": 0.64},
 "Inspector": {"button": Color(0.024, 0.055, 0.1, 1), "chamfer": 18, "code": Color(0.0, 0.016, 0.04, 1), "corner": 0, "danger_ink": Color(1, 0.624, 0.18, 1), "ink": Color(0.918, 0.965, 1, 1), "knob": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "on_accent": Color(0.02, 0.031, 0.059, 1), "panel": Color(0.012, 0.027, 0.059, 0.94), "pressed_ink": Color(0.918, 0.965, 1, 1), "rule": Color(0.247, 0.878, 0.91, 0.85), "rule_width": 1, "ruled": true, "shadow": Color(0.247, 0.878, 0.91, 0.1), "shadow_size": 16, "string": Color(0.486, 0.941, 0.784, 1), "thumb": Color(0.008, 0.02, 0.045, 1), "track": Color(0.06, 0.1, 0.17, 1)},
 "Item": {"plate_width": 0.5},
+"Prop": {"body": 0.06, "intensity": 0.4},
 "MapTable": {"label_size": 50, "title_size": 44},
 "Note": {"size": Vector2(0.56, 0.66)},
 "Prompt": {"ink": Color(0.918, 0.965, 1, 1), "plate": Color(0.012, 0.031, 0.067, 0.9), "rule": Color(0.247, 0.878, 0.91, 1)},
