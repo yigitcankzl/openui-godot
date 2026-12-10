@@ -14,6 +14,9 @@ const MODELS := preload("res://addons/openui/world3d/themes/scifi/scifi_models.g
 const HIDDEN_META := "scifi_hidden_layers"
 const HIDDEN_LIGHT_META := "scifi_hidden_cull"
 const GROUP := "scifi_skin"
+## Shared with the other skins: a die visual's own transform before a theme scaled it.
+const DIE_BASE_META := "openui_die_base"
+const DIE_SCALE := 1.75
 
 var part: Node3D
 var theme: Resource
@@ -331,6 +334,9 @@ func _restore_walk(node: Node, is_root: bool) -> void:
 			(node as Label3D).modulate = saved[0]
 		(node as Label3D).outline_modulate = saved[1]
 		node.remove_meta("scifi_label_original")
+	if node.has_meta(DIE_BASE_META):
+		(node as Node3D).transform = node.get_meta(DIE_BASE_META)
+		node.remove_meta(DIE_BASE_META)
 	for child in node.get_children(): _restore_walk(child, false)
 
 
@@ -348,12 +354,12 @@ func _style_die(body: RigidBody3D) -> void:
 			child.set_meta("scifi_die_original", _foreign_saved(child, "_die_original", mesh.material_override))
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = _knob("body", Color("1c2438"))
-			mat.metallic = 0.7
-			mat.roughness = 0.28
+			mat.metallic = 0.6
+			mat.roughness = 0.32
 			mat.metallic_specular = 0.8
 			mat.rim_enabled = true
-			mat.rim = 0.6
-			mat.rim_tint = 0.4
+			mat.rim = 0.8
+			mat.rim_tint = 0.2
 			mesh.material_override = mat
 			child.set_meta("scifi_die_material", mat)
 		elif child is Label3D:
@@ -1053,6 +1059,26 @@ func _follow(delta: float) -> void:
 				_root.visible = visual.visible
 		"Dice":
 			_update_dice()
+			_seat_dice()
+
+
+## The die is drawn larger than its physics body, so it reads as an object on the glass and
+## not a speck beside the holograms, and dropped onto the glass instead of the hidden felt.
+## Every frame, because it rolls.
+func _seat_dice() -> void:
+	var sides := 20 if str(part.get_meta("openui_props", {}).get("sides", "d6")).to_lower() == "d20" else 6
+	var rest: float = part.call("_rest_height", sides) if part.has_method("_rest_height") else 0.08
+	var drop := 0.01
+	for body in part.find_children("*", "RigidBody3D", true, false):
+		var rot := (body as Node3D).transform.basis.orthonormalized()
+		var lift := rot.inverse() * Vector3.UP * ((DIE_SCALE - 1.0) * rest - drop)
+		for child in body.get_children():
+			if not (child is MeshInstance3D or child is Label3D): continue
+			if not child.has_meta(DIE_BASE_META): child.set_meta(DIE_BASE_META, (child as Node3D).transform)
+			var base: Transform3D = child.get_meta(DIE_BASE_META)
+			var scaled := Transform3D(Basis().scaled(Vector3.ONE * DIE_SCALE), Vector3.ZERO) * base
+			scaled.origin += lift
+			(child as Node3D).transform = scaled
 
 
 func _find_view() -> Node:

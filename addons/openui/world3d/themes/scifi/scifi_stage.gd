@@ -6,12 +6,13 @@ extends Node3D
 ## a live theme switch is lossless.
 
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
-const CONSOLE := preload("res://addons/openui/world3d/themes/scifi/props/kenney/console.obj")
-const CONSOLE_SCREEN := preload("res://addons/openui/world3d/themes/scifi/props/kenney/consoleScreen.obj")
 const TABLE_CENTER := Vector3(0.0, 0.0, 0.42)
 const TABLE_TOP := 0.74
 const GLASS := Vector2(2.62, 1.66)   # the lit projection area
 const BODY := Vector2(2.86, 1.88)    # the table slab around it
+const BULKHEAD_RADIUS := 4.5          # apothem of the deck's ring wall
+const BULKHEAD_SEGMENTS := 12
+const INSPECTOR_FOOT := 62.0  # px kept free under the part inspector for the mode badge
 
 ## Anchor name -> [position, uniform scale] on the table glass.
 const ANCHORS := {
@@ -37,6 +38,7 @@ var _set := Node3D.new()
 var _overrides: Dictionary = {}    # control instance id -> {key: [had, value]}
 var _controls: Dictionary = {}     # control instance id -> weakref
 var _restyle_clock := 0.0
+var _natural_sizes: Dictionary = {}  # control instance id -> font size before one-line fitting
 var _time := 0.0
 var _status_lights: Array[MeshInstance3D] = []
 var _station_lights: Array[OmniLight3D] = []
@@ -180,7 +182,12 @@ func _glass_material() -> ShaderMaterial:
 	var mat := KIT.grid(GLASS * 0.5, Color("040a14"), KIT.cyan(theme))
 	mat.set_shader_parameter("minor_alpha", 0.04)
 	mat.set_shader_parameter("major_alpha", 0.1)
-	mat.set_shader_parameter("rings", 0.45)
+	# the table's own signature: a hex lattice of projector cells, a few of them waking with
+	# data, instead of the default square tron grid
+	mat.set_shader_parameter("hex", float(_knob("hex_cell", 0.11)))
+	mat.set_shader_parameter("hex_alpha", 0.13)
+	mat.set_shader_parameter("hex_cells", 0.06)
+	mat.set_shader_parameter("rings", 0.3)
 	mat.set_shader_parameter("sweep", 0.0)
 	# Compatibility (the web build) has no glow pass and a flatter curve: lift the grid there
 	mat.set_shader_parameter("glow", 2.2 if _compat() else 1.0)
@@ -198,6 +205,8 @@ func _deck_material() -> ShaderMaterial:
 	mat.set_shader_parameter("major", 2.0)
 	mat.set_shader_parameter("minor_alpha", 0.0)
 	mat.set_shader_parameter("major_alpha", 0.035)
+	mat.set_shader_parameter("hex", 0.9)
+	mat.set_shader_parameter("hex_alpha", 0.012)
 	mat.set_shader_parameter("rings", 0.0)
 	mat.set_shader_parameter("sweep", 0.0)
 	return mat
@@ -253,65 +262,71 @@ func _console(center: Vector3, cyan: Color, amber: Color, hull: Material) -> voi
 		_set.add_child(stripe)
 
 
-## The crew's stations (Kenney Space Kit consoles, CC0) in a ring behind the table. Each one
-## carries a lit screen and throws a little cyan on its own face and the deck in front of it,
-## so the stations read as machines in the fog rather than dark blocks; a few dark ribs carry
-## thin light strips up into the dark.
+## The command deck is walled in: a ring bulkhead with crew stations built into it, so the
+## top of the frame shows one continuous wall of lit desks and screens rather than separate
+## boxes floating in the fog. Each station has a sloped desk with a lit screen and front lip,
+## a wall screen above it, and a light line running round the whole ring at shoulder height.
 func _deck_stations(cyan: Color) -> void:
 	var steel: Color = _knob("hull", KIT.color(theme, "outline", KIT.STEEL))
-	var hull := KIT.solid(steel.darkened(0.1), 0.38, 0.55)
+	var wall_mat := KIT.solid(steel.darkened(0.55), 0.5, 0.45)
+	var desk_mat := KIT.solid(steel.darkened(0.2), 0.42, 0.55)
 	var screen_energy := float(_knob("screen_energy", 1.0))
 	var screen := StandardMaterial3D.new()
 	screen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	screen.albedo_texture = KIT.tex("screen")
-	screen.albedo_color = Color(cyan.r, cyan.g, cyan.b) * (0.9 * screen_energy)
-	screen.uv1_scale = Vector3(1, 1, 1)
-	var hot := screen.duplicate() as StandardMaterial3D
-	hot.albedo_color = Color(cyan.r, cyan.g, cyan.b) * (1.4 * screen_energy)
-	hot.uv1_scale = Vector3(1, 1, 1)
-	var models := [CONSOLE, CONSOLE_SCREEN, CONSOLE, CONSOLE, CONSOLE_SCREEN, CONSOLE]
-	for i in models.size():
-		var a := deg_to_rad(-150.0 + i * 24.0)
-		var mesh := models[i] as Mesh
-		var node := MeshInstance3D.new()
-		node.mesh = mesh
-		for surface in mesh.get_surface_count():
-			var surface_name: String = (mesh as ArrayMesh).surface_get_name(surface) if mesh is ArrayMesh else ""
-			node.set_surface_override_material(surface, hull if surface_name == "_defaultMat" else (hot if surface_name == "portal" else screen))
-		var at := TABLE_CENTER + Vector3(cos(a) * 4.4, 0.0, sin(a) * 3.5 - 0.3)
-		node.scale = Vector3.ONE * 0.2
-		_set.add_child(node)
-		# models are authored along -x from their origin; centre them, then face the table
-		node.look_at_from_position(at, TABLE_CENTER + Vector3(0, 0, 0), Vector3.UP)
-		node.translate_object_local(Vector3(2.28, 0, 0))
-		# the station's own screen light: picks out its edges and pools on the deck
-		var spill := OmniLight3D.new()
-		spill.light_color = cyan
-		spill.light_energy = 0.9 * screen_energy
-		spill.light_specular = 0.6
-		spill.omni_range = 2.2
-		spill.omni_attenuation = 1.6
-		spill.position = at.lerp(TABLE_CENTER, 0.2) + Vector3(0, 1.0, 0)
-		_set.add_child(spill)
-		_station_lights.append(spill)
-	var rib := KIT.box(Vector3(0.3, 4.0, 0.3))
-	var strip := KIT.box(Vector3(0.02, 3.0, 0.02))
-	var dark := KIT.solid(steel.darkened(0.5), 0.45, 0.5)
-	var lit := KIT.emissive(cyan, 0.9)
-	for i in 6:
-		var a := deg_to_rad(-165.0 + i * 30.0)
-		var at := TABLE_CENTER + Vector3(cos(a) * 5.6, 2.0, sin(a) * 4.6 - 0.6)
-		var r := MeshInstance3D.new()
-		r.mesh = rib
-		r.material_override = dark
-		r.position = at
-		_set.add_child(r)
-		var s := MeshInstance3D.new()
-		s.mesh = strip
-		s.material_override = lit
-		s.position = at + Vector3(-cos(a) * 0.16, -0.3, -sin(a) * 0.16)
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_set.add_child(s)
+	screen.albedo_color = Color(cyan.r, cyan.g, cyan.b) * (0.75 * screen_energy)
+	var wall_screen := screen.duplicate() as StandardMaterial3D
+	wall_screen.albedo_color = Color(cyan.r, cyan.g, cyan.b) * (0.45 * screen_energy)
+	var line := KIT.emissive(cyan, 0.9)
+	var seam := KIT.emissive(cyan, 0.6)
+	var segments := BULKHEAD_SEGMENTS
+	var apothem := BULKHEAD_RADIUS
+	var length := 2.0 * apothem * tan(PI / segments)
+	var hub := TABLE_CENTER + Vector3(0, 0, -0.2)
+	# only the far half of the ring: the camera stands on the open near side
+	for i in segments / 2 + 1:
+		var a := PI + TAU * float(i) / segments
+		var out := Vector3(cos(a), 0, sin(a))
+		var station := Node3D.new()
+		station.position = hub + out * apothem
+		_set.add_child(station)
+		# local -z faces the table
+		station.look_at(hub, Vector3.UP)
+		_station_part(station, KIT.box(Vector3(length + 0.02, 2.6, 0.14)), wall_mat, Vector3(0, 1.3, 0.07))
+		_station_part(station, KIT.box(Vector3(length, 0.02, 0.02)), line, Vector3(0, 1.62, -0.01), false)
+		_station_part(station, KIT.box(Vector3(0.02, 2.6, 0.02)), seam, Vector3(length * 0.5, 1.3, -0.01), false)
+		# a recessed wall screen above the desk
+		_station_part(station, KIT.box(Vector3(length * 0.62, 0.34, 0.02)), wall_screen, Vector3(0, 1.3, -0.01), false)
+		# the sloped desk: body, lit screen on its top, and a lit front lip
+		var desk := Node3D.new()
+		desk.position = Vector3(0, 0.86, -0.3)
+		desk.rotation.x = deg_to_rad(-22)
+		station.add_child(desk)
+		_station_part(desk, KIT.box(Vector3(length * 0.84, 0.07, 0.5)), desk_mat, Vector3.ZERO)
+		_station_part(desk, KIT.box(Vector3(length * 0.6, 0.004, 0.32)), screen, Vector3(0, 0.037, 0.0), false)
+		_station_part(desk, KIT.box(Vector3(length * 0.84, 0.012, 0.012)), line, Vector3(0, 0.03, -0.25), false)
+		_station_part(station, KIT.box(Vector3(length * 0.7, 0.84, 0.3)), wall_mat, Vector3(0, 0.42, -0.2))
+		# the stations behind the table throw a little cyan on the deck in front of them
+		if sin(a) < -0.2:
+			var spill := OmniLight3D.new()
+			spill.light_color = cyan
+			spill.light_energy = 0.7 * screen_energy
+			spill.light_specular = 0.4
+			spill.omni_range = 2.0
+			spill.omni_attenuation = 1.6
+			spill.position = station.position - out * 0.8 + Vector3(0, 1.1, 0)
+			_set.add_child(spill)
+			_station_lights.append(spill)
+
+
+func _station_part(parent: Node3D, mesh: Mesh, mat: Material, at: Vector3, shadow := true) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = at
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
 
 
 ## Stage knobs from the theme's part_styles.Stage (deck, hull, key_color, key_energy,
@@ -459,7 +474,12 @@ func _stack_strips(layer: Node) -> void:
 func _restyle(node: Node) -> void:
 	# The theme picker and the part inspector style themselves from the theme resource; the
 	# stream x-ray is a dark code view with its own syntax colours and stays as it is.
-	if node.name == "OpenUIWorldThemePicker" or node is OpenUIPartInspector or node is OpenUIXRay: return
+	if node is OpenUIPartInspector:
+		# the inspector's pane ends above the bottom-right mode badge instead of running under it
+		var pane := node.get_node_or_null("PartInspector") as Control
+		if pane != null and pane.offset_bottom > -INSPECTOR_FOOT: _set_prop(pane, "offset_bottom", -INSPECTOR_FOOT)
+		return
+	if node.name == "OpenUIWorldThemePicker" or node is OpenUIXRay: return
 	if node.get_meta("openui_theme_skip", false): return
 	if node is TextureRect and (node as TextureRect).texture is GradientTexture2D:
 		_set_prop(node as Control, "self_modulate", Color(1, 1, 1, 0))
@@ -479,7 +499,8 @@ func _restyle(node: Node) -> void:
 ## Lettering: narration in Chakra Petch, the HUD title in its bold capitals, readouts in the
 ## theme's UI face (JetBrains Mono).
 func _style_label(label: Label) -> void:
-	var size := label.get_theme_font_size("font_size")
+	# a line we stepped down to fit keeps the face chosen for its natural size
+	var size := int(_natural_sizes.get(label.get_instance_id(), label.get_theme_font_size("font_size")))
 	var title := size >= 32 and label.get_parent() is CanvasLayer and label.position.y < 120.0
 	var f: Font = KIT.font(theme, true) if title else (KIT.FONT_TEXT if size >= 28 else (KIT.font(theme, true) if size >= 20 else KIT.font(theme, false)))
 	_set_override(label, "font", "font", f)
@@ -496,6 +517,22 @@ func _style_label(label: Label) -> void:
 			_set_override(label, "font", "font", KIT.font(theme, false))
 		else:
 			_set_override(label, "stylebox", "normal", _strip(size))
+			if label.autowrap_mode != TextServer.AUTOWRAP_OFF and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+				_fit_one_line(label)
+
+
+## A spoken line stays on one line: when the readout narrows (the part inspector opens beside
+## it) the lettering steps down a few sizes instead of wrapping.
+func _fit_one_line(label: Label) -> void:
+	var id := label.get_instance_id()
+	if not _natural_sizes.has(id): _natural_sizes[id] = label.get_theme_font_size("font_size")
+	var natural := int(_natural_sizes[id])
+	var box := label.get_theme_stylebox("normal")
+	var room := label.size.x - (box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT) if box != null else 0.0) - 8.0
+	var font := label.get_theme_font("font")
+	var fit := natural
+	while fit > 18 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > room: fit -= 1
+	if label.get_theme_font_size("font_size") != fit: _set_override(label, "font_size", "font_size", fit)
 
 
 func _style_button(button: Button) -> void:
@@ -659,3 +696,4 @@ func _restore_chrome() -> void:
 					else: control.remove_theme_font_size_override(item)
 	_overrides.clear()
 	_controls.clear()
+	_natural_sizes.clear()
