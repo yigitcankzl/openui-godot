@@ -4,10 +4,10 @@ extends OpenUIStreamView
 ## names are rubricated in red like a scribe's ledger, the line being copied glows in the candle
 ## light, and each finished part is pinned with a numbered wax seal on a red thread.
 
-const PARCHMENT := Color(0.74, 0.65, 0.5)
-const PARCHMENT_DARK := Color(0.47, 0.38, 0.27)
+const PARCHMENT := Color(0.8, 0.71, 0.55)
+const PARCHMENT_DARK := Color(0.58, 0.48, 0.34)
 const INK := Color(0.17, 0.11, 0.07)
-const RUBRIC := Color(0.56, 0.13, 0.08)
+const RUBRIC := Color(0.5, 0.09, 0.05)
 const WAX := Color(0.5, 0.09, 0.07)
 const ROLL := Color(0.36, 0.25, 0.16)
 const ROLL_HEIGHT := 13.0
@@ -28,7 +28,7 @@ func _setup_style() -> void:
 		"panel": PARCHMENT, "ink": INK, "plain": Color(INK, 0.92), "muted": Color(0.36, 0.27, 0.18),
 		"id": INK, "component": RUBRIC, "hostile": RUBRIC, "string": Color(0.33, 0.24, 0.15),
 		"state": Color(0.3, 0.27, 0.22), "action": Color(0.3, 0.27, 0.22), "accent": RUBRIC,
-		"wash": Color(1.0, 0.78, 0.38, 0.32), "rule": Color(INK, 0.4), "done_alpha": 0.72,
+		"wash": Color(1.0, 0.78, 0.38, 0.34), "rule": Color(INK, 0.4), "done_alpha": 0.86,
 	}
 
 

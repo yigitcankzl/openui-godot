@@ -60,8 +60,8 @@ func _stream() -> void:
 	scene.gm._start_turn(str(scene.gm.current_recording_metadata.get("prompt", "")))
 	while _first_enemy_at < 0: await process_frame
 	var env := OS.get_environment("MID_AFTER")
-	# two frames after the statement completed: the part is half way into the world
-	var after := float(env) if env.is_valid_float() else 0.0
+	# a tenth of a second after the statement completed: the part is on its way into the world
+	var after := float(env) if env.is_valid_float() else 0.1
 	if after > 0.0: await _settle(after)
 	if not scene.gm.client.is_active(): push_warning("stream already finished at the mid shot")
 	await _snap("stream-%s-mid.png" % theme_id)

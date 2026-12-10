@@ -75,6 +75,7 @@ var _hud_title := Label.new()
 var _crosshair := Label.new()
 var _quill: Button
 var _prompt_title: Label
+var _prompt_kicker := Label.new()
 var _prompt_buttons: Array[Button] = []
 var _vignette_material: ShaderMaterial
 var _speaker_name := ""
@@ -259,6 +260,10 @@ func _build_free_prompt() -> void:
 	title.add_theme_font_override("font", load(FONT_SC) as Font)
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color("e7bd72"))
+	# a small accent line over the title; the stage restylers leave it to the theme colours below
+	_prompt_kicker.text = "THE STORYTELLER IS LISTENING"
+	_prompt_kicker.set_meta("openui_theme_skip", true)
+	column.add_child(_prompt_kicker)
 	column.add_child(title)
 	_prompt_input = LineEdit.new()
 	_prompt_input.name = "FreePromptInput"
@@ -289,7 +294,7 @@ func _build_free_prompt() -> void:
 
 func _open_free_prompt() -> void:
 	_prompt_panel.show()
-	_prompt_note.text = "LIVE MODEL" if gm.replay == null else "REPLAY · closest recorded request"
+	_prompt_note.text = "LIVE MODEL" if gm.replay == null else "REPLAY · plays the closest recorded live answer"
 	_prompt_input.grab_focus()
 
 
@@ -644,6 +649,7 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 		style.shadow_size = 24
 		_prompt_panel.add_theme_stylebox_override("panel", style)
 		_style_label(_prompt_title, display, 30, accent, shadow)
+		_style_label(_prompt_kicker, theme.bold_font(), 12, accent, Color(0, 0, 0, 0))
 		_style_label(_prompt_note, body, 16, theme.color("muted"), shadow)
 		_prompt_input.add_theme_font_override("font", body)
 		for button in _prompt_buttons: button.add_theme_font_override("font", theme.bold_font())
