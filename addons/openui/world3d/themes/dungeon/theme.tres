@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=24 format=3]
 
-[ext_resource type="Script" path="res://addons/openui/world3d/openui_world_theme.gd" id="1_theme"]
+[ext_resource type="Script" path="res://addons/openui/world3d/themes/dungeon/dungeon_theme.gd" id="1_theme"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Warrior.glb" id="2_warrior"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Minion.glb" id="3_minion"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Rogue.glb" id="4_rogue"]

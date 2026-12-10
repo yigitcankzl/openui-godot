@@ -160,7 +160,7 @@ static func _is_theme_skin(node: Node) -> bool:
 
 static func _freeze_baked_theme_behaviour(node: Node) -> void:
 	var script := node.get_script() as Script
-	if script != null and (script.resource_path.ends_with("paper_skin.gd") or script.resource_path.ends_with("scifi_skin.gd") or script.resource_path.ends_with("paper_stage.gd") or script.resource_path.ends_with("scifi_stage.gd")):
+	if script != null and (script.resource_path.ends_with("paper_skin.gd") or script.resource_path.ends_with("scifi_skin.gd") or script.resource_path.ends_with("paper_stage.gd") or script.resource_path.ends_with("scifi_stage.gd") or script.resource_path.ends_with("dungeon_stage.gd")):
 		node.set_script(null)
 	for child in node.get_children():
 		_freeze_baked_theme_behaviour(child)
@@ -201,15 +201,18 @@ static func _dedupe_child_names_recursive(node: Node) -> void:
 		_dedupe_child_names_recursive(child)
 
 
-## "paper" / "scifi" when the node is one of the theme stage nodes (PaperStage, ScifiStage), else "".
+## "paper" / "scifi" / "dungeon" when the node is one of the theme stage nodes (PaperStage,
+## ScifiStage, DungeonStage), else "".
 static func _stage_theme(node: Node) -> String:
 	var node_name := str(node.name)
 	if node_name == "PaperStage": return "paper"
 	if node_name == "ScifiStage": return "scifi"
+	if node_name == "DungeonStage": return "dungeon"
 	var script := node.get_script() as Script
 	if script != null:
 		if script.resource_path.ends_with("paper_stage.gd"): return "paper"
 		if script.resource_path.ends_with("scifi_stage.gd"): return "scifi"
+		if script.resource_path.ends_with("dungeon_stage.gd"): return "dungeon"
 	return ""
 
 

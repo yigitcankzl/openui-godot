@@ -6,6 +6,7 @@ extends Node3D
 ## a live theme switch is lossless.
 
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
+const DRESSING := preload("res://addons/openui/world3d/themes/scifi/scifi_dressing.gd")
 const TABLE_CENTER := Vector3(0.0, 0.0, 0.42)
 const TABLE_TOP := 0.74
 const GLASS := Vector2(2.62, 1.66)   # the lit projection area
@@ -176,6 +177,7 @@ func _build_set() -> void:
 	_console(center, cyan, amber, hull_mid)
 	_deck_stations(cyan)
 	_lights(cyan)
+	DRESSING.build(_set, theme, center, TABLE_TOP, GLASS, BODY, glass.material_override as ShaderMaterial)
 
 
 func _glass_material() -> ShaderMaterial:
