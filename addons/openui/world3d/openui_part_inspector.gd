@@ -17,6 +17,7 @@ signal ask_requested(statement_id: String, request: String)
 
 const PANEL_WIDTH := 384.0
 const THUMB := 46
+const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
 ## Human labels and widgets per part type: [param, label, kind, extra...].
 ## kind: text | multiline | int (min, max, step) | choice (options) | toggle.
 const FIELDS := {
@@ -416,9 +417,8 @@ func _build_actions() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	var bake := _button("Bake .tscn", func() -> void:
-		var path := "user://baked_world.tscn"
-		var result := view.bake_to_path(path)
-		_status.text = "Baked to %s" % ProjectSettings.globalize_path(path) if str(result.get("status", "")) == "ok" else "Bake failed")
+		var result := WORLD_BAKER.save_view(view, "part_inspector")
+		_status.text = "Baked to %s" % str(result.get("path", "")) if str(result.get("status", "")) == "ok" else "Bake failed · %s" % str(result.get("status", "")))
 	bake.set_meta("role", "primary")
 	row.add_child(bake)
 	_status = Label.new()

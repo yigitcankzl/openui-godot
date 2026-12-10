@@ -1,5 +1,30 @@
 # World themes
 
+## Your first theme in 30 lines
+
+`ember` is the smallest useful example: one `theme.tres`, two OFL font files, a warm palette, and a few model swaps. It has no GDScript and does not edit the reconciler. Copy the folder, change the colours or resource paths, and keep the model vocabulary stable:
+
+```text
+addons/openui/world3d/themes/ember/
+  theme.tres
+  fonts/DMSerifDisplay-Regular.ttf
+  fonts/Karla.ttf
+```
+
+The important pieces of [ember/theme.tres](../addons/openui/world3d/themes/ember/theme.tres) are:
+
+```ini
+id = "ember"
+display_name = "Ember"
+part_visuals = { "Enemy": { "skeleton_warrior": <PackedScene> }, "Item": { "sword": <PackedScene> } }
+part_fallbacks = { "Enemy": "ember_figure", "Item": "ember_item", "Dice": "ember_die" }
+palette = { "bg": <Color>, "surface": <Color>, "ink": <Color>, "accent": <Color>, "table": <Color> }
+display_font = <FontFile: DMSerifDisplay-Regular.ttf>
+ui_font = <FontFile: Karla.ttf>
+```
+
+That is the “theme is a folder” path: data, fonts, recolour, and two or three swapped `part_visuals`. The paper cutout and sci-fi holo looks are intentionally a different tier: skin-level themes are about 2k lines of GDScript each because they build and animate new geometry. They are still folders, but they are not the honest minimal example.
+
 `OpenUIWorldTheme` is the data contract for the 3D renderer. A theme is a folder, so another contributor can add a world without editing the reconciler:
 
 ```text
@@ -9,7 +34,7 @@ addons/openui/world3d/themes/<id>/
   sounds/                # optional CC0 audio
 ```
 
-The first implementation is [dungeon/theme.tres](../addons/openui/world3d/themes/dungeon/theme.tres). It has one display font, one body/UI font, a small palette, light colors, fallback names, and a `part_visuals` dictionary keyed by OpenUI part type and the model vocabulary. `Enemy.skeleton_warrior` and `Item.sword` are examples. The language still says `skeleton_warrior`; only the theme decides which PackedScene is shown.
+The baseline implementation is [dungeon/theme.tres](../addons/openui/world3d/themes/dungeon/theme.tres); [ember/theme.tres](../addons/openui/world3d/themes/ember/theme.tres) is the minimal recolour-and-swap example. A program still says `skeleton_warrior`; only the theme decides which PackedScene is shown.
 
 ## Adding a theme
 
@@ -22,7 +47,9 @@ The first implementation is [dungeon/theme.tres](../addons/openui/world3d/themes
 
 The API is intentionally open to host-registered parts. A custom part can expose `set_world_theme(theme)` to consume the same resource; otherwise the renderer still applies the palette fonts to its labels.
 
-The `paper` pop-up-book and `scifi` holo-table themes below were built this way (a folder plus a few scripts). No new model-facing vocabulary is required.
+The `paper` pop-up-book and `scifi` holo-table themes below use the same data contract and folder discovery, but add skin-level GDScript. No new model-facing vocabulary is required.
+
+World Bake writes `res://baked/<scene>_<theme>.tscn` in the editor and development builds, and the folder is gitignored. The baked scene stores the OpenUI program in `openui_baked_program`, includes the visible theme skin as static nodes, and carries enough scenery/camera context to run without a theme script. If an exported game cannot write `res://`, the same operation falls back to `user://baked/…`; the returned path is the path shown by the inspector and editor dock.
 
 ## Optional theme fields (all additive)
 
