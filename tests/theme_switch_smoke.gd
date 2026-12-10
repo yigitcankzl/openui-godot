@@ -42,7 +42,8 @@ relic = Item("Blue Relic", "relic", 0, "A cold stone", "", false, "table")
 	_check(str(view.current_theme().id) == "paper-test", "active theme id was not updated")
 	await _check_paper(view, warden_identity, relic_identity, before_state)
 	await _check_scifi(view, warden_identity, relic_identity, before_state)
-	print("theme switch smoke: %s (parts preserved, state preserved, named fallback, paper and sci-fi skins round-trip, direct switches between every pair)" % ("OK" if _failure.is_empty() else "FAIL " + _failure))
+	await _check_ember(view, warden_identity, relic_identity, before_state)
+	print("theme switch smoke: %s (parts preserved, state preserved, paper/sci-fi skins and ember folder theme round-trip, direct switches between every pair)" % ("OK" if _failure.is_empty() else "FAIL " + _failure))
 	quit(0 if _failure.is_empty() else 1)
 
 
@@ -139,7 +140,7 @@ func _check_scifi(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	_check(hidden > 0, "scifi did not hide the part's own meshes")
 	# Every direct (non-animated) switch between two bundled themes hands the parts over in the
 	# same call: only the new theme's skin is left, and leaving for the dungeon shows every mesh.
-	var ids := ["dungeon", "paper", "scifi"]
+	var ids := ["dungeon", "paper", "scifi", "ember"]
 	for from in ids:
 		for to in ids:
 			if from == to: continue
@@ -166,6 +167,16 @@ func _check_scifi(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	_check(_hidden_meshes(warden) == 0 and _hidden_meshes(relic) == 0, "meshes stayed hidden after the animated switch from sci-fi")
 	_check(warden.scale.is_equal_approx(Vector3.ONE), "scan out did not restore the part's size: %s" % warden.scale)
 	_check(view.state_snapshot() == before_state, "scifi round trip changed program state")
+
+
+func _check_ember(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_state: Dictionary) -> void:
+	_check(view.set_theme("ember", false), "ember theme did not load by id")
+	_check(view.current_theme().id == "ember", "ember theme id was not active")
+	_check(view.current_theme().has_visual("Enemy", "skeleton_warrior") and view.current_theme().has_visual("Item", "sword"), "ember swapped visuals missing")
+	_check(view.current_theme().font(true) != null and view.current_theme().font(false) != null, "ember fonts missing")
+	_check(warden.get_node_or_null("PaperSkin") == null and warden.get_node_or_null("ScifiSkin") == null, "ember retained a skin-level theme")
+	_check(view.statement_node("warden") == warden and view.statement_node("relic") == relic, "ember rebuilt parts")
+	_check(view.state_snapshot() == before_state, "ember switch changed program state")
 
 
 ## Skin nodes of one theme group still attached to a part (its skin and pieces on its own nodes).
