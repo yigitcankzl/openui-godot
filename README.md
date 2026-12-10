@@ -2,9 +2,9 @@
 
 OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides how it looks.
 
-![One recorded live OpenUI Lang answer streaming into paper, then switching to sci-fi and dungeon without changing the program](docs/hero.gif)
+![One recorded live OpenUI Lang answer streaming three choice cards into paper, then switching to sci-fi and dungeon without changing the program](docs/hero.gif)
 
-The hero's ambush answer echoes the neutral Marsh Warden encounter in the bundled world prompt; it demonstrates rendering and theme switching, not an independent story sample.
+The hero is the adventure's opening beat: a recorded live answer (qwen3-next-80b-instruct) to a prompt that names the three destinations, replayed at its recorded chunk timings. It demonstrates streaming and theme switching, not an independent story sample.
 
 Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world parts—statement by statement.<br>
 The same program can render in any installed theme.<br>
@@ -77,9 +77,9 @@ view.end_stream()
 
 ## Panel path
 
-![Card, Table, Form, and Chart streaming into ordinary Godot Control nodes](docs/panel.gif)
+![A recorded model answer streaming KPI cards, a chart and a table into ordinary Godot Control nodes, statement by statement, beside the X-ray stream view](docs/panel.gif)
 
-The default library's `Card`, `Table`, `Form`, and `Chart` components stream into ordinary `Control` nodes in the bundled Live 2D example.
+In the bundled Live 2D example a recorded model answer streams the default library's `Card`, `Grid`, `Chart`, and `Table` into ordinary `Control` nodes, one statement at a time; the X-ray on the left shows the raw OpenUI Lang as it arrives. (The recording is untimed, so the GIF replays it at a fixed token rate.)
 
 ## Demo controls
 

@@ -1,17 +1,19 @@
 extends SceneTree
 
-## The README hero (tools/record_hero_gif.sh): one untouched LIVE answer to a free prompt the
-## world prompt has no example for ("A moss dragon guards a glass bridge with two dice for an
-## escape."), replayed at its recorded chunk timings in the paper theme; then the same Y input a
-## player uses switches to sci-fi and to dungeon. The key cue and caption are drawn by this
-## capture script, over the game, not by the game itself.
-## Timeline (seconds of movie): 0-0.5 table, 0.5-2.8 streaming, -5.5 paper settles,
-## 5.5 Y -> sci-fi (settled ~2.5 s), 8.0 Y -> dungeon (settled ~3 s), end ~11.2; the GIF starts at 1.0.
+## The README hero (tools/record_hero_gif.sh): the adventure's real opening, exactly as a player
+## sees it (replay, auto_begin): the newest LIVE recorded beat-1 answer (three ChoiceCards: Old
+## Keep, River Road, Mire Cave) streams in the paper theme at its recorded chunk timings while
+## the opening camera glides onto the card row; then the same Y input a player uses switches to
+## sci-fi and to dungeon. The key cue and caption are drawn by this capture script, over the
+## game, not by the game itself.
+## Timeline (seconds of movie): 0-1.3 table and slip, 1.3-4.0 streaming, ~6.3 Y -> sci-fi
+## (settled ~2.5 s), ~8.8 Y -> dungeon (settled ~2.8 s), end ~11.8; the GIF starts at START.
 
-const RECORDING := "res://examples/adventure/recordings/live/20261209T213235_free-moss-dragon-guards-glass.ouirec"
+const EXPECTED_RECORDING := "_beat-1.ouirec"
 const CUE_LEAD := 0.45
-const PAPER_HOLD := 2.7
+const PAPER_HOLD := 2.3
 const THEME_HOLD := 2.5
+const END_HOLD := 2.4
 
 var scene: AdventureScene
 var _cue: Control
@@ -25,28 +27,25 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_first_frame = Engine.get_frames_drawn()
-	if not FileAccess.file_exists(RECORDING):
-		push_error("missing hero recording: " + RECORDING)
-		quit(1)
-		return
 	scene = (load("res://examples/adventure/adventure.tscn") as PackedScene).instantiate() as AdventureScene
 	scene.force_replay = true
-	scene.auto_begin = false
 	scene.start_theme = "paper"
 	root.add_child(scene)
-	_build_cue()
-	await create_timer(0.45).timeout
+	# auto_begin already started beat 1 in _ready; its chunks follow game time from here on
 	scene.gm.replay.game_clock = true
-	if not scene.gm._load_replay(RECORDING):
+	var path := str(scene.gm.current_recording_metadata.get("path", ""))
+	if not path.ends_with(EXPECTED_RECORDING):
+		push_error("hero must open on a live recorded beat-1 answer, got: " + path)
 		quit(1)
 		return
-	scene.gm._start_turn(str(scene.gm.current_recording_metadata.get("prompt", "")))
+	print("HERO_RECORDING ", path)
+	_build_cue()
 	while scene.gm.client.is_active(): await process_frame
 	await create_timer(PAPER_HOLD - CUE_LEAD).timeout
 	await _switch("scifi")
 	await create_timer(THEME_HOLD - CUE_LEAD).timeout
 	await _switch("dungeon")
-	await create_timer(THEME_HOLD + 0.6).timeout
+	await create_timer(END_HOLD).timeout
 	quit()
 
 
@@ -83,8 +82,8 @@ func _build_cue() -> void:
 	root.add_child(layer)
 	var holder := CenterContainer.new()
 	holder.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	holder.offset_top = 96.0
-	holder.offset_bottom = 186.0
+	holder.offset_top = 72.0
+	holder.offset_bottom = 162.0
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(holder)
 	var pill := PanelContainer.new()
