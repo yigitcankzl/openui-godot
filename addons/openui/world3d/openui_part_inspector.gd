@@ -417,7 +417,7 @@ func _build_actions() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	var bake := _button("Bake .tscn", func() -> void:
-		var result := WORLD_BAKER.save_view(view, "part_inspector")
+		var result := WORLD_BAKER.save_view(view, "part_inspector", bake_context())
 		_status.text = "Baked to %s" % str(result.get("path", "")) if str(result.get("status", "")) == "ok" else "Bake failed · %s" % str(result.get("status", "")))
 	bake.set_meta("role", "primary")
 	row.add_child(bake)
@@ -425,6 +425,16 @@ func _build_actions() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.set_meta("role", "tiny")
 	_body.add_child(_status)
+
+
+## The host's stage (table, lamps, a themed set) for the bake, when the view's parent offers
+## bake_context(), so the baked scene plays as it looked rather than as bare parts.
+func bake_context() -> Array:
+	var host := view.get_parent() if view != null else null
+	if host != null and host.has_method("bake_context"):
+		var context: Variant = host.call("bake_context")
+		if context is Array: return context
+	return []
 
 
 func _caption(text: String) -> Label:
