@@ -53,6 +53,7 @@ part_visuals = {
 }
 part_fallbacks = {"Enemy": "lettered_standee", "Item": "lettered_standee", "Dice": "brass_die_paper_tray", "Note": "folded_letter", "MapTable": "inked_map_sheet", "ChoiceCard": "standing_card", "PriceTag": "paper_tag", "Say": "paper_bubble", "CoinPile": "paper_coins"}
 palette = {"bg": Color(0.106, 0.102, 0.09, 1), "surface": Color(0.973, 0.953, 0.91, 1), "ink": Color(0.106, 0.102, 0.09, 1), "muted": Color(0.43, 0.4, 0.353, 1), "paper_shadow": Color(0.875, 0.835, 0.76, 1), "accent": Color(0.851, 0.22, 0.118, 1), "danger": Color(0.62, 0.11, 0.09, 1), "success": Color(0.235, 0.431, 0.341, 1), "outline": Color(0.106, 0.102, 0.09, 1), "hud_ink": Color(0.106, 0.102, 0.09, 1), "hud_panel": Color(0.973, 0.953, 0.91, 1), "hud_border": Color(0.106, 0.102, 0.09, 1), "table": Color(0.36, 0.27, 0.21, 1), "mat": Color(0.93, 0.9, 0.84, 1), "mat_line": Color(0.78, 0.73, 0.64, 1), "trim": Color(0.106, 0.102, 0.09, 1)}
+lexicon = {"currency": "Gold", "currency_short": "g", "price": "{amount} gold", "hp": "Health", "speaker_case": "upper"}
 part_styles = {
 "ChoiceCard": {"height": 0.66},
 "Dice": {"d20": Color(0.79, 0.6, 0.3, 1), "d6": Color(0.82, 0.68, 0.47, 1)},

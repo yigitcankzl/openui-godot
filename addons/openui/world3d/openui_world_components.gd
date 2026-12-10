@@ -439,11 +439,13 @@ class ItemPart extends WorldPart:
 	func interaction_label() -> String:
 		if _lifted or bool(props.get("owned", false)): return ""
 		var plan: Variant = props.get("action")
-		if plan is Dictionary and str(plan.get("kind", "")) == "take_loot": return "[E] Take %s" % str(props.get("name", "Item"))
-		var item_name := str(props.get("name", "Item")).to_lower()
+		var lexicon := world_theme if world_theme != null else OpenUIWorldTheme.new()
+		var shown := str(props.get("name", "Item"))
+		if plan is Dictionary and str(plan.get("kind", "")) == "take_loot": return lexicon.item_prompt(shown, 0, true)
+		var item_name := shown.to_lower()
 		if item_name.contains("relic") or item_name.contains("sigil") or item_name.contains("loot"):
-			return "[E] Take %s" % str(props.get("name", "Item"))
-		return "[E] Buy %s · %dg" % [str(props.get("name", "Item")), int(props.get("price", 0))]
+			return lexicon.item_prompt(shown, 0, true)
+		return lexicon.item_prompt(shown, int(props.get("price", 0)))
 
 	func activate() -> void:
 		if bool(props.get("owned", false)): return
@@ -865,7 +867,7 @@ class PriceTagPart extends WorldPart:
 		var price := int(next.get("price", 0))
 		var owned := bool(next.get("owned", false))
 		_set_text(_name_label, text, 0.32, 92)
-		_set_text(_price_label, "%d gold" % price, 0.30, 100)
+		_set_text(_price_label, world_theme.price_text(price) if world_theme != null else "%d gold" % price, 0.30, 100)
 		# Loot and gifts carry a name card only: a "0 gold" price would read as a bug.
 		_price_label.visible = not owned and price > 0
 		_name_label.position.y = 0.03 if _price_label.visible else 0.0
@@ -1153,7 +1155,7 @@ class CoinPilePart extends WorldPart:
 	func configure(next: Dictionary) -> void:
 		super.configure(next)
 		_sync_exports_from_props()
-		if _label != null: _label.text = "%dg" % int(next.get("amount", 0))
+		if _label != null: _label.text = world_theme.price_text(int(next.get("amount", 0))) if world_theme != null else "%dg" % int(next.get("amount", 0))
 
 	func _build() -> void:
 		if _built: return

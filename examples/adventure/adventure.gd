@@ -27,6 +27,8 @@ const POSES := {
 }
 
 @export var force_replay := false
+## World theme the table opens in; Y cycles through every installed theme.
+@export var start_theme := "paper"
 @export var auto_begin := true
 @export var record_live := true
 
@@ -75,6 +77,7 @@ var _quill: Button
 var _prompt_title: Label
 var _prompt_buttons: Array[Button] = []
 var _vignette_material: ShaderMaterial
+var _speaker_name := ""
 
 
 func _ready() -> void:
@@ -95,6 +98,8 @@ func _ready() -> void:
 	_build_board()
 	_build_hud()
 	_build_subtitle()
+	var opening := "res://addons/openui/world3d/themes/%s/theme.tres" % start_theme
+	if ResourceLoader.exists(opening): view.theme = load(opening) as OpenUIWorldTheme
 	add_child(view)
 	view.interaction_enabled = true
 	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 0.4), 1.12))
@@ -112,7 +117,7 @@ func _ready() -> void:
 	add_child(gm)
 	gm.setup(view, state, force_replay, record_live)
 	var live := gm.replay == null
-	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "REPLAY · recorded session")
+	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "OFFLINE · replays only")
 	gm.model_turn_started.connect(_on_model_turn_started)
 	gm.recording_loaded.connect(_on_recording_loaded)
 	gm.failed.connect(_show_prompt_note)
@@ -167,9 +172,27 @@ func _on_model_turn_started(_number: int, _message: String) -> void:
 
 
 func _on_recording_loaded(metadata: Dictionary) -> void:
-	var date := str(metadata.get("date", "unknown date"))
-	if date.length() > 10: date = date.substr(0, 10)
-	ModeChip.set_text(_mode_chip, "REPLAY · recorded %s from %s" % [date, metadata.get("model", "unknown model")])
+	# Bundled .oui beats were written by hand; only timed .ouirec files are model output.
+	if str(metadata.get("path", "")).ends_with(".ouirec"): set_program_source("replay", metadata)
+	else: set_program_source("preview")
+
+
+## Says honestly where the program on the table came from, in the bottom-right chip:
+## "live" (a model is streaming it now), "replay" (a recorded model answer: needs model and date
+## in metadata) or "preview" (a hand-authored program, never model output).
+func set_program_source(kind: String, metadata: Dictionary = {}) -> void:
+	ModeChip.set_text(_mode_chip, program_source_text(kind, metadata))
+
+
+static func program_source_text(kind: String, metadata: Dictionary = {}) -> String:
+	var model := str(metadata.get("model", "unknown model"))
+	match kind:
+		"live": return "LIVE · " + model
+		"replay":
+			var date := str(metadata.get("date", "unknown date"))
+			if date.length() > 10: date = date.substr(0, 10)
+			return "REPLAY · %s · %s" % [model, date]
+	return "PREVIEW · hand-authored program"
 
 
 func _on_statement_completed(id: String) -> void:
@@ -466,8 +489,9 @@ func _build_hud() -> void:
 
 func _refresh_hud() -> void:
 	if not is_instance_valid(_hp_label): return
-	_hp_label.text = "HP  %d / %d" % [state.hp, state.max_hp]
-	_gold_label.text = "GOLD  %d" % state.gold
+	var lexicon := view.current_theme() if view.current_theme() != null else OpenUIWorldTheme.new()
+	_hp_label.text = "%s  %d / %d" % [lexicon.word("hp"), state.hp, state.max_hp]
+	_gold_label.text = "%s  %d" % [lexicon.word("currency"), state.gold]
 	if state.gold > _shown_gold:
 		# Grow down and to the right from the label's top-left corner so the pulse never reaches the HP line above.
 		_gold_label.pivot_offset = Vector2.ZERO
@@ -541,7 +565,8 @@ func _scan_subtitle() -> void:
 		var text := str(props.get("text", ""))
 		if text.is_empty() or text == _subtitle_text: continue
 		_subtitle_text = text
-		_speaker_label.text = str(props.get("speaker", "")).to_upper()
+		_speaker_name = str(props.get("speaker", ""))
+		_speaker_label.text = view.current_theme().speaker_text(_speaker_name) if view.current_theme() != null else _speaker_name.to_upper()
 		_subtitle.text = text
 		_subtitle_box.modulate.a = 0.0
 		create_tween().tween_property(_subtitle_box, "modulate:a", 1.0, 0.6).set_delay(0.25)
@@ -552,7 +577,8 @@ var _theme_applied := false
 
 ## Re-dresses the table, the practical lights and every HUD string in the theme's two fonts.
 func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
-	if theme == null: return
+	# Re-applying the theme that is already dressed would restyle the HUD over the stage's own chrome.
+	if theme == null or theme == _stage_theme: return
 	# Themes may dress the stage (paper swaps the room for a book) and lock the camera angle.
 	if _stage_theme != null and _stage_theme != theme and _stage_theme.has_method("undress_stage"): _stage_theme.call("undress_stage", self)
 	_stage.apply_theme(theme, maxf(view.theme_transition_length(), 0.0) + 0.4 if _theme_applied else 0.0)
@@ -565,6 +591,8 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 	var ink := theme.overlay_ink()
 	var accent := theme.color("accent")
 	var shadow := Color(theme.color("bg"), 0.9)
+	var title := theme.word("title")
+	_hud_title.text = title if not title.is_empty() else "The Storyteller's Table"
 	_style_label(_hud_title, display, 34, accent, shadow)
 	_style_label(_hp_label, body, 20, ink, shadow)
 	_style_label(_gold_label, theme.bold_font(), 20, accent, shadow)
@@ -616,6 +644,8 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 		var chip_label := _mode_chip.get_child(0) as Label
 		_style_label(chip_label, theme.bold_font(), 12, Color(theme.color("muted"), 0.95), shadow)
 	if _xray != null: _xray.header_font = theme.bold_font()
+	_refresh_hud()
+	_speaker_label.text = theme.speaker_text(_speaker_name)
 	_stage_theme = theme
 	if theme.has_method("dress_stage"): theme.call("dress_stage", self)
 	# a new theme may frame the scene differently; glide there quickly, under the part transition

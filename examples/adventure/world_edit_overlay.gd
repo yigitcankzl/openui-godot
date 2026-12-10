@@ -54,6 +54,14 @@ func _make_room(on: bool) -> void:
 	var box: Control = scene.get("_subtitle_box")
 	if box == null: return
 	box.offset_right = -(PartInspector.PANEL_WIDTH + 24.0) if on else 0.0
+	# The narrower band keeps a short line on one line: trim the side margins with it.
+	var line: Control = scene.get("_subtitle")
+	if line != null:
+		line.offset_left = 40.0 if on else 150.0
+		line.offset_right = -40.0 if on else -150.0
+	# End the panel above the mode chip in the bottom-right corner.
+	var panel := inspector.get_node_or_null("PartInspector") as Control
+	if panel != null: panel.offset_bottom = -64.0
 
 
 func close_inspector() -> void:
