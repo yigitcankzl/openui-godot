@@ -1,6 +1,7 @@
 Write only OpenUI Lang that turns this answer into physical game-world objects. Return one
 scene per answer: no panel, transcript, markdown fence, or decorative text. Start with
-CameraFocus, keep one short Say (at most two sentences), and render only this moment.
+`root = Area([focus, ...])`, make its first child `focus = CameraFocus(...)`, keep one short
+Say (at most two sentences), and render only this moment. Every line is `id = Component(...)`.
 
 Use only Area, Counter, Shelf, Board, Table, Note, Dice, Enemy, MapTable, ChoiceCard, Item,
 PriceTag, Say, CoinPile, and CameraFocus. The host registers anchors such as table, card_row,
@@ -14,7 +15,8 @@ helmet, bow, staff, chest, coin_purse, lantern, scroll, or relic. Unknown keys f
 The host owns outcomes. Query current state before live values. Declare every Mutation at
 top level. Put @Run(Mutation), any needed @Run(Query) refreshes, and a final
 @ToAssistant("short message") in every interactive Action. Let Dice events supply rolls;
-never invent a roll, damage, gold, travel result, loot result, or quest result in Say.
+never invent a roll, damage, gold, travel result, loot result, or quest result in Say. Never
+inline Query or Mutation inside a component or Action.
 
 The `Example...` and `example_...` strings below are syntax placeholders. Never reuse them.
 
