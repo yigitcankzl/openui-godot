@@ -228,7 +228,7 @@ func _hide_walk(node: Node, is_root: bool) -> void:
 		var visual := node as VisualInstance3D
 		if not visual.has_meta(HIDDEN_META):
 			visual.set_meta(HIDDEN_META, visual.layers)
-			visual.layers = 0
+			OpenUIWorldTheme.set_render_layers(visual, 0)
 	for child in node.get_children(): _hide_walk(child, false)
 
 
@@ -241,7 +241,7 @@ func _restore_walk(node: Node, is_root: bool) -> void:
 	if node == self or node.is_in_group("paper_skin"): return
 	if not is_root and node.has_meta("openui_managed"): return
 	if node.has_meta(HIDDEN_META):
-		(node as VisualInstance3D).layers = int(node.get_meta(HIDDEN_META))
+		OpenUIWorldTheme.set_render_layers(node as VisualInstance3D, int(node.get_meta(HIDDEN_META)))
 		node.remove_meta(HIDDEN_META)
 	if node.has_meta(HIDDEN_LIGHT_META):
 		(node as Light3D).light_cull_mask = int(node.get_meta(HIDDEN_LIGHT_META))

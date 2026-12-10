@@ -114,6 +114,18 @@ func release_node(_node: Node) -> void:
 	pass
 
 
+## Sets a part mesh's render layers, the way themes hide a part's own look under their skin.
+## Godot keeps a geometry's light pairs when only its layer mask changes, and a later unpair then
+## leaves a dangling pair ("indexing did not unpair geometries from light", then a crash on the
+## next switch). Taking the instance out of the scene for the change drops and rebuilds them.
+static func set_render_layers(visual: VisualInstance3D, mask: int) -> void:
+	if visual == null or visual.layers == mask: return
+	var instance := visual.get_instance()
+	RenderingServer.instance_set_visible(instance, false)
+	visual.layers = mask
+	RenderingServer.instance_set_visible(instance, visual.is_visible_in_tree())
+
+
 func font(display := false) -> Font:
 	var value := display_font if display else ui_font
 	return value if value != null else ThemeDB.fallback_font
