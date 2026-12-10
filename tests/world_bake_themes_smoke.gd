@@ -156,11 +156,11 @@ func _check_readable_names(baked: Node, label: String) -> void:
 	_check(bad.is_empty(), "%s has generated node names: %s" % [label, str(bad.slice(0, 4))])
 
 
-## Only the active theme's stage is baked, and it is called "Stage"; dungeon has none.
+## Only the active theme's stage is baked, and it is called "Stage".
 func _check_stages(baked: Node, theme_id: String) -> void:
-	for stale in ["PaperStage", "ScifiStage"]:
+	for stale in ["PaperStage", "ScifiStage", "DungeonStage"]:
 		_check(baked.find_child(stale, true, false) == null, "%s bake kept %s" % [theme_id, stale])
-	for other in ["paper", "scifi"]:
+	for other in ["paper", "scifi", "dungeon"]:
 		if other != theme_id:
 			_check(baked.find_child(other.capitalize() + "Set", true, false) == null, "%s bake contains the %s set" % [theme_id, other])
 
