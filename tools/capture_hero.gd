@@ -30,11 +30,11 @@ func _run() -> void:
 		return
 	scene.gm._start_turn(str(scene.gm.current_recording_metadata.get("prompt", "")))
 	while scene.gm.client.is_active(): await process_frame
-	await create_timer(0.9).timeout
+	await create_timer(0.3).timeout
 	await _press_y("scifi")
-	await create_timer(scene.view.theme_transition_length() + 1.0).timeout
+	await create_timer(scene.view.theme_transition_length() + 0.3).timeout
 	await _press_y("dungeon")
-	await create_timer(scene.view.theme_transition_length() + 1.1).timeout
+	await create_timer(scene.view.theme_transition_length() + 0.4).timeout
 	quit()
 
 
@@ -47,4 +47,3 @@ func _press_y(expected_theme: String) -> void:
 	if scene.view.current_theme().id != expected_theme:
 		push_error("Y selected %s, expected %s" % [scene.view.current_theme().id, expected_theme])
 		quit(1)
-
