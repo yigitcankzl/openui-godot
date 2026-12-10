@@ -69,6 +69,12 @@ func _run_case(theme_id: String, bake_case: Dictionary) -> void:
 	root.add_child(baked)
 	await process_frame
 	_check(str(baked.get_meta("openui_baked_program", "")) == program, "%s/%s lost program metadata" % [theme_id, bake_case.name])
+	_check_readable_names(baked, "%s/%s" % [theme_id, bake_case.name])
+	_check_stages(baked, theme_id)
+	if theme_id == "dungeon" and bake_case.name == "adventure_ambush":
+		_check_idle_autoplay(baked, source_parts)
+	if bake_case.name == "adventure_ambush":
+		_check_clean_run(str(baked_result.path), theme_id)
 	var baked_parts := _collect_parts(baked)
 	_check(baked_parts.size() == source_parts.size(), "%s/%s part count %d != %d" % [theme_id, bake_case.name, baked_parts.size(), source_parts.size()])
 	var visual_count := _visible_visuals(baked)
@@ -138,6 +144,53 @@ func _check_baked_nameplate(part: Node3D, skin_name: String, expected: String, t
 				found = true
 				break
 	_check(found, "%s/%s nameplate does not equal part name %s" % [theme_id, case_name, expected])
+
+
+## Names the editor shows must be readable: no generated "_MeshInstance3D_33" / "@..." leftovers.
+func _check_readable_names(baked: Node, label: String) -> void:
+	var bad := []
+	for candidate in baked.find_children("*", "", true, true):
+		if candidate.owner != baked: continue  # inner nodes of imported models are not ours to rename
+		var node_name := str(candidate.name)
+		if node_name.begins_with("_") or node_name.begins_with("@"): bad.append(str(baked.get_path_to(candidate)))
+	_check(bad.is_empty(), "%s has generated node names: %s" % [label, str(bad.slice(0, 4))])
+
+
+## Only the active theme's stage is baked, and it is called "Stage"; dungeon has none.
+func _check_stages(baked: Node, theme_id: String) -> void:
+	for stale in ["PaperStage", "ScifiStage"]:
+		_check(baked.find_child(stale, true, false) == null, "%s bake kept %s" % [theme_id, stale])
+	for other in ["paper", "scifi"]:
+		if other != theme_id:
+			_check(baked.find_child(other.capitalize() + "Set", true, false) == null, "%s bake contains the %s set" % [theme_id, other])
+
+
+## Rigged enemies must autoplay their idle clip instead of standing in bind pose (T-pose).
+func _check_idle_autoplay(baked: Node, source_parts: Dictionary) -> void:
+	var enemies := 0
+	for part in source_parts.values():
+		if str(part.get_meta("openui_type", "")) == "Enemy" and not part.find_children("*", "AnimationPlayer", true, false).is_empty(): enemies += 1
+	_check(enemies > 0, "dungeon source had no rigged enemies to check")
+	var playing := 0
+	for player in baked.find_children("*", "AnimationPlayer", true, false):
+		var ap := player as AnimationPlayer
+		if not ap.autoplay.is_empty() and ap.has_animation(ap.autoplay) and ap.get_animation(ap.autoplay).loop_mode != Animation.LOOP_NONE: playing += 1
+	_check(playing >= enemies, "only %d of %d rigged enemies autoplay a looping idle" % [playing, enemies])
+
+
+## Loading the bake in a fresh headless Godot must print nothing the Debugger/Output would flag.
+func _check_clean_run(scene_path: String, theme_id: String) -> void:
+	var output := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"), "--quit-after", "30", scene_path], output, true)
+	_check(code == 0, "%s bake run exited %d" % [theme_id, code])
+	var problems := []
+	for line in str(output[0] if not output.is_empty() else "").split("\n"):
+		var text := line.strip_edges()
+		if text.begins_with("ERROR") or text.begins_with("WARNING") or text.begins_with("SCRIPT ERROR") or text.contains("parsing error"):
+			# Engine shutdown bookkeeping of a --quit-after run, not something the scene prints while playing.
+			if text.contains("leaked at exit") or text.contains("PagedAllocator") or text.contains("still in use at exit"): continue
+			problems.append(text)
+	_check(problems.is_empty(), "%s bake run printed: %s" % [theme_id, str(problems.slice(0, 3))])
 
 
 func _check(condition: bool, message: String) -> void:

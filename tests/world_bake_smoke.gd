@@ -100,6 +100,8 @@ func _run_case(bake_case: Dictionary) -> void:
 	var floor_baked := baked_root.get_node("Scenery/FloorContext") as Node3D
 	_check(floor_baked != null and floor_baked.global_position.distance_to(view.global_transform.affine_inverse() * Vector3(5, 0, 5)) <= EPSILON, "scenery position wrong in %s" % scene_path)
 	_check(baked_root.find_children("*", "OpenUIWorldView", true, false).is_empty(), "baked scene still includes world view runtime node")
+	_check_readable_names(baked_root, scene_path)
+	_check(baked_root.find_child("PaperStage", true, false) == null and baked_root.find_child("ScifiStage", true, false) == null, "baked dungeon scene kept an empty other-theme stage")
 	baked_root.queue_free()
 	floor_mesh.free()
 	view.queue_free()
@@ -123,6 +125,16 @@ func _collect_parts(root_node: Node) -> Dictionary:
 
 func _same_props(left: Variant, right: Variant) -> bool:
 	return JSON.stringify(left) == JSON.stringify(right)
+
+
+## Names the editor shows must be readable: no generated "_MeshInstance3D_33" / "@..." leftovers.
+func _check_readable_names(baked: Node, label: String) -> void:
+	var bad := []
+	for candidate in baked.find_children("*", "", true, true):
+		if candidate.owner != baked: continue  # inner nodes of imported models are not ours to rename
+		var node_name := str(candidate.name)
+		if node_name.begins_with("_") or node_name.begins_with("@"): bad.append(str(baked.get_path_to(candidate)))
+	_check(bad.is_empty(), "%s has generated node names: %s" % [label, str(bad.slice(0, 4))])
 
 
 func _check(condition: bool, message: String) -> void:
