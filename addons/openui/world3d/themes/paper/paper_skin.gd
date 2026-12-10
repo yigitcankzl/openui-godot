@@ -672,36 +672,17 @@ func _build_coins(props: Dictionary) -> void:
 func _build_dice(_props: Dictionary) -> void:
 	var tray := KIT.flat(KIT.tex("tray"), Vector2(0.8, 0.64), theme, 0.004)
 	_root.add_child(tray)
-	# the roll is inked on a folded tent card standing on the page by the tray: two leaves
-	# leaning together, so it visibly sits on the paper and throws a little shadow
-	var tent := Node3D.new()
-	tent.name = "RollTent"
-	tent.position = Vector3(-0.6, 0.0, 0.12)
-	tent.rotation.y = 0.32
-	_root.add_child(tent)
-	var leaf_h := 0.16
-	var lean := 0.36
-	for side in [1.0, -1.0]:
-		var leaf_root := Node3D.new()
-		leaf_root.position = Vector3(0, 0.0, side * leaf_h * sin(lean))
-		leaf_root.rotation.x = -lean
-		if side < 0.0: leaf_root.rotation.y = PI
-		tent.add_child(leaf_root)
-		var built := KIT.sheet(KIT.plain(), leaf_h, theme, 0.003)
-		((built.front as MeshInstance3D).mesh as QuadMesh).size = Vector2(0.32, leaf_h)
-		((built.front as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("world_size", Vector2(0.32, leaf_h))
-		var hinge: Node3D = built.hinge
-		_add_hinge(hinge, leaf_root)
-		if side > 0.0:
-			# a ruled border printed on the front leaf
-			var rule := KIT.flat(KIT.tex("mount"), Vector2(0.3, leaf_h - 0.016), theme, 0.0)
-			rule.rotation.x = PI * 0.5
-			rule.position = Vector3(0, leaf_h * 0.5, 0.0015)
-			rule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			hinge.add_child(rule)
-			_roll_label = KIT.label("roll", 46, 0.0016, theme, true)
-			_roll_label.position = Vector3(0, leaf_h * 0.5, 0.004)
-			hinge.add_child(_roll_label)
+	# A pasted proof slip makes the contact with the page explicit at this camera angle.
+	var slip := Node3D.new()
+	slip.name = "RollSlip"
+	slip.position = Vector3(-0.6, 0.0, 0.12)
+	slip.rotation.y = 0.32
+	_root.add_child(slip)
+	slip.add_child(KIT.flat(KIT.tex("mount"), Vector2(0.32, 0.16), theme, 0.003))
+	_roll_label = KIT.label("roll", 46, 0.0016, theme, true)
+	_roll_label.rotation.x = -PI * 0.5
+	_roll_label.position.y = 0.006
+	slip.add_child(_roll_label)
 
 
 func _build_map(props: Dictionary) -> void:
