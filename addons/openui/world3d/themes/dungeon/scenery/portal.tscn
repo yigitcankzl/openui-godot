@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/halloween/arch.gltf" id="1_daby2"]
+[ext_resource type="Shader" path="res://addons/openui/world3d/themes/dungeon/scenery/portal.gdshader" id="2_i1odx"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vsr0e"]
+albedo_color = Color(0.40392157, 0.4392157, 0.48235294, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_12xyf"]
+size = Vector3(1.85, 0.05, 0.5)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ayb1g"]
+render_priority = 0
+shader = ExtResource("2_i1odx")
+shader_parameter/core = null
+shader_parameter/edge = null
+shader_parameter/energy = null
+
+[sub_resource type="QuadMesh" id="QuadMesh_s01nv"]
+size = Vector2(1.04, 1.4)
+
+[node name="Portal" type="Node3D" unique_id=54970671]
+
+[node name="Arch" type="Node3D" parent="." unique_id=1554470031 instance=ExtResource("1_daby2")]
+transform = Transform3D(0.39647037, 0, 0, 0, 0.39647037, 0, 0, 0, 0.39647037, 0, 0.05, 0)
+
+[node name="Step" type="MeshInstance3D" parent="." unique_id=419017010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+material_override = SubResource("StandardMaterial3D_vsr0e")
+mesh = SubResource("BoxMesh_12xyf")
+
+[node name="Rift" type="MeshInstance3D" parent="." unique_id=957622447]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0)
+material_override = SubResource("ShaderMaterial_ayb1g")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_s01nv")
+
+[node name="RiftGlow" type="OmniLight3D" parent="." unique_id=1821768295]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0.35)
+light_color = Color(0.6039216, 0.41960785, 1, 1)
+light_energy = 1.1
+omni_range = 1.6
+metadata/openui_flicker = true
