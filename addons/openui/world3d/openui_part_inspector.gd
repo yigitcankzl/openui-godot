@@ -430,6 +430,9 @@ func _caption(text: String) -> Label:
 	var label := Label.new()
 	label.text = _caps(text)
 	label.set_meta("role", "caption")
+	# a wide (monospace) caption face must never push the panel past the screen edge
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return label
 
 
@@ -712,7 +715,17 @@ func _render_missing(keys: Array[String]) -> void:
 
 
 func _thumb_subject(key: String) -> Node3D:
-	var packed := _theme.visual(part_type, key) as PackedScene
+	# A theme can stage its own thumbnail (the sci-fi theme lights its figures as holograms).
+	# Both are wrapped in a holder, since the framing measures the meshes below the subject.
+	if _theme.has_method("thumbnail_subject"):
+		var staged: Variant = _theme.call("thumbnail_subject", part_type, key)
+		if staged is Node3D: return _holder(staged as Node3D)
+	var visual := _theme.visual(part_type, key)
+	if visual is Mesh:
+		var mesh_node := MeshInstance3D.new()
+		mesh_node.mesh = visual as Mesh
+		return _holder(mesh_node)
+	var packed := visual as PackedScene
 	if packed == null: return null
 	var node := packed.instantiate() as Node3D
 	var figure_shader: Variant = _theme.style(part_type, "figure_shader", null)
@@ -733,6 +746,12 @@ func _thumb_subject(key: String) -> Node3D:
 				mesh.set_surface_override_material(i, figure)
 	for light in node.find_children("*", "Light3D", true, false): (light as Light3D).visible = false
 	return node
+
+
+static func _holder(subject: Node3D) -> Node3D:
+	var holder := Node3D.new()
+	holder.add_child(subject)
+	return holder
 
 
 ## Bounds of the visible solid meshes; solid_only skips overlays (nameplates, glows) that cast no shadow.
@@ -785,7 +804,8 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 	if theme_res.style("Inspector", "ruled", false):
 		# A printed sheet: a thin ink rule all round instead of the accent spine.
 		accent_edge.border_color = outline
-		accent_edge.set_border_width_all(2)
+		accent_edge.set_border_width_all(int(theme_res.style("Inspector", "rule_width", 2)))
+	_cut(accent_edge, 1.0)
 	accent_edge.content_margin_left = 20
 	accent_edge.content_margin_right = 16
 	accent_edge.content_margin_top = 16
@@ -815,6 +835,7 @@ func _apply_theme(theme_res: OpenUIWorldTheme) -> void:
 			code_box.border_width_left = 2
 			code_box.border_color = Color(accent, 0.5)
 			code_box.set_content_margin_all(10)
+			_cut(code_box, 0.5)
 			(node as PanelContainer).add_theme_stylebox_override("panel", code_box)
 		elif node is Button:
 			_style_button(node as Button, role, theme_res)
@@ -901,11 +922,24 @@ func _style_button(button: Button, role: String, theme_res: OpenUIWorldTheme) ->
 			hover.bg_color = accent.lightened(0.1)
 			button.add_theme_color_override("font_color", _ui_color("on_accent", theme_res.color("bg")))
 			button.add_theme_color_override("font_hover_color", _ui_color("on_accent", theme_res.color("bg")))
+	for box in [normal, hover, pressed]: _cut(box as StyleBoxFlat, 0.45)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover_pressed", pressed)
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+## Inspector "chamfer" (pixels): cut the top-left and bottom-right corners at 45 degrees
+## instead of rounding them (the sci-fi deck's frame shape). share scales it for small boxes.
+func _cut(box: StyleBoxFlat, share: float) -> void:
+	var chamfer := int(_theme.style("Inspector", "chamfer", 0)) if _theme != null else 0
+	if chamfer <= 0: return
+	var cut := maxi(2, roundi(chamfer * share))
+	box.corner_detail = 1
+	box.set_corner_radius_all(0)
+	box.corner_radius_top_left = cut
+	box.corner_radius_bottom_right = cut
 
 
 func _style_swatch(swatch: Button, theme_res: OpenUIWorldTheme) -> void:
