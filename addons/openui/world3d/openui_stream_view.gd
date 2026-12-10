@@ -55,7 +55,8 @@ var _clock := 0.0
 var _finished_at := -1.0
 var _reveal := 0.0
 var _chunk_times: Array[Vector2] = []  # (clock, source length after the chunk)
-var _cache_source := "\u0000"
+var _cache_source := ""
+var _cache_valid := false
 var _cache_statements: Array[Dictionary] = []
 var _header_h := 40.0
 var _height := 0.0
@@ -98,6 +99,7 @@ func adopt(other: OpenUIStreamView) -> void:
 	if other == null: return
 	_source = other._source
 	_completed = other._completed.duplicate()
+	_cache_valid = false
 	_numbers = other._numbers.duplicate()
 	_streaming = other._streaming
 	_shown = other._shown
@@ -155,7 +157,8 @@ func is_streaming() -> bool:
 ## Statements of the program so far: [{id, type, text, done, open, kind}]. kind is "part"
 ## (a world part), "frame" (Area, CameraFocus, Say...), "data" (Query/Mutation/Action) or "value".
 func statements() -> Array[Dictionary]:
-	if _cache_source == _source: return _cache_statements
+	if _cache_valid and _cache_source == _source: return _cache_statements
+	_cache_valid = true
 	_cache_source = _source
 	_cache_statements = split_statements(_source)
 	var last_open := -1
@@ -251,6 +254,7 @@ static func scene_part_rects(world_view: Node, camera: Camera3D) -> Dictionary:
 # ------------------------------------------------------------------ stream signals
 
 func _on_source_changed(text: String) -> void:
+	_cache_valid = false
 	if text.is_empty():
 		# push() starts a new stream with an empty source
 		_source = ""
@@ -280,7 +284,7 @@ func _on_chunk(text: String) -> void:
 
 func _on_statement_completed(id: String) -> void:
 	_completed[id] = true
-	_cache_source = "\u0000"
+	_cache_valid = false
 	if not _shown: return
 	var part: Node3D = view.call("statement_node", id) as Node3D if view != null and view.has_method("statement_node") else null
 	if part != null and is_instance_valid(part) and not FRAME_TYPES.has(str(part.get_meta("openui_type", ""))):
@@ -293,7 +297,7 @@ func _on_statement_completed(id: String) -> void:
 func _on_stream_finished() -> void:
 	_streaming = false
 	_finished_at = _clock
-	_cache_source = "\u0000"
+	_cache_valid = false
 	queue_redraw()
 
 
