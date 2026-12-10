@@ -38,6 +38,7 @@ The `paper` pop-up-book and `scifi` holo-table themes below were built this way 
 | `part_transition` | `"flip"` (default), `"fold"` or `"scan"`: how parts change into or out of this theme during an animated switch. |
 | `release_node(part)` | Called by the view when a part leaves the theme (animated or not), before the next theme dresses it. A theme that adds its own nodes to parts takes them off here; the base does nothing. |
 | `OpenUIWorldTheme.set_render_layers(mesh, mask)` | The safe way for a skin to hide a part's own meshes (mask 0) and give them back. Setting `layers` directly while a light lights the mesh leaves a stale light pair in Godot 4.7, which crashes the next switch. |
+| `lexicon` | The words the frame around the program uses in this world: `title`, `currency`, `currency_short`, `price` (`{amount}`, `{currency}`, `{currency_short}`), `buy_prompt` / `take_prompt` (`{name}`, `{price}`), `hp`, `speaker` (`{speaker}`), `speaker_case` (`upper` / `lower` / `none`). Read through `word(key)`, `price_text(amount)`, `item_prompt(name, price, take)` and `speaker_text(name)`; missing keys fall back to `LEXICON_DEFAULTS` (GOLD, `25g`, `[E] Buy … · 25g`, HP). The renderer's buy prompt, price tags, coin labels and the inspector use it; the adventure HUD reads its title, HP and currency words from it. Sci-fi counts `CREDITS` / `25 CR`, paper and dungeon `Gold` / `25 gold`. The program text itself never changes with the theme. |
 | `thumbnail_subject(type, key)` (optional method) | A `Node3D` the part inspector renders as the model thumbnail. Without it the inspector instances `PackedScene` visuals, wraps `Mesh` visuals in a mesh instance and shows `Texture2D` visuals as they are. |
 
 Palette keys the adventure table reads: `table`, `mat`, `mat_line`, `trim` (plus the base `bg`, `surface`, `ink`, `muted`, `outline`, `accent`, `danger`, `success`).
@@ -58,7 +59,7 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 
 ## Switching
 
-`view.set_theme(id_or_resource, animate := true)` flips parts one after another in screen order: each turns edge-on, is reskinned while hidden, and lands in the new look with a burst of the new accent, while the environment, fog and lights cross-fade. When either theme has `part_transition = "fold"`, each part instead folds flat into the table (the outgoing theme's `release_node()` animates its own pieces down meanwhile), is reskinned while flat, and stands up in the new look. Otherwise, when either theme has `"scan"`, each part collapses to a bright line and a dot like a CRT turning off (again with `release_node()` animating the outgoing pieces), is reskinned, and powers on as a line that opens to full height. A host that re-places its anchors in `theme_changed` (the paper stage moves them onto a book) is respected: every part keeps its old size until its own turn, then lands at the new one. Containers, tags and camera cues reskin without a flip. `theme_transition_length()` tells a host how long it takes, and `apply_theme_rig = false` (or a host-owned `WorldEnvironment`) keeps the host's own light. `theme_changed(theme)` lets a host restyle its HUD.
+`view.set_theme(id_or_resource, animate := true)` flips parts one after another in screen order: each turns edge-on, is reskinned while hidden, and lands in the new look with a burst of the new accent, while the environment, fog and lights cross-fade. When either theme has `part_transition = "fold"`, each part instead folds flat into the table (the outgoing theme's `release_node()` animates its own pieces down meanwhile), is reskinned while flat, and stands up in the new look. Otherwise, when either theme has `"scan"`, each part collapses to a bright line and a dot like a CRT turning off (again with `release_node()` animating the outgoing pieces), is reskinned, and powers on as a line that opens to full height. In both, every part leaves the outgoing look almost at once (a short ripple, `THEME_LEAVE_RIPPLE`) and waits out of sight until its turn, so no tray, die or plate of the old world is left standing on the new stage; the new look still lands one part after another. A host that re-places its anchors in `theme_changed` (the paper stage moves them onto a book) is respected: every part keeps its old size until its own turn, then lands at the new one. Containers, tags and camera cues reskin without a flip. `theme_transition_length()` tells a host how long it takes, and `apply_theme_rig = false` (or a host-owned `WorldEnvironment`) keeps the host's own light. `theme_changed(theme)` lets a host restyle its HUD.
 
 ## Display modes
 
@@ -93,7 +94,7 @@ The theme also offers optional host hooks. A host that wants the full look calls
 | `dress_stage(host)` / `undress_stage(host)` | hide the host's room, lay an open book on a dark desk under one warm lamp, move the host's anchors onto the pages (map on the near half, choice cards along the head of the book), restyle its 2D chrome as ink on paper strips (the inspector, theme picker and stream x-ray style themselves); undress reverts everything |
 | `camera_pose(target)` | the locked 3/4 view over the book, with a small push toward the focused anchor |
 
-Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_theme_paper.gd` (`-- map ambush loot shop edit switch`).
+Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_themes.gd -- theme=paper` (see [Showcase shots](#showcase-shots)).
 
 ## Sci-fi (holo-table)
 
@@ -114,4 +115,15 @@ Shared API it fills: palette (`accent` cyan, `danger` amber, `ink` ice, `hud_ink
 - `Stage` (read by the stage hook): `deck`, `hull`, `key_color`, `key_energy`, `glow_energy`, `rim_color`, `screen_energy`.
 - `Inspector` (cyan on dark glass, `chamfer` 18, 1 px rule) and `Prompt` (the buy prompt on a dark glass strip with a cyan rule).
 
-Models and wares are rebaked with `$GODOT --headless --path . -s tools/scifi_art/bake_scifi_models.gd`; 2D art with `python3 tools/scifi_art/gen_scifi_art.py`. Shots: `tools/shoot_theme_scifi.gd` (`-- map ambush dead loot shop edit switch`; review-only frames: `deck`, `chrome`).
+Models and wares are rebaked with `$GODOT --headless --path . -s tools/scifi_art/bake_scifi_models.gd`; 2D art with `python3 tools/scifi_art/gen_scifi_art.py`. Shots: `tools/shoot_themes.gd -- theme=scifi` (plus `dead` for the death glitch).
+
+## Showcase shots
+
+`tools/shoot_themes.gd` feeds one set of OpenUI Lang programs (map with three choice cards, the Drowned Bailiff ambush, the Bell Clapper loot, Brom's shop) byte for byte to each theme, so names, narration, speaker and layout are identical in every shot; only the theme differs. These programs are hand-authored, and the mode chip says so (`PREVIEW · hand-authored program`); recorded model answers say `REPLAY · <model> · <date>` and a live run `LIVE · <model>`.
+
+```sh
+xvfb-run -a -s "-screen 0 1280x720x24" nice -n 10 $GODOT --rendering-method forward_plus \
+  --fixed-fps 30 --resolution 1280x720 --path . -s tools/shoot_themes.gd -- theme=<dungeon|paper|scifi>
+```
+
+It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the switch into `<id>` (dungeon → paper → sci-fi → dungeon), `theme-switch-<id>-mid.png` and `theme-switch-<id>-after.png`. `docs/shots/themes-3x3.jpg` is the contact sheet (rows paper, sci-fi, dungeon; columns map, ambush, shop). The adventure opens in paper; Y cycles to sci-fi and dungeon.
