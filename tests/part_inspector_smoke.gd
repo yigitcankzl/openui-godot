@@ -74,6 +74,16 @@ func _run() -> void:
 
 	inspector.close()
 	_check(not inspector.is_open(), "inspector did not close")
+
+	# Bake .tscn takes the host's stage when the view's parent offers bake_context().
+	_check(inspector.bake_context().is_empty(), "a host without bake_context() should give no stage")
+	var host := StagedHost.new()
+	var lamp := OmniLight3D.new()
+	host.stage = [lamp]
+	root.add_child(host)
+	host.add_child(lamp)
+	view.reparent(host)
+	_check(inspector.bake_context() == [lamp], "the host's bake_context() was not used: %s" % str(inspector.bake_context()))
 	if _failure.is_empty(): print("part inspector smoke: OK")
 	quit(0 if _failure.is_empty() else 1)
 
@@ -82,3 +92,10 @@ func _check(ok: bool, message: String) -> void:
 	if ok or not _failure.is_empty(): return
 	_failure = message
 	push_error(message)
+
+
+class StagedHost extends Node3D:
+	var stage: Array = []
+
+	func bake_context() -> Array:
+		return stage
