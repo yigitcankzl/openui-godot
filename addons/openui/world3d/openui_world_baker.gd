@@ -111,36 +111,32 @@ static func _clone_part(source: Node3D) -> Node3D:
 	var clone := source.duplicate(DUPLICATE_FLAGS) as Node3D
 	if clone == null:
 		return null
-	_strip_generated_children(clone)
+	# A world bake is a visual snapshot. Keep the fully rendered subtree exactly as it
+	# appeared in the live view, then detach the @tool part script so _ready() cannot
+	# rebuild dungeon geometry over a serialized paper/scifi skin when the PackedScene
+	# is loaded again. This also preserves hidden originals with layers=0.
+	_freeze_baked_part(clone)
 	_apply_action_metadata_recursive(clone)
 	return clone
 
 
-## @tool parts rebuild their own model/bars/labels from their exports when the scene loads, so the
-## runtime-generated children must not be saved (they would clash with the rebuilt ones).
-static func _strip_generated_children(node: Node) -> void:
+## Parts normally rebuild their child meshes, labels and interaction nodes from exports in
+## _ready(). A bake must instead load as the already-rendered scene, including themed skin
+## resources and the render-layer visibility used to hide the original look.
+static func _freeze_baked_part(node: Node3D) -> void:
 	var script := node.get_script() as Script
-	var self_building := script != null and script.resource_path.begins_with(PARTS_DIR)
+	if script != null and script.resource_path.begins_with(PARTS_DIR):
+		node.set_script(null)
+		node.set_meta("openui_baked_static", true)
 	for child in node.get_children():
-		if _is_theme_skin(child):
-			# PaperSkin/ScifiSkin are deliberately generated, but their visible meshes are
-			# the themed bake. Keep the static subtree and remove only the theme behaviour.
-			(child as Node).set_meta("openui_baked_skin", true)
-			_freeze_baked_skin(child)
-			continue
-		if self_building and not child.has_meta("openui_managed"):
-			node.remove_child(child)
-			child.free()
+		if child is Node3D and (child as Node3D).has_meta("openui_managed"):
+			_freeze_baked_part(child as Node3D)
 		else:
-			_strip_generated_children(child)
+			_freeze_baked_theme_behaviour(child)
 
 
 static func _is_theme_skin(node: Node) -> bool:
 	return node.has_meta("openui_theme_skip") or node.is_in_group("paper_skin") or node.is_in_group("scifi_skin")
-
-
-static func _freeze_baked_skin(node: Node) -> void:
-	_freeze_baked_theme_behaviour(node)
 
 
 static func _freeze_baked_theme_behaviour(node: Node) -> void:
