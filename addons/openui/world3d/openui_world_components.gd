@@ -1181,6 +1181,9 @@ class CoinPilePart extends WorldPart:
 						mesh.set_surface_override_material(i, tinted)
 			_label.visible = false
 			add_child(_label)
+			# The authored pile lights itself; free the unused glint so it never leaks as an orphan.
+			if _glint != null and _glint.get_parent() == null: _glint.free()
+			_glint = null
 			return
 		var packed := load(DUNGEON + "coin.gltf.glb") as PackedScene
 		var gold := _gold

@@ -15,12 +15,12 @@ const WORLD_SPEC := "res://addons/openui/library/world.spec.json"
 const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
 const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
 const WORLD_THEME_SCRIPT := preload("res://addons/openui/world3d/openui_world_theme.gd")
-const DUNGEON_THEME := preload("res://addons/openui/world3d/themes/dungeon/theme.tres")
 const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
-@export var theme: OpenUIWorldTheme = DUNGEON_THEME
+## Empty means the dungeon theme, loaded when the view enters the tree (not at script load).
+@export var theme: OpenUIWorldTheme
 @export var theme_switcher_enabled := true
 ## Let the theme install its WorldEnvironment and key/fill lights (skipped automatically when the
 ## host scene already has its own WorldEnvironment).
@@ -86,7 +86,7 @@ func _ensure_ready() -> void:
 	interactor.name = "OpenUIWorldInteract"
 	interactor.process_mode = Node.PROCESS_MODE_INHERIT if interaction_enabled else Node.PROCESS_MODE_DISABLED
 	add_child(interactor)
-	if theme == null: theme = DUNGEON_THEME
+	if theme == null: theme = _resolve_theme("dungeon")
 	# Deferred: by then the host scene has finished building, so a host-owned environment is visible.
 	call_deferred("_apply_theme_rig")
 	_set_theme_picker()
@@ -522,7 +522,7 @@ func _apply_theme_rig(previous: OpenUIWorldTheme = null) -> void:
 			var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
 			for property in targets: fade.tween_property(next_env, property, targets[property], THEME_FLIP_TIME * 2.0)
 		_theme_environment.environment = next_env
-		_theme_environment.camera_attributes = theme.camera_attributes
+		_theme_environment.camera_attributes = _renderer_camera_attributes(theme.camera_attributes)
 	if _theme_key_light == null:
 		_theme_key_light = DirectionalLight3D.new()
 		_theme_key_light.name = "OpenUIThemeKeyLight"
@@ -1194,6 +1194,16 @@ func _call_tool(tool_name: String, args: Dictionary, callback: Callable) -> bool
 		if value is Signal: (value as Signal).connect(once, CONNECT_ONE_SHOT)
 		else: once.call(value)
 	return true
+
+
+## A theme asks for far depth of field with `metadata/openui_dof_far` on its camera attributes. It is
+## switched on only where the renderer supports it, so the Compatibility renderer loads it without warnings.
+func _renderer_camera_attributes(attributes: CameraAttributes) -> CameraAttributes:
+	if not (attributes is CameraAttributesPractical) or not bool(attributes.get_meta("openui_dof_far", false)): return attributes
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility": return attributes
+	var with_dof := attributes.duplicate() as CameraAttributesPractical
+	with_dof.dof_blur_far_enabled = true
+	return with_dof
 
 
 func _resolve_theme(value: Variant) -> OpenUIWorldTheme:

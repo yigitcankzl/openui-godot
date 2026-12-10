@@ -58,6 +58,19 @@ func _ready() -> void:
 
 Both paths are exercised from a packaged addon in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh).
 
+## Run the tests
+
+Headless, from the repository root after `source tools/env.sh`. Each test exits non-zero on failure:
+
+```bash
+$GODOT --headless --path . -s tests/run_conformance.gd        # L1 conformance: 59/59, L2 conformance: 12/12
+$GODOT --headless --path . -s tests/readme_streaming_smoke.gd # README streaming snippet: OK
+$GODOT --headless --path . -s tests/stream_fuzz.gd            # stream fuzz: 14240 streams, 0 mismatches (~6 min)
+tools/verify_blank_project.sh                                 # packaged addon in a blank project: OK
+```
+
+Every other `tests/*.gd` file runs the same way (`tests/live_smoke.gd -- replay` for the offline replay check).
+
 ## Streaming API
 
 `push()` accepts arbitrary text chunks. Registered tools provide the host-owned reads and writes used by `Query` and `Mutation`:
@@ -139,7 +152,7 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
 | Panel stream fuzz | 14,240 streams, 0 mismatches; 1,850 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
 | World stream fuzz | 640 streams, 0 mismatches across 8 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
-| Live adventure evaluation | 1/1 full playthrough; 3/3 usable turns; 872 ms median first object; 0 copy matches | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
+| Live adventure evaluation | 30 capped live calls: the first 6 exposed a no-root prompt bug (fixed); the last 24 were 24/24 usable; the final 3, after the prompt-echo fix, were 3/3 usable with 0 copy matches and an 872 ms median first object | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
 
 ## Docs
 

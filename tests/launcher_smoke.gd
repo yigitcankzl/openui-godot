@@ -9,7 +9,16 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	root.size = Vector2i(1280, 720)
+	var failure := ""
+	# The default window (1152x648) and 720p: every card, the Play stamp and the footer fit.
+	for window in [Vector2i(1152, 648), Vector2i(1280, 720)]:
+		failure += await _check(window)
+	print("launcher smoke: " + ("OK" if failure.is_empty() else "FAIL " + failure))
+	quit(0 if failure.is_empty() else 1)
+
+
+func _check(window: Vector2i) -> String:
+	root.size = window
 	var launcher := (load("res://examples/launcher/launcher.tscn") as PackedScene).instantiate() as Control
 	root.add_child(launcher)
 	await process_frame
@@ -25,9 +34,13 @@ func _run() -> void:
 	var text := ""
 	for label in launcher.find_children("*", "Label", true, false): text += (label as Label).text + "\n"
 	if not text.contains("One OpenUI program, three themes"): failure += "hero subtitle missing; "
-	# the hero card and the side cards fit the 1280x720 window
+	var bounds := Rect2(Vector2.ZERO, Vector2(window))
 	for button in buttons:
 		var rect := ((button as Button).get_parent() as Control).get_global_rect()
-		if rect.end.y > 720.0 or rect.end.x > 1280.0: failure += "%s overflows the window (%s); " % [(button as Button).name, rect]
-	print("launcher smoke: " + ("OK" if failure.is_empty() else "FAIL " + failure))
-	quit(0 if failure.is_empty() else 1)
+		if not bounds.encloses(rect): failure += "%s overflows the %s window (%s); " % [(button as Button).name, window, rect]
+	for label in launcher.find_children("*", "Label", true, false):
+		var line := label as Label
+		if (line.text == "Play the adventure" or line.text.begins_with("Recorded model answers")) and not bounds.encloses(line.get_global_rect()):
+			failure += "\"%s\" is clipped at %s (%s); " % [line.text.left(24), window, line.get_global_rect()]
+	launcher.free()
+	return failure

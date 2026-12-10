@@ -37,6 +37,8 @@ func _ready():
 	world.set_program(FileAccess.get_file_as_string("res://addons/openui/world3d/recordings/smoke_world.oui"))
 	await get_tree().process_frame
 	await get_tree().process_frame
+	var built := panel.get_child_count() > 0 and world.get_child_count() > 0
+	print("OPENUI_BLANK_RAN panel+world" if built else "OPENUI_BLANK_EMPTY")
 	get_tree().quit()
 EOF
 
@@ -52,8 +54,18 @@ EOF
 nice -n 10 "$GODOT" --headless --path "$BLANK" --import > "$LOG_DIR/import.log" 2>&1
 nice -n 10 "$GODOT" --headless --path "$BLANK" > "$LOG_DIR/run.log" 2>&1
 
-if rg -n "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Condition|ERROR: Invalid|ERROR: Could not|ERROR: Failed loading resource" "$LOG_DIR/import.log" "$LOG_DIR/run.log" > "$LOG_DIR/errors.log"; then
+# The check must prove it ran: Godot started, the main scene built both views, and grep worked.
+if ! grep -q "OPENUI_BLANK_RAN" "$LOG_DIR/run.log"; then
+	echo "blank project verification could not run the scene; see $LOG_DIR/run.log" >&2
+	exit 1
+fi
+status=0
+grep -En "SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|ERROR: Condition|ERROR: Invalid|ERROR: Could not|ERROR: Failed loading resource|Unexpected NUL" "$LOG_DIR/import.log" "$LOG_DIR/run.log" > "$LOG_DIR/errors.log" || status=$?
+if [[ $status -eq 0 ]]; then
 	echo "blank project verification failed; see $LOG_DIR/errors.log" >&2
+	exit 1
+elif [[ $status -ne 1 ]]; then
+	echo "blank project verification could not check logs (grep exited $status)" >&2
 	exit 1
 fi
 

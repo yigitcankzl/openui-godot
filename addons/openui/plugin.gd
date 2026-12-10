@@ -1,7 +1,9 @@
 @tool
 extends EditorPlugin
 
-var _dock: OpenUIEditorDock
+const EDITOR_DOCK := "res://addons/openui/editor/openui_editor_dock.gd"
+
+var _dock
 var _holder: EditorDock
 
 
@@ -18,7 +20,7 @@ func _install_dock_when_ready() -> void:
 	if filesystem != null and filesystem.is_scanning(): return
 	if filesystem != null and filesystem.filesystem_changed.is_connected(_install_dock_when_ready):
 		filesystem.filesystem_changed.disconnect(_install_dock_when_ready)
-	_dock = OpenUIEditorDock.new()
+	_dock = (load(EDITOR_DOCK) as GDScript).new()
 	_dock.name = "OpenUI"
 	_dock.setup(self)
 	_holder = EditorDock.new()
@@ -38,7 +40,7 @@ func _exit_tree() -> void:
 	if _holder == null: return
 	remove_tool_menu_item("OpenUI → Bake current world view")
 	remove_dock(_holder)
-	_holder.queue_free()
+	_holder.free()
 	_holder = null
 	_dock = null
 
