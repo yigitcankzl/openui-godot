@@ -15,12 +15,12 @@ const WORLD_SPEC := "res://addons/openui/library/world.spec.json"
 const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
 const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
 const WORLD_THEME_SCRIPT := preload("res://addons/openui/world3d/openui_world_theme.gd")
-const DUNGEON_THEME := preload("res://addons/openui/world3d/themes/dungeon/theme.tres")
 const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
-@export var theme: OpenUIWorldTheme = DUNGEON_THEME
+## Empty means the dungeon theme, loaded when the view enters the tree (not at script load).
+@export var theme: OpenUIWorldTheme
 @export var theme_switcher_enabled := true
 ## Let the theme install its WorldEnvironment and key/fill lights (skipped automatically when the
 ## host scene already has its own WorldEnvironment).
@@ -86,7 +86,7 @@ func _ensure_ready() -> void:
 	interactor.name = "OpenUIWorldInteract"
 	interactor.process_mode = Node.PROCESS_MODE_INHERIT if interaction_enabled else Node.PROCESS_MODE_DISABLED
 	add_child(interactor)
-	if theme == null: theme = DUNGEON_THEME
+	if theme == null: theme = _resolve_theme("dungeon")
 	# Deferred: by then the host scene has finished building, so a host-owned environment is visible.
 	call_deferred("_apply_theme_rig")
 	_set_theme_picker()
