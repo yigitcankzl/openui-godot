@@ -15,10 +15,10 @@ const BODY := Vector2(2.86, 1.88)    # the table slab around it
 
 ## Anchor name -> [position, uniform scale] on the table glass.
 const ANCHORS := {
-	"table": [Vector3(0.0, TABLE_TOP, 0.5), 1.15],
-	"card_row": [Vector3(0.0, TABLE_TOP, -0.16), 0.9],
+	"table": [Vector3(0.0, TABLE_TOP, 0.46), 1.15],
+	"card_row": [Vector3(0.0, TABLE_TOP, -0.2), 0.78],
 	"enemy_floor": [Vector3(-0.2, TABLE_TOP, 0.18), 0.86],
-	"dice_tray": [Vector3(0.86, TABLE_TOP, 0.56), 0.62],
+	"dice_tray": [Vector3(0.84, TABLE_TOP, 0.56), 0.82],
 	"loot_spot": [Vector3(-0.05, TABLE_TOP, 0.4), 1.15],
 	"purse": [Vector3(1.0, TABLE_TOP, 0.9), 0.9],
 	"board": [Vector3(0.42, TABLE_TOP, 0.32), 1.0],
@@ -39,6 +39,7 @@ var _controls: Dictionary = {}     # control instance id -> weakref
 var _restyle_clock := 0.0
 var _time := 0.0
 var _status_lights: Array[MeshInstance3D] = []
+var _station_lights: Array[OmniLight3D] = []
 
 
 func dress(next_host: Node, next_theme: Resource) -> void:
@@ -64,6 +65,7 @@ func undress() -> void:
 	_hidden.clear()
 	for child in _set.get_children(): child.queue_free()
 	_status_lights.clear()
+	_station_lights.clear()
 	_restore_anchors()
 	_reposition_after_switch()
 	var camera := _camera()
@@ -191,7 +193,7 @@ static func _compat() -> bool:
 
 
 func _deck_material() -> ShaderMaterial:
-	var mat := KIT.grid(Vector2(7.0, 5.0), Color("03060c"), KIT.cyan(theme))
+	var mat := KIT.grid(Vector2(7.0, 5.0), _knob("deck", Color("03060c")), KIT.cyan(theme))
 	mat.set_shader_parameter("minor", 0.5)
 	mat.set_shader_parameter("major", 2.0)
 	mat.set_shader_parameter("minor_alpha", 0.0)
@@ -232,11 +234,11 @@ func _console(center: Vector3, cyan: Color, amber: Color, hull: Material) -> voi
 	lip.position = Vector3(0, y - 0.01, front_z + 0.05)
 	lip.rotation.x = deg_to_rad(28)
 	_set.add_child(lip)
-	var pip_mesh := KIT.box(Vector3(0.05, 0.012, 0.022))
+	var pip_mesh := KIT.box(Vector3(0.036, 0.008, 0.014))
 	for i in 9:
 		var pip := MeshInstance3D.new()
 		pip.mesh = pip_mesh
-		pip.material_override = KIT.emissive(KIT.ice(theme) if i % 4 == 0 else cyan, 2.2 if i % 4 == 0 else 1.4)
+		pip.material_override = KIT.emissive(KIT.ice(theme) if i % 4 == 0 else cyan, 1.4 if i % 4 == 0 else 0.9)
 		pip.position = Vector3(-0.62 + i * 0.07, y + 0.026, front_z + 0.055)
 		pip.rotation.x = deg_to_rad(28)
 		_set.add_child(pip)
@@ -244,22 +246,28 @@ func _console(center: Vector3, cyan: Color, amber: Color, hull: Material) -> voi
 	# the one warm mark on the deck: a hazard strip by the console
 	for i in 4:
 		var stripe := MeshInstance3D.new()
-		stripe.mesh = KIT.box(Vector3(0.035, 0.012, 0.03))
-		stripe.material_override = KIT.emissive(amber, 2.4)
+		stripe.mesh = KIT.box(Vector3(0.026, 0.008, 0.02))
+		stripe.material_override = KIT.emissive(amber, 1.5)
 		stripe.position = Vector3(0.42 + i * 0.055, y + 0.026, front_z + 0.055)
 		stripe.rotation = Vector3(deg_to_rad(28), 0, deg_to_rad(-30))
 		_set.add_child(stripe)
 
 
-## The crew's stations (Kenney Space Kit consoles, CC0) in a ring behind the table, their
-## screens the only light out there; a few dark ribs carry thin light strips into the fog.
+## The crew's stations (Kenney Space Kit consoles, CC0) in a ring behind the table. Each one
+## carries a lit screen and throws a little cyan on its own face and the deck in front of it,
+## so the stations read as machines in the fog rather than dark blocks; a few dark ribs carry
+## thin light strips up into the dark.
 func _deck_stations(cyan: Color) -> void:
-	var hull := KIT.solid(KIT.color(theme, "outline", KIT.STEEL).darkened(0.4), 0.5, 0.4)
-	var screen := KIT.emissive(cyan, 0.35)
-	var hot := StandardMaterial3D.new()
-	hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hot.albedo_texture = KIT.tex("screen")
-	hot.albedo_color = Color(cyan.r * 1.3, cyan.g * 1.3, cyan.b * 1.3)
+	var steel: Color = _knob("hull", KIT.color(theme, "outline", KIT.STEEL))
+	var hull := KIT.solid(steel.darkened(0.1), 0.38, 0.55)
+	var screen_energy := float(_knob("screen_energy", 1.0))
+	var screen := StandardMaterial3D.new()
+	screen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	screen.albedo_texture = KIT.tex("screen")
+	screen.albedo_color = Color(cyan.r, cyan.g, cyan.b) * (0.9 * screen_energy)
+	screen.uv1_scale = Vector3(1, 1, 1)
+	var hot := screen.duplicate() as StandardMaterial3D
+	hot.albedo_color = Color(cyan.r, cyan.g, cyan.b) * (1.4 * screen_energy)
 	hot.uv1_scale = Vector3(1, 1, 1)
 	var models := [CONSOLE, CONSOLE_SCREEN, CONSOLE, CONSOLE, CONSOLE_SCREEN, CONSOLE]
 	for i in models.size():
@@ -275,12 +283,21 @@ func _deck_stations(cyan: Color) -> void:
 		_set.add_child(node)
 		# models are authored along -x from their origin; centre them, then face the table
 		node.look_at_from_position(at, TABLE_CENTER + Vector3(0, 0, 0), Vector3.UP)
-		node.rotate_object_local(Vector3.UP, PI)
 		node.translate_object_local(Vector3(2.28, 0, 0))
+		# the station's own screen light: picks out its edges and pools on the deck
+		var spill := OmniLight3D.new()
+		spill.light_color = cyan
+		spill.light_energy = 0.9 * screen_energy
+		spill.light_specular = 0.6
+		spill.omni_range = 2.2
+		spill.omni_attenuation = 1.6
+		spill.position = at.lerp(TABLE_CENTER, 0.2) + Vector3(0, 1.0, 0)
+		_set.add_child(spill)
+		_station_lights.append(spill)
 	var rib := KIT.box(Vector3(0.3, 4.0, 0.3))
 	var strip := KIT.box(Vector3(0.02, 3.0, 0.02))
-	var dark := KIT.solid(KIT.color(theme, "outline", KIT.STEEL).darkened(0.6), 0.5, 0.4)
-	var lit := KIT.emissive(cyan, 0.7)
+	var dark := KIT.solid(steel.darkened(0.5), 0.45, 0.5)
+	var lit := KIT.emissive(cyan, 0.9)
 	for i in 6:
 		var a := deg_to_rad(-165.0 + i * 30.0)
 		var at := TABLE_CENTER + Vector3(cos(a) * 5.6, 2.0, sin(a) * 4.6 - 0.6)
@@ -297,11 +314,18 @@ func _deck_stations(cyan: Color) -> void:
 		_set.add_child(s)
 
 
+## Stage knobs from the theme's part_styles.Stage (deck, hull, key_color, key_energy,
+## glow_energy, rim_color, screen_energy), else the built-in look.
+func _knob(key: String, fallback: Variant) -> Variant:
+	if theme != null and theme.has_method("style"): return theme.call("style", "Stage", key, fallback)
+	return fallback
+
+
 func _lights(cyan: Color) -> void:
 	var key := SpotLight3D.new()
 	key.name = "ScifiKey"
-	key.light_color = Color("d4e4ff")
-	key.light_energy = 2.3 if _compat() else 3.2
+	key.light_color = _knob("key_color", Color("d4e4ff"))
+	key.light_energy = float(_knob("key_energy", 3.2)) * (0.72 if _compat() else 1.0)
 	key.spot_range = 8.0
 	key.spot_angle = 34.0
 	key.spot_angle_attenuation = 1.4
@@ -314,7 +338,7 @@ func _lights(cyan: Color) -> void:
 	var glow := OmniLight3D.new()
 	glow.name = "ScifiTableGlow"
 	glow.light_color = cyan
-	glow.light_energy = 0.9
+	glow.light_energy = float(_knob("glow_energy", 0.9))
 	glow.light_specular = 0.0
 	glow.omni_range = 2.6
 	glow.omni_attenuation = 1.2
@@ -322,7 +346,7 @@ func _lights(cyan: Color) -> void:
 	_set.add_child(glow)
 	var rim := SpotLight3D.new()
 	rim.name = "ScifiRim"
-	rim.light_color = Color("7fdcff")
+	rim.light_color = _knob("rim_color", Color("7fdcff"))
 	rim.light_energy = 2.2
 	rim.spot_range = 8.0
 	rim.spot_angle = 40.0
@@ -362,13 +386,10 @@ func _move_anchors() -> void:
 	if last != null: view.call("register_anchor", last_name, last)
 
 
-## The renderer's switch animation tweens each part back to the scale it had before the
-## anchors moved; place the parts again once that short tween is over.
+## Place the parts on the moved anchors right away (this runs inside theme_changed). An animated
+## switch keeps each part at its old size until its own turn, then lands it at the new one.
 func _reposition_after_switch() -> void:
-	if not is_inside_tree(): return
 	var view := _view()
-	await get_tree().create_timer(0.26).timeout
-	await get_tree().process_frame
 	if is_instance_valid(view) and view.has_method("_reposition_anchors"): view.call("_reposition_anchors")
 
 
@@ -416,10 +437,30 @@ func _layers() -> Array[Node]:
 func _restyle_chrome() -> void:
 	for layer in _layers():
 		_restyle(layer)
+		_stack_strips(layer)
+
+
+## Readouts are taller than bare lettering: the top-left stack (title, HP, credits) is re-spaced
+## so no strip overlaps the one above it.
+func _stack_strips(layer: Node) -> void:
+	var stack: Array[Label] = []
+	for child in layer.get_children():
+		if child is Label and (child as Label).visible and (child as Label).position.x < 200.0 and (child as Label).position.y < 240.0:
+			stack.append(child as Label)
+	if stack.size() < 2: return
+	stack.sort_custom(func(a: Label, b: Label) -> bool: return a.position.y < b.position.y)
+	for i in range(1, stack.size()):
+		var above := stack[i - 1]
+		var floor_y := above.position.y + above.get_combined_minimum_size().y + 4.0
+		if stack[i].position.y < floor_y:
+			_set_prop(stack[i], "position", Vector2(stack[i].position.x, floor_y))
 
 
 func _restyle(node: Node) -> void:
-	if node.name == "OpenUIWorldThemePicker": return
+	# The theme picker and the part inspector style themselves from the theme resource; the
+	# stream x-ray is a dark code view with its own syntax colours and stays as it is.
+	if node.name == "OpenUIWorldThemePicker" or node is OpenUIPartInspector or node is OpenUIXRay: return
+	if node.get_meta("openui_theme_skip", false): return
 	if node is TextureRect and (node as TextureRect).texture is GradientTexture2D:
 		_set_prop(node as Control, "self_modulate", Color(1, 1, 1, 0))
 	elif node is Button:
@@ -435,11 +476,16 @@ func _restyle(node: Node) -> void:
 	for child in node.get_children(): _restyle(child)
 
 
-## Lettering: narration in Chakra Petch, titles in its bold, readouts in JetBrains Mono.
+## Lettering: narration in Chakra Petch, the HUD title in its bold capitals, readouts in the
+## theme's UI face (JetBrains Mono).
 func _style_label(label: Label) -> void:
 	var size := label.get_theme_font_size("font_size")
-	var f: Font = KIT.FONT_TEXT if size >= 30 else (KIT.font(theme, true) if size >= 20 else KIT.font(theme, false))
+	var title := size >= 32 and label.get_parent() is CanvasLayer and label.position.y < 120.0
+	var f: Font = KIT.font(theme, true) if title else (KIT.FONT_TEXT if size >= 28 else (KIT.font(theme, true) if size >= 20 else KIT.font(theme, false)))
 	_set_override(label, "font", "font", f)
+	if title:
+		_set_prop(label, "uppercase", true)
+		_set_override(label, "font_size", "font_size", 24)
 	_set_override(label, "color", "font_color", KIT.ice(theme))
 	_set_override(label, "color", "font_shadow_color", Color(0.0, 0.02, 0.05, 0.85))
 	var over_scene := label.get_parent() is CanvasLayer or label.get_parent().get_class() == "Control"
@@ -447,13 +493,13 @@ func _style_label(label: Label) -> void:
 		var speaker := size <= 22 and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
 		if speaker:
 			_set_override(label, "color", "font_color", KIT.cyan(theme))
-			_set_override(label, "font", "font", KIT.FONT_MONO)
+			_set_override(label, "font", "font", KIT.font(theme, false))
 		else:
 			_set_override(label, "stylebox", "normal", _strip(size))
 
 
 func _style_button(button: Button) -> void:
-	_set_override(button, "font", "font", KIT.FONT_MONO)
+	_set_override(button, "font", "font", KIT.font(theme, false))
 	_set_override(button, "color", "font_color", KIT.ice(theme))
 	_set_override(button, "color", "font_hover_color", KIT.VOID)
 	_set_override(button, "color", "font_pressed_color", KIT.VOID)
@@ -509,7 +555,7 @@ func _grabber(hot: bool) -> Texture2D:
 
 
 func _style_line_edit(edit: LineEdit) -> void:
-	_set_override(edit, "font", "font", KIT.FONT_MONO)
+	_set_override(edit, "font", "font", KIT.font(theme, false))
 	_set_override(edit, "color", "font_color", KIT.ice(theme))
 	_set_override(edit, "color", "font_placeholder_color", KIT.color(theme, "muted", KIT.MUTED))
 	_set_override(edit, "color", "caret_color", KIT.cyan(theme))
@@ -562,6 +608,7 @@ func _set_override(control: Control, kind: String, item: String, value: Variant)
 			"color": saved[key] = [control.has_theme_color_override(item), control.get_theme_color(item) if control.has_theme_color_override(item) else null]
 			"stylebox": saved[key] = [control.has_theme_stylebox_override(item), control.get_theme_stylebox(item) if control.has_theme_stylebox_override(item) else null]
 			"icon": saved[key] = [control.has_theme_icon_override(item), control.get_theme_icon(item) if control.has_theme_icon_override(item) else null]
+			"font_size": saved[key] = [control.has_theme_font_size_override(item), control.get_theme_font_size(item) if control.has_theme_font_size_override(item) else 0]
 	elif kind == "stylebox" or kind == "icon":
 		return  # already styled; keep the same box so layouts don't jitter
 	match kind:
@@ -569,6 +616,7 @@ func _set_override(control: Control, kind: String, item: String, value: Variant)
 		"color": control.add_theme_color_override(item, value)
 		"stylebox": control.add_theme_stylebox_override(item, value)
 		"icon": control.add_theme_icon_override(item, value)
+		"font_size": control.add_theme_font_size_override(item, value)
 
 
 func _set_prop(control: Control, prop: String, value: Variant) -> void:
@@ -606,5 +654,8 @@ func _restore_chrome() -> void:
 				"icon":
 					if had: control.add_theme_icon_override(item, value)
 					else: control.remove_theme_icon_override(item)
+				"font_size":
+					if had: control.add_theme_font_size_override(item, value)
+					else: control.remove_theme_font_size_override(item)
 	_overrides.clear()
 	_controls.clear()

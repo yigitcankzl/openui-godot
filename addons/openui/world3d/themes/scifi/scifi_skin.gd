@@ -4,7 +4,7 @@ extends Node3D
 ## it hides the part's own meshes and lights (render layers only, so collisions, focus,
 ## animations and program state stay exactly as they were), builds a holo-table version of
 ## the same props, and projects it in (a scan line climbing the hologram) when the part's
-## statement completes. Switching to another theme scans it back out and restores the part.
+## statement completes. Leaving the theme (release_node) scans it back out and restores the part.
 ##
 ## Colour grammar: cyan = the table's own data, ice white = lettering, amber = hostile or
 ## warning. Solid low-poly is reserved for things you can pick up (wares, credits, the die).
@@ -23,6 +23,7 @@ var statement_id := ""
 var _root := Node3D.new()
 var _signature := ""
 var _leaving := false
+var _finished := false
 var _projected := false
 var _scan_clock := 0.0
 var _view: Node
@@ -43,6 +44,7 @@ var _figure_holder: Node3D
 var _emitter_node: Node3D
 var _plate_mat: ShaderMaterial
 var _plate_title: Label3D
+var _level_chip: ShaderMaterial
 var _plate_status: Label3D
 var _hp_label: Label3D
 var _segments: Array[MeshInstance3D] = []
@@ -66,6 +68,8 @@ func setup(next_part: Node3D, next_theme: Resource) -> void:
 	statement_id = str(part.get_meta("openui_statement_id", ""))
 	name = "ScifiSkin"
 	add_to_group(GROUP)
+	# Another theme's apply_to_node() must not restyle the projection while it scans out.
+	set_meta("openui_theme_skip", true)
 	_root.name = "ScifiRoot"
 	add_child(_root)
 	_bob_phase = float(absi(hash(statement_id)) % 628) / 100.0
@@ -124,6 +128,11 @@ func _project_all(delay: float) -> void:
 		solid.scale = target * 0.001
 		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tween.tween_property(solid, "scale", target, 0.45).set_delay(delay + 0.12)
+	# the HP segments are lit quads, not part of the plate's shader: they light up once it has printed
+	for seg in _segments:
+		if not is_instance_valid(seg): continue
+		seg.visible = false
+		create_tween().tween_callback(seg.set_visible.bind(true)).set_delay(delay + 0.32)
 	for b in _beams:
 		if not is_instance_valid(b): continue
 		var mat := b.material_override as ShaderMaterial
@@ -134,8 +143,8 @@ func _project_all(delay: float) -> void:
 
 func _process(delta: float) -> void:
 	if part == null or not is_instance_valid(part): return
-	if part.get_meta("openui_theme", null) != theme:
-		_leave()
+	if part.get_meta("openui_theme_applied", theme) != theme:
+		release(false)
 		return
 	if _leaving: return
 	_scan_clock += delta
@@ -174,35 +183,50 @@ func _update_focus() -> void:
 	if _figure_mat != null: _figure_mat.set_shader_parameter("intensity", 1.35 if focused else 1.0)
 
 
-## Duck-typed: a host's edit panel (the adventure's `_edit_overlay`) that is open on this part.
+## Duck-typed: a host's part inspector (the adventure's `_edit_overlay.inspector`) open on this part.
 func _edit_target() -> Node:
 	if _view == null: return null
 	var host := _view.get_parent()
 	var overlay: Variant = host.get("_edit_overlay") if host != null else null
 	if not overlay is Object or not is_instance_valid(overlay): return null
-	var open: Variant = (overlay as Object).get("_open")
-	if open is bool and not open: return null
-	var target: Variant = (overlay as Object).get("_target")
+	var inspector: Variant = (overlay as Object).get("inspector")
+	if not inspector is OpenUIPartInspector or not (inspector as OpenUIPartInspector).is_open(): return null
+	var target: Variant = (inspector as OpenUIPartInspector).target
 	return target as Node if target is Node and is_instance_valid(target) else null
 
 
-func _leave() -> void:
-	if _leaving: return
+## Leave the part (called through the theme's release_node()). Animated: the projection scans
+## out first and the part's own look comes back when it is gone. Otherwise, or when called a
+## second time, everything goes at once, so nothing holographic is left on a direct switch.
+func release(animated := false) -> void:
+	if _finished: return
+	if _leaving or not animated or not is_inside_tree():
+		_leaving = true
+		_finish_release()
+		return
 	_leaving = true
-	_restore_originals()
 	var tween := create_tween().set_parallel(true)
 	for entry in _reveals:
-		tween.tween_property(entry.mat, "shader_parameter/reveal", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		for l in entry.get("labels", []):
-			if is_instance_valid(l): tween.tween_property(l, "modulate:a", 0.0, 0.12)
+		tween.tween_property(entry.mat, "shader_parameter/reveal", 0.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(entry.mat, "shader_parameter/glitch", 0.6, 0.08)
 	for solid in _solids:
-		if is_instance_valid(solid): tween.tween_property(solid, "scale", Vector3.ONE * 0.001, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	for l in find_children("*", "Label3D", true, false):
-		tween.tween_property(l, "modulate:a", 0.0, 0.12)
-	tween.chain().tween_callback(func() -> void:
-		_free_external()
-		queue_free()
-	)
+		if is_instance_valid(solid): tween.tween_property(solid, "scale", Vector3.ONE * 0.001, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	for holder in [self] + _external:
+		if not is_instance_valid(holder): continue
+		for l in (holder as Node).find_children("*", "Label3D", true, false):
+			tween.tween_property(l, "modulate:a", 0.0, 0.12)
+	tween.chain().tween_callback(_finish_release)
+
+
+func _finish_release() -> void:
+	if _finished: return
+	_finished = true
+	_restore_originals()
+	_free_external()
+	if part != null and is_instance_valid(part):
+		if part.has_meta("scifi_skin") and part.get_meta("scifi_skin") == self: part.remove_meta("scifi_skin")
+	if get_parent() != null: get_parent().remove_child(self)
+	queue_free()
 
 
 func _exit_tree() -> void:
@@ -211,13 +235,16 @@ func _exit_tree() -> void:
 
 func _free_external() -> void:
 	for node in _external:
-		if is_instance_valid(node): node.queue_free()
+		if is_instance_valid(node):
+			if node.get_parent() != null: node.get_parent().remove_child(node)
+			node.queue_free()
 	_external.clear()
 
 
 ## A piece that rides one of the part's own nodes (card holder, map marker, figurine, Say rig).
 func _attach_external(holder: Node3D, host: Node3D) -> void:
 	holder.add_to_group(GROUP)
+	holder.set_meta("openui_theme_skip", true)
 	if host == null:
 		_root.add_child(holder)
 		return
@@ -253,7 +280,7 @@ func _hide_walk(node: Node, is_root: bool) -> void:
 		var visual := node as VisualInstance3D
 		if not visual.has_meta(HIDDEN_META):
 			visual.set_meta(HIDDEN_META, _foreign_saved(visual, "_hidden_layers", visual.layers))
-		visual.layers = 0
+		OpenUIWorldTheme.set_render_layers(visual, 0)
 	for child in node.get_children(): _hide_walk(child, false)
 
 
@@ -287,7 +314,7 @@ func _restore_walk(node: Node, is_root: bool) -> void:
 	if not is_root and node.has_meta("openui_managed"): return
 	if node.has_meta(HIDDEN_META):
 		var original: Variant = node.get_meta(HIDDEN_META)
-		if not _hand_over(node, "_hidden_layers", original): (node as VisualInstance3D).layers = int(original)
+		if not _hand_over(node, "_hidden_layers", original): OpenUIWorldTheme.set_render_layers(node as VisualInstance3D, int(original))
 		node.remove_meta(HIDDEN_META)
 	if node.has_meta(HIDDEN_LIGHT_META):
 		var original_mask: Variant = node.get_meta(HIDDEN_LIGHT_META)
@@ -320,10 +347,10 @@ func _style_die(body: RigidBody3D) -> void:
 				continue
 			child.set_meta("scifi_die_original", _foreign_saved(child, "_die_original", mesh.material_override))
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color("1c2438")
+			mat.albedo_color = _knob("body", Color("1c2438"))
 			mat.metallic = 0.7
 			mat.roughness = 0.28
-			mat.specular = 0.8
+			mat.metallic_specular = 0.8
 			mat.rim_enabled = true
 			mat.rim = 0.6
 			mat.rim_tint = 0.4
@@ -333,7 +360,7 @@ func _style_die(body: RigidBody3D) -> void:
 			var number := child as Label3D
 			if not child.has_meta("scifi_label_original"):
 				number.set_meta("scifi_label_original", [_foreign_saved(number, "_label_original", number.modulate), number.outline_modulate])
-			number.modulate = KIT.cyan(theme) * 1.6
+			number.modulate = _knob("numerals", KIT.cyan(theme)) * 1.6
 			number.outline_modulate = Color(0, 0, 0, 0)
 
 
@@ -341,8 +368,8 @@ func _style_die(body: RigidBody3D) -> void:
 
 func _signature_for(props: Dictionary) -> String:
 	match kind:
-		"Enemy": return "%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("scale", 1.0)]
-		"Item": return "%s|%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("price", 0), props.get("owned", false)]
+		"Enemy": return "%s|%s|%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("scale", 1.0), props.get("level", 0), props.get("tint", "")]
+		"Item": return "%s|%s|%s|%s|%s|%s" % [props.get("model", ""), props.get("name", ""), props.get("price", 0), props.get("owned", false), props.get("rarity", ""), props.get("tint", "")]
 		"MapTable": return JSON.stringify([props.get("nodes", []), props.get("paths", [])])
 		"ChoiceCard": return "%s|%s|%s" % [props.get("label", ""), props.get("hint", ""), props.get("icon", "")]
 		"Note": return "%s|%s|%s|%s" % [props.get("title", ""), props.get("body", ""), props.get("reward", ""), props.get("difficulty", "")]
@@ -365,6 +392,7 @@ func _rebuild(props: Dictionary) -> void:
 	_emitter_node = null
 	_plate_mat = null
 	_plate_title = null
+	_level_chip = null
 	_plate_status = null
 	_hp_label = null
 	_segments.clear()
@@ -440,8 +468,9 @@ func _hostile() -> Color:
 func _build_enemy(props: Dictionary) -> void:
 	var model := str(props.get("model", "")).strip_edges().to_lower()
 	var figure_id := str(MODELS.FIGURES.get(model, ""))
-	var scale_value := clampf(float(props.get("scale", 1.0)), 0.4, 2.2)
+	var scale_value := clampf(float(props.get("scale", 1.0)), 0.4, 2.2) * float(_knob("height", 1.0))
 	var hostile := _hostile()
+	var projection := _tint(hostile)
 	_figure_holder = Node3D.new()
 	_figure_holder.name = "Projection"
 	_root.add_child(_figure_holder)
@@ -450,8 +479,8 @@ func _build_enemy(props: Dictionary) -> void:
 	if mesh != null:
 		var natural := maxf(mesh.get_aabb().end.y, 0.3)
 		height = natural * scale_value
-		_emitter_node = _emitter(_root, 0.26 * clampf(scale_value, 0.7, 1.4), hostile, height * 0.9)
-		_figure_mat = KIT.holo(hostile, 0.48, 0.035)
+		_emitter_node = _emitter(_root, 0.26 * clampf(scale_value, 0.7, 1.4), projection, height * 0.9)
+		_figure_mat = KIT.holo(projection, 0.48, 0.035)
 		_figure_mat.set_shader_parameter("reveal_top", natural * 1.02)
 		_figure = KIT.mesh_node(mesh, _figure_mat)
 		_figure.scale = Vector3.ONE * scale_value
@@ -459,43 +488,56 @@ func _build_enemy(props: Dictionary) -> void:
 		_figure_holder.add_child(_figure)
 		_reveal(_figure_mat, [], false)
 	else:
-		_emitter_node = _emitter(_root, 0.26, hostile, 0.0)
-		_unknown_standee(model, height, hostile)
-	_reticle = _make_reticle(Vector3(0, height * 0.55, 0), Vector2(maxf(0.6, height * 0.7), height * 1.08))
+		_emitter_node = _emitter(_root, 0.26, projection, 0.0)
+		_unknown_standee(model, height, projection)
+	_reticle = _make_reticle(Vector3(0, height * 0.55, 0), Vector2(maxf(0.5, height * 0.6), height * 0.9))
 	_figure_holder.add_child(_reticle)
 	# name plate: who, what, how much is left
-	var plate := _panel(_root, Vector2(0.64, 0.25), hostile, {"header": 0.0, "chamfer": 0.035, "tick_length": 0.06, "fill": Color(0.03, 0.04, 0.07, 0.86)})
+	var plate_w := float(_knob("plate_width", 0.64))
+	var level := int(props.get("level", 0))
+	var plate := _panel(_root, Vector2(plate_w, 0.25), hostile, {"header": 0.0, "chamfer": 0.035, "tick_length": 0.06, "fill": Color(0.03, 0.04, 0.07, 0.86)})
 	var holder: Node3D = plate.holder
 	holder.position = Vector3(0, 0.0, 0.42)
 	holder.rotation.x = -0.42
 	_plate_mat = plate.mat
 	_plate_title = KIT.label(str(props.get("name", "Hostile")).to_upper(), 60, 0.0015, KIT.font(theme, true), KIT.ice(theme))
 	_plate_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	KIT.fit(_plate_title, 60, 0.58, 30)
-	_plate_title.position = Vector3(-0.29, 0.19, 0.002)
+	KIT.fit(_plate_title, 60, plate_w - 0.06 - (0.11 if level > 0 else 0.0), 30)
+	var plate_labels: Array = []
+	if level > 0:
+		# threat level: a small amber chip notched into the plate's top-right corner
+		var chip := _panel(holder, Vector2(0.1, 0.052), hostile, {"chamfer": 0.014, "tick_length": 0.0, "fill": Color(hostile, 0.22), "priority": 2})
+		(chip.holder as Node3D).position = Vector3(plate_w * 0.5 - 0.075, 0.172, 0.001)
+		var lv := KIT.label("LV %d" % level, 30, 0.0012, KIT.font(theme, true), KIT.ice(theme))
+		lv.position = Vector3(0, 0.027, 0.002)
+		(chip.holder as Node3D).add_child(lv)
+		plate_labels.append(lv)
+		_reveal(chip.mat, [])
+		_level_chip = chip.mat
+	_plate_title.position = Vector3(-plate_w * 0.5 + 0.03, 0.19, 0.002)
 	holder.add_child(_plate_title)
 	var cls := "HOSTILE · " + (str(MODELS.CLASS_NAMES.get(figure_id, "CONTACT")) if mesh != null else "UNVERIFIED")
-	_plate_status = KIT.label(cls, 30, 0.0013, KIT.FONT_MONO, hostile)
+	_plate_status = KIT.label(cls, 30, 0.0013, KIT.font(theme, false), hostile)
 	_plate_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_plate_status.position = Vector3(-0.29, 0.127, 0.002)
+	_plate_status.position = Vector3(-plate_w * 0.5 + 0.03, 0.127, 0.002)
 	holder.add_child(_plate_status)
-	_hp_label = KIT.label("", 34, 0.0013, KIT.FONT_MONO, KIT.ice(theme))
+	_hp_label = KIT.label("", 34, 0.0013, KIT.font(theme, false), KIT.ice(theme))
 	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hp_label.position = Vector3(0.29, 0.056, 0.002)
+	_hp_label.position = Vector3(plate_w * 0.5 - 0.03, 0.056, 0.002)
 	holder.add_child(_hp_label)
 	var max_hp := maxi(1, int(props.get("max_hp", props.get("hp", 1))))
 	var count := clampi(max_hp, 4, 20)
-	var bar_w := 0.4
+	var bar_w := plate_w - 0.24
 	var gap := 0.006
 	var seg_w := (bar_w - gap * (count - 1)) / count
 	_segment_on = KIT.emissive(hostile, 2.0)
 	_segment_off = KIT.solid(KIT.color(theme, "outline", KIT.STEEL), 0.8)
 	for i in count:
 		var seg := KIT.quad(Vector2(seg_w, 0.028), _segment_off)
-		seg.position = Vector3(-0.29 + seg_w * 0.5 + i * (seg_w + gap), 0.056, 0.003)
+		seg.position = Vector3(-plate_w * 0.5 + 0.03 + seg_w * 0.5 + i * (seg_w + gap), 0.056, 0.003)
 		holder.add_child(seg)
 		_segments.append(seg)
-	_reveal(plate.mat, [_plate_title, _plate_status, _hp_label])
+	_reveal(plate.mat, [_plate_title, _plate_status, _hp_label] + plate_labels)
 	_hp = -1
 
 
@@ -511,14 +553,14 @@ func _unknown_standee(model: String, height: float, hostile: Color) -> void:
 	var glyph_px := size.x * 0.5
 	mat.set_shader_parameter("art_rect", Vector4(0.25, 0.18, 0.5, glyph_px / size.y))
 	mat.set_shader_parameter("glitch", 0.12)
-	var header := KIT.label("NO MATCH IN DATABASE", 26, 0.0012, KIT.FONT_MONO, KIT.VOID)
+	var header := KIT.label("NO MATCH IN DATABASE", 26, 0.0012, KIT.font(theme, false), KIT.VOID)
 	header.position = Vector3(0, size.y - 0.04, 0.002)
 	KIT.fit(header, 26, size.x * 0.86, 16)
 	var title := KIT.label(KIT.humanize(model if not model.is_empty() else "unknown").to_upper(), 72, 0.0016, KIT.font(theme, true), KIT.ice(theme), size.x * 0.86)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	KIT.fit(title, 72, size.x * 0.86, 30)
 	title.position = Vector3(0, size.y * 0.34, 0.002)
-	var sub := KIT.label("SIGNAL UNVERIFIED\nPROJECTING NAME ONLY", 24, 0.0012, KIT.FONT_MONO, hostile)
+	var sub := KIT.label("SIGNAL UNVERIFIED\nPROJECTING NAME ONLY", 24, 0.0012, KIT.font(theme, false), hostile)
 	sub.position = Vector3(0, size.y * 0.15, 0.002)
 	for l in [header, title, sub]: holder.add_child(l)
 	_figure_mat = mat
@@ -529,6 +571,18 @@ func _unknown_standee(model: String, height: float, hostile: Color) -> void:
 func _visual(part_type: String, key: String) -> Resource:
 	if theme != null and theme.has_method("visual"): return theme.call("visual", part_type, key)
 	return null
+
+
+## A per-part knob from the theme's part_styles (scifi/theme.tres), else the built-in default.
+func _knob(key: String, fallback: Variant) -> Variant:
+	if theme != null and theme.has_method("style"): return theme.call("style", kind, key, fallback)
+	return fallback
+
+
+## The inspector's colour swatch (the part's tint), or the fallback when none is set.
+func _tint(fallback: Color) -> Color:
+	var text := str(part.get_meta("openui_props", {}).get("tint", "")).strip_edges()
+	return Color.from_string(text, fallback) if not text.is_empty() else fallback
 
 
 func _make_reticle(at: Vector3, size: Vector2) -> Sprite3D:
@@ -549,7 +603,7 @@ func _build_item(props: Dictionary) -> void:
 	var model := str(props.get("model", props.get("name", ""))).strip_edges().to_lower()
 	var baked := _visual("Item", model) as Mesh
 	var known := baked != null
-	var tint := KIT.cyan(theme)
+	var tint := _tint(KIT.cyan(theme))
 	_emitter(_root, 0.17, tint, 0.16)
 	_figure_holder = Node3D.new()
 	_figure_holder.name = "Ware"
@@ -563,18 +617,22 @@ func _build_item(props: Dictionary) -> void:
 	_figure_holder.add_child(_reticle)
 	var price := int(props.get("price", 0))
 	var owned := bool(props.get("owned", false))
-	var plate := _panel(_root, Vector2(0.5, 0.15), tint, {"chamfer": 0.025, "tick_length": 0.045})
+	var plate_w := float(_knob("plate_width", 0.5))
+	var plate := _panel(_root, Vector2(plate_w, 0.15), tint, {"chamfer": 0.025, "tick_length": 0.045})
 	var holder: Node3D = plate.holder
 	holder.position = Vector3(0, 0.0, 0.2)
 	holder.rotation.x = -0.5
 	var title := KIT.label(str(props.get("name", "Item")).to_upper(), 46, 0.0013, KIT.font(theme, true), KIT.ice(theme))
-	KIT.fit(title, 46, 0.44, 24)
+	KIT.fit(title, 46, plate_w - 0.06, 24)
 	title.position = Vector3(0, 0.1, 0.002)
 	holder.add_child(title)
 	var class_name_text := str(MODELS.WARE_NAMES.get(model, "SALVAGE"))
 	if class_name_text == str(props.get("name", "")).to_upper(): class_name_text = "SALVAGE"
 	var sub_text := "ACQUIRED" if owned else ("%d CR" % price if price > 0 else ("UNCATALOGUED" if not known else class_name_text))
-	var sub := KIT.label(sub_text, 32, 0.0012, KIT.FONT_MONO, tint if not owned else KIT.color(theme, "muted", KIT.MUTED))
+	var rarity := str(props.get("rarity", "")).strip_edges().to_upper()
+	if not rarity.is_empty() and rarity != "COMMON" and not owned: sub_text += "  ·  " + rarity
+	var sub := KIT.label(sub_text, 32, 0.0012, KIT.font(theme, false), tint if not owned else KIT.color(theme, "muted", KIT.MUTED))
+	KIT.fit(sub, 32, plate_w - 0.06, 18)
 	sub.position = Vector3(0, 0.043, 0.002)
 	holder.add_child(sub)
 	_reveal(plate.mat, [title, sub])
@@ -599,12 +657,12 @@ func _build_tag(props: Dictionary, parent: Node3D, at: Vector3, sign := false) -
 	var labels: Array = [text]
 	var price_value: Variant = props.get("price", null)
 	if price_value != null and int(price_value) > 0:
-		var p := KIT.label("%d CR" % int(price_value), 34, 0.0012, KIT.FONT_MONO, tint)
+		var p := KIT.label("%d CR" % int(price_value), 34, 0.0012, KIT.font(theme, false), tint)
 		p.position = Vector3(0, 0.045, 0.002)
 		holder.add_child(p)
 		labels.append(p)
 	else:
-		var p := KIT.label("REQUISITION", 26, 0.0012, KIT.FONT_MONO, KIT.color(theme, "muted", KIT.MUTED))
+		var p := KIT.label("REQUISITION", 26, 0.0012, KIT.font(theme, false), KIT.color(theme, "muted", KIT.MUTED))
 		p.position = Vector3(0, 0.045, 0.002)
 		holder.add_child(p)
 		labels.append(p)
@@ -619,7 +677,7 @@ func _build_card(props: Dictionary) -> void:
 	var parent := Node3D.new()
 	parent.name = "ScifiCard"
 	_attach_external(parent, host)
-	var size := Vector2(0.54, 0.72)
+	var size: Vector2 = _knob("size", Vector2(0.54, 0.72))
 	var tint := KIT.cyan(theme)
 	var card := _panel(parent, size, tint, {"chamfer": 0.05, "tick_length": 0.07, "header": 0.05, "fill": Color(0.03, 0.06, 0.11, 0.86)})
 	var holder: Node3D = card.holder
@@ -631,7 +689,7 @@ func _build_card(props: Dictionary) -> void:
 	_card_mat.set_shader_parameter("art", KIT.tex("glyph_" + icon_name))
 	var glyph := 0.17
 	_card_mat.set_shader_parameter("art_rect", Vector4(0.5 - glyph / size.x * 0.5, 0.13, glyph / size.x, glyph / size.y))
-	var index := KIT.label("ROUTE", 30, 0.0011, KIT.FONT_MONO, KIT.VOID)
+	var index := KIT.label("ROUTE", 30, 0.0011, KIT.font(theme, false), KIT.VOID)
 	index.position = Vector3(0, size.y - 0.026, 0.002)
 	holder.add_child(index)
 	var title := KIT.label(str(props.get("label", "")).to_upper(), 52, 0.0012, KIT.font(theme, true), KIT.ice(theme), size.x * 0.86)
@@ -650,7 +708,7 @@ func _build_card(props: Dictionary) -> void:
 
 
 func _build_note(props: Dictionary) -> void:
-	var size := Vector2(0.56, 0.66)
+	var size: Vector2 = _knob("size", Vector2(0.56, 0.66))
 	var tint := KIT.cyan(theme)
 	var bar := KIT.mesh_node(KIT.box(Vector3(size.x * 0.7, 0.02, 0.05)), KIT.solid(KIT.color(theme, "outline", KIT.STEEL).darkened(0.3), 0.4, 0.4), Vector3(0, 0.01, 0))
 	_root.add_child(bar)
@@ -659,7 +717,7 @@ func _build_note(props: Dictionary) -> void:
 	var holder: Node3D = note.holder
 	holder.position.y = 0.06
 	var difficulty := str(props.get("difficulty", "")).strip_edges()
-	var kicker := KIT.label(("BRIEF · RISK " + difficulty.to_upper()) if not difficulty.is_empty() else "BRIEF", 30, 0.0011, KIT.FONT_MONO, KIT.VOID)
+	var kicker := KIT.label(("BRIEF · RISK " + difficulty.to_upper()) if not difficulty.is_empty() else "BRIEF", 30, 0.0011, KIT.font(theme, false), KIT.VOID)
 	kicker.position = Vector3(0, size.y - 0.03, 0.002)
 	holder.add_child(kicker)
 	var title := KIT.label(str(props.get("title", "")).to_upper(), 52, 0.0012, KIT.font(theme, true), KIT.ice(theme), size.x * 0.86)
@@ -678,7 +736,7 @@ func _build_note(props: Dictionary) -> void:
 	if not reward.is_empty():
 		var chip := _panel(holder, Vector2(size.x * 0.8, 0.08), tint, {"chamfer": 0.018, "tick_length": 0.03, "fill": Color(0.25, 0.88, 0.91, 0.14), "priority": 2})
 		(chip.holder as Node3D).position = Vector3(0, 0.04, 0.001)
-		var r := KIT.label("REWARD  " + reward.to_upper(), 30, 0.0012, KIT.FONT_MONO, KIT.ice(theme))
+		var r := KIT.label("REWARD  " + reward.to_upper(), 30, 0.0012, KIT.font(theme, false), KIT.ice(theme))
 		KIT.fit(r, 30, size.x * 0.74, 18)
 		r.position = Vector3(0, 0.04, 0.003)
 		(chip.holder as Node3D).add_child(r)
@@ -699,7 +757,7 @@ func _build_say(props: Dictionary) -> void:
 	var panel := _panel(parent, size, tint, {"chamfer": 0.05, "tick_length": 0.08, "header": 0.075})
 	var holder: Node3D = panel.holder
 	holder.position.y = -size.y * 0.5
-	var speaker := KIT.label("COMMS // " + str(props.get("speaker", "")).to_upper(), 30, 0.0012, KIT.FONT_MONO, KIT.VOID)
+	var speaker := KIT.label("COMMS // " + str(props.get("speaker", "")).to_upper(), 30, 0.0012, KIT.font(theme, false), KIT.VOID)
 	speaker.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	speaker.position = Vector3(-size.x * 0.44, size.y - 0.037, 0.002)
 	holder.add_child(speaker)
@@ -752,9 +810,10 @@ func _build_dice(props: Dictionary) -> void:
 	# the die's kind is lit flat on the glass at the tray's near edge
 	var sides := str(props.get("sides", "d6")).to_upper()
 	var count := int(props.get("count", 1))
-	var head := KIT.label(("ROLL · %d%s" % [count, sides]) if count > 1 else "ROLL · " + sides, 40, 0.0014, KIT.FONT_MONO, tint)
+	var head_size := int(_knob("label_size", 56))
+	var head := KIT.label(("ROLL · %d%s" % [count, sides]) if count > 1 else "ROLL · " + sides, head_size, 0.0016, KIT.font(theme, true), tint)
 	head.rotation.x = -PI * 0.5
-	head.position = Vector3(-0.2, 0.006, 0.38)
+	head.position = Vector3(-0.38, 0.006, 0.4)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_root.add_child(head)
 	# the result floats over the tray, big, once the die settles
@@ -775,12 +834,21 @@ func _build_map(props: Dictionary) -> void:
 	# PlaneMesh UVs run the same way as the quad's, so the chamfers land top-left / bottom-right
 	_root.add_child(sheet)
 	_reveal(chart, [])
-	var title := KIT.label("SECTOR CHART", 30, 0.0012, KIT.FONT_MONO, tint)
+	# the chart's legend runs along its near edge, where no landmark can stand in front of it
+	var title_size := int(_knob("title_size", 44))
+	var title := KIT.label("SECTOR CHART", title_size, 0.0014, KIT.font(theme, true), tint)
 	title.rotation.x = -PI * 0.5
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.position = Vector3(-size.x * 0.5 + 0.09, 0.006, -size.y * 0.5 - 0.035)
+	title.position = Vector3(-size.x * 0.5 + 0.1, 0.006, size.y * 0.5 + 0.05)
 	_root.add_child(title)
-	(_reveals[-1].labels as Array).append(title)
+	var nodes: Array = props.get("nodes", []) if props.get("nodes", []) is Array else []
+	var paths: Array = props.get("paths", []) if props.get("paths", []) is Array else []
+	var legend := KIT.label("%02d NODES · %02d ROUTES" % [nodes.size(), paths.size()], int(title_size * 0.66), 0.0014, KIT.font(theme, false), KIT.color(theme, "muted", KIT.MUTED))
+	legend.rotation.x = -PI * 0.5
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	legend.position = Vector3(size.x * 0.5 - 0.1, 0.006, size.y * 0.5 + 0.047)
+	_root.add_child(legend)
+	(_reveals[-1].labels as Array).append_array([title, legend])
 	call_deferred("_dress_map_markers")
 
 
@@ -812,7 +880,7 @@ func _dress_map_markers() -> void:
 		holder.add_child(mesh)
 		var pad := KIT.mesh_node(KIT.cached("map_pad", func() -> ArrayMesh: return KIT.merge([[KIT.ring(0.1, 0.108, 6, 3), KIT.xf(Vector3(0, 0.003, 0), Vector3(0, 30, 0), Vector3(1, 0.1, 1))]])), KIT.emissive(tint, 1.6))
 		holder.add_child(pad)
-		var label := KIT.label(str(names.get(id, id)).to_upper(), 50, 0.0013, KIT.font(theme, true), KIT.ice(theme))
+		var label := KIT.label(str(names.get(id, id)).to_upper(), int(_knob("label_size", 50)), 0.0013, KIT.font(theme, true), KIT.ice(theme))
 		label.rotation.x = -PI * 0.5
 		label.position = Vector3(0, 0.005, 0.15)
 		holder.add_child(label)
@@ -923,6 +991,7 @@ func _glitch_out(instant: bool) -> void:
 			st.tween_property(strike, "scale:x", 1.0, 0.25).set_delay(0.3)
 			st.tween_property(strike, "position:x", _plate_title.position.x + width * 0.5, 0.25).set_delay(0.3)
 	if _plate_mat != null: _plate_mat.set_shader_parameter("fade", 0.7)
+	if _level_chip != null: _level_chip.set_shader_parameter("fade", 0.5)
 	for b in _beams:
 		if is_instance_valid(b): (b.material_override as ShaderMaterial).set_shader_parameter("strength", 0.0)
 	# the projector goes dark: its lit ring and lens fall back to bare metal
