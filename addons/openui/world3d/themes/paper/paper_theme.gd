@@ -13,7 +13,7 @@ extends OpenUIWorldTheme
 
 const SKIN := preload("res://addons/openui/world3d/themes/paper/paper_skin.gd")
 const STAGE := preload("res://addons/openui/world3d/themes/paper/paper_stage.gd")
-const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag", "Say", "CoinPile", "Dice"]
+const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag", "Say", "CoinPile", "Dice", "Prop"]
 const SILENT := ["Area", "Counter", "Shelf", "Board", "Table", "CameraFocus"]
 
 ## Where the book sits in the host's world and how far the reader leans over it.

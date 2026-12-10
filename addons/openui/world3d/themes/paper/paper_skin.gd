@@ -306,6 +306,7 @@ func _signature_for(props: Dictionary) -> String:
 		"Say": return "%s|%s" % [props.get("speaker", ""), props.get("text", "")]
 		"CoinPile": return str(mini(int(props.get("amount", 0)), 400) / 4)
 		"Dice": return "%s|%s" % [props.get("sides", "d6"), props.get("count", 1)]
+		"Prop": return "%s|%s" % [props.get("key", ""), props.get("label", "")]
 	return ""
 
 
@@ -332,6 +333,7 @@ func _rebuild(props: Dictionary) -> void:
 		"Say": _build_say(props)
 		"CoinPile": _build_coins(props)
 		"Dice": _build_dice(props)
+		"Prop": _build_prop(props)
 	if _folded_up:
 		for hinge in _hinges: hinge.rotation.x = 0.0
 	else:
@@ -528,6 +530,42 @@ func _build_item(props: Dictionary) -> void:
 	var mount := KIT.flat(KIT.tex("mount"), Vector2(float(_knob("plate_width", 0.44)) + 0.05, 0.32), theme, 0.003)
 	mount.position.z = 0.045
 	_root.add_child(mount)
+
+
+## Scenery: a pop-up cut-out of the place that folds up from the page with everything else.
+## The river is printed flat into the page instead. A key with no drawing gets the artist's
+## "not yet drawn" card with the key lettered on it, never another piece's art.
+func _build_prop(props: Dictionary) -> void:
+	var key := str(props.get("key", "")).strip_edges().to_lower().replace(" ", "_").replace("-", "_")
+	var shape: Dictionary = part.call("prop_shape") if part.has_method("prop_shape") else {"h": 1.0, "r": 0.4, "kind": "mid"}
+	var art := _visual_texture("Prop", key)
+	var holder := Node3D.new()
+	holder.name = "Scenery"
+	_root.add_child(holder)
+	var size_scale := float(_knob("height", 1.0))
+	if str(shape.get("kind", "")) == "flat" and art != null:
+		var ribbon := KIT.flat(art, Vector2(float(shape.get("length", 5.6)), float(shape.get("width", 0.7))), theme, 0.003)
+		ribbon.name = "PrintedRiver"
+		ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(ribbon)
+	elif art != null:
+		var height := float(shape.get("h", 1.0)) * size_scale
+		if str(shape.get("kind", "")) == "span":
+			height = float(shape.get("length", 2.6)) * float(art.get_height()) / float(art.get_width())
+		_figure_hinge = _figure(art, height, holder)
+	else:
+		_figure_hinge = _standee(KIT.humanize(key if not key.is_empty() else "unknown"), 1.0 * size_scale, holder)
+	var text := str(props.get("label", "")).strip_edges()
+	if not text.is_empty():
+		# the place name on a small plate at its foot, drawn larger than a part's plate because
+		# scenery stands at a smaller scale than the figures
+		var plate_holder := Node3D.new()
+		plate_holder.name = "PlaceName"
+		plate_holder.scale = Vector3.ONE * float(_knob("plate_scale", 2.2))
+		var depth := float(shape.get("width", 0.8)) * 0.5 if str(shape.get("kind", "")) in ["span", "flat"] else float(shape.get("r", 0.4))
+		plate_holder.position = Vector3(0, 0, depth * 0.6 + 0.1)
+		_root.add_child(plate_holder)
+		_nameplate(text, float(_knob("plate_width", 0.5)), Vector3.ZERO, plate_holder)
 
 
 func _build_tag(props: Dictionary, parent: Node3D, at: Vector3) -> void:
@@ -854,10 +892,11 @@ func _update_dice() -> void:
 func _follow(delta: float) -> void:
 	_stop_motion_sway()
 	match kind:
-		"Enemy":
-			# paper figures turn to the reader like the dungeon miniatures do, with a small skew
+		"Enemy", "Prop":
+			# paper figures turn to the reader like the dungeon miniatures do, with a small skew;
+			# a printed river lies in the page and never turns
 			var cam := get_viewport().get_camera_3d()
-			if cam != null and not _dead:
+			if cam != null and not _dead and _figure_hinge != null:
 				var local := part.to_local(cam.global_position)
 				var yaw := atan2(local.x, local.z) + _yaw_offset
 				_root.rotation.y = lerp_angle(_root.rotation.y, yaw, 1.0 - exp(-delta * 6.0))
