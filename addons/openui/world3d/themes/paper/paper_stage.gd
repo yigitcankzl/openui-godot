@@ -12,6 +12,9 @@ const BOOK_TOP := 0.705
 const PAGE_CURL := 0.018
 const BLOTTER_MARGIN := Vector2(0.62, 0.56)
 const LAMP_AT := Vector3(-0.85, 3.7, 1.75)
+## Compatibility-renderer grade (see _compat_grade): in-shader exposure and saturation.
+const COMPAT_EXPOSURE := 0.18
+const COMPAT_SATURATION := 0.78
 const INSPECTOR_FOOT := 62.0  # px kept free under the part inspector for the mode badge
 
 ## Anchor name -> [position, uniform scale] on the open book.
@@ -36,6 +39,7 @@ var _hidden: Dictionary = {}       # node -> previous visible
 var _anchor_saved: Dictionary = {} # name -> Transform3D
 var _camera_env: Environment
 var _env: Environment
+var _camera_attributes: CameraAttributes
 var _set := Node3D.new()
 var _overrides: Dictionary = {}    # control instance id -> {key: [had, value]}
 var _controls: Dictionary = {}     # control instance id -> weakref
@@ -68,7 +72,9 @@ func undress() -> void:
 	_restore_anchors()
 	_reposition_after_switch()
 	var camera := _camera()
-	if camera != null: camera.environment = _camera_env
+	if camera != null:
+		camera.environment = _camera_env
+		camera.attributes = _camera_attributes
 	_restore_chrome()
 
 
@@ -300,10 +306,33 @@ func _set_environment() -> void:
 	var camera := _camera()
 	if camera == null: return
 	_camera_env = camera.environment
+	_camera_attributes = camera.attributes
 	if _env == null:
 		var source: Variant = theme.get("environment")
 		_env = (source as Environment).duplicate() if source is Environment else Environment.new()
+		if _compat(): _compat_grade(_env)
 	camera.environment = _env
+	if _compat(): camera.attributes = _compat_attributes(camera.attributes)
+
+
+## Compatibility (the web build) blends each shadowed light into an 8-bit buffer before the
+## tonemapper runs, so the lamp-lit page clips to white and AgX turns it flat grey. Expose the
+## whole scene down in-shader and tonemap linearly instead: the page stays cream, as in Forward+.
+static func _compat() -> bool:
+	return str(RenderingServer.get_current_rendering_method()) == "gl_compatibility"
+
+
+static func _compat_grade(env: Environment) -> void:
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = COMPAT_SATURATION
+
+
+static func _compat_attributes(current: CameraAttributes) -> CameraAttributes:
+	var attributes := (current.duplicate() if current is CameraAttributesPractical else CameraAttributesPractical.new()) as CameraAttributesPractical
+	attributes.exposure_multiplier = COMPAT_EXPOSURE
+	return attributes
 
 
 # ------------------------------------------------------------------ 2D chrome
