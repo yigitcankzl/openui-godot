@@ -14,28 +14,39 @@ extends SceneTree
 ## These programs are hand-authored (no model wrote them), so the mode chip says PREVIEW.
 
 const MAP := """
-root = Area([map, old_keep, river, mist_cave, voice])
+root = Area([map, keep, sign, old_keep, river, mist_cave, voice])
 map = MapTable([{id: "tavern", name: "Gilded Mug", x: 0, y: 0.9, kind: "city"}, {id: "pine_road", name: "Pine Road", x: 1.0, y: 0.1, kind: "tree"}, {id: "old_keep", name: "Old Keep", x: 2.2, y: 0.8, kind: "tower"}, {id: "mist_cave", name: "Mist Cave", x: 3.4, y: 0.0, kind: "cave"}, {id: "standing_stones", name: "Standing Stones", x: 3.8, y: 1.3, kind: "stone"}, {id: "millbrook", name: "Millbrook", x: 1.4, y: 1.6, kind: "city"}], [["tavern", "pine_road"], ["pine_road", "old_keep"], ["old_keep", "mist_cave"], ["old_keep", "standing_stones"], ["tavern", "millbrook"], ["millbrook", "old_keep"]], "tavern", {kind: "travel", node: "old_keep"}, "table")
+keep = Prop("tower", "Old Keep")
+sign = Prop("signpost")
 old_keep = ChoiceCard("Old Keep", "A ruined road. Something waits inside.", "moon", {kind: "travel", node: "old_keep"}, "card_row")
 river = ChoiceCard("River Road", "Safe water, slow miles, quiet campfires.", "sun", {kind: "travel", node: "river"}, "card_row")
 mist_cave = ChoiceCard("Mist Cave", "A shortcut through the dark.", "eye", {kind: "travel", node: "mist_cave"}, "card_row")
 voice = Say("Storyteller", "Three roads wait beneath your hand. Which one calls?", "storyteller")
 """
 const AMBUSH := """
-root = Area([bailiff, cutter, die, voice])
+root = Area([bridge, river, reeds, rock, bailiff, cutter, die, voice])
+bridge = Prop("bridge", "Toll Bridge")
+river = Prop("river")
+reeds = Prop("tree")
+rock = Prop("rock")
 bailiff = Enemy("Drowned Bailiff", "skeleton_mage", 12, 16, "", "enemy_floor", 1, 3)
 cutter = Enemy("Reed Cutter", "skeleton_rogue", 7, 9, "", "enemy_floor", 1, 2)
 die = Dice("d20", 1, "", 42, "dice_tray")
 voice = Say("Storyteller", "Two of the drowned. They want the toll.", "storyteller")
 """
 const LOOT := """
-root = Area([relic, coins, voice])
+root = Area([ruin, statue, relic, coins, voice])
+ruin = Prop("wall_ruin")
+statue = Prop("statue", "Drowned King")
 relic = Item("Bell Clapper", "relic", 0, "Brass from the drowned bell", "", false, "loot_spot")
 coins = CoinPile(48, "loot_spot")
 voice = Say("Storyteller", "The vault gives up its bell. Take it.", "storyteller")
 """
 const SHOP := """
-root = Area([blade, tonic, helm, voice])
+root = Area([stall, barrels, crates, blade, tonic, helm, voice])
+stall = Prop("tent", "Brom's Stall")
+barrels = Prop("barrel")
+crates = Prop("crate")
 blade = Item("Fen Blade", "sword", 60, "Balanced steel", "", false, "counter", "", "rare")
 tonic = Item("Lamp Tonic", "potion", 25, "Restores 4 HP", "", false, "counter")
 helm = Item("Bailiff's Helm", "helmet", 70, "Dented, honest", "", false, "counter", "", "fine")
