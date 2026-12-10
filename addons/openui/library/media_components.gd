@@ -85,16 +85,17 @@ class ChartControl:
 		elif event is InputEventMouseButton and not event.pressed: tooltip_text = _tooltip(event.position)
 	func _draw() -> void:
 		var data: Array = props.get("data", []); if data.is_empty(): draw_string(ThemeDB.fallback_font, Vector2(12, 28), "No chart data", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, palette.muted); return
-		var chart_type := str(props.get("type", "bar")); var series := _series(); var plot := Rect2(44, 14, maxf(40, size.x - 58), maxf(40, size.y - 54))
+		var chart_type := str(props.get("type", "bar")); var series := _series(); var plot := Rect2(48, 14, maxf(40, size.x - 66), maxf(40, size.y - 66))
 		if chart_type == "pie" or chart_type == "donut": _draw_polar(data, series, plot, chart_type == "donut"); return
 		draw_line(Vector2(plot.position.x, plot.end.y), plot.end, palette.faint, 1); draw_line(plot.position, Vector2(plot.position.x, plot.end.y), palette.faint, 1)
 		var maximum := _maximum(data, series); var count := data.size(); var step := plot.size.x / maxf(1, count)
+		_draw_axes(data, plot, maximum, step, chart_type != "scatter")
 		for s in series.size():
 			var points := PackedVector2Array(); var color := _chart_color(s)
 			for i in count:
 				var value := _number(data[i].get(series[s], 0), 0.0); var x_value := float(i)
 				if chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is int or chart_type == "scatter" and data[i].get(str(props.get("x", "")), null) is float: x_value = _number(data[i].get(str(props.get("x", "")), i), float(i))
-				var point := Vector2(plot.position.x + (plot.size.x * x_value / maxf(1.0, _x_max(data, props))), plot.end.y - plot.size.y * value / maximum * animation); points.append(point)
+				var point := Vector2(plot.position.x + step * (i + 0.5) if chart_type != "scatter" else plot.position.x + (plot.size.x * x_value / maxf(1.0, _x_max(data, props))), plot.end.y - plot.size.y * value / maximum * animation); points.append(point)
 				if chart_type == "bar":
 					var width := step * 0.68 / series.size(); var base := 0.0
 					if _boolean(props.get("stacked"), false): for prior in s: base += _number(data[i].get(series[prior], 0), 0.0)
@@ -106,6 +107,28 @@ class ChartControl:
 				for point in points: draw_circle(point, 3, color)
 		var legend_x := plot.position.x
 		for s in series.size(): draw_rect(Rect2(legend_x, size.y - 22, 10, 10), _chart_color(s)); draw_string(ThemeDB.fallback_font, Vector2(legend_x + 14, size.y - 12), str(series[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, palette.muted); legend_x += 18 + str(series[s]).length() * 8
+	## Category labels come from the declared x key (else the first non-series string field); light value axis with 3 gridlines.
+	func _draw_axes(data: Array, plot: Rect2, maximum: float, step: float, categorical: bool) -> void:
+		var font := ThemeDB.fallback_font
+		for tick in 4:
+			var fraction := float(tick) / 3.0; var y := plot.end.y - plot.size.y * fraction
+			if tick > 0: draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), Color(palette.faint, 0.35), 1)
+			var text := _compact(maximum * fraction)
+			draw_string(font, Vector2(plot.position.x - 6 - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x, y + 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, palette.muted)
+		if not categorical: return
+		var key := str(props.get("x", "")); var series := _series()
+		if key.is_empty() and not data.is_empty(): for field in data[0]: if not series.has(field) and data[0][field] is String: key = field; break
+		var every := maxi(1, ceili(24.0 / maxf(1.0, step)) if step < 40 else 1)
+		for i in data.size():
+			if i % every != 0: continue
+			var label := str(data[i].get(key, i + 1)) if data[i].get(key) != null else ""
+			label = label.left(10)
+			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			draw_string(font, Vector2(plot.position.x + step * (i + 0.5) - width * 0.5, plot.end.y + 16), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, palette.muted)
+	func _compact(value: float) -> String:
+		if value >= 1000000.0: return "%sM" % String.num(value / 1000000.0, 1).trim_suffix(".0")
+		if value >= 1000.0: return "%sk" % String.num(value / 1000.0, 1).trim_suffix(".0")
+		return String.num(value, 1).trim_suffix(".0")
 	func _draw_polar(data: Array, series: Array, plot: Rect2, donut: bool) -> void:
 		var field := str(series[0]) if not series.is_empty() else "value"; var total := 0.0; for row in data: total += maxf(0, _number(row.get(field, 0), 0.0))
 		if total <= 0: return
