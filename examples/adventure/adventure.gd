@@ -19,7 +19,7 @@ void fragment() {
 ## Camera poses the story can glance at. target/dist/pitch/yaw/fov feed PreviewStage.frame.
 const POSES := {
 	"seat": {"target": Vector3(0.0, 0.7, 0.35), "dist": 3.0, "pitch": 27.0, "yaw": 0.0, "fov": 44.0},
-	"table": {"target": Vector3(-0.38, 0.62, 0.5), "dist": 2.15, "pitch": 47.0, "yaw": 0.0, "fov": 42.0},
+	"table": {"target": Vector3(0.1, 0.62, 0.5), "dist": 2.4, "pitch": 47.0, "yaw": 0.0, "fov": 42.0},
 	"enemy_floor": {"target": Vector3(0.34, 0.82, 0.38), "dist": 1.55, "pitch": 19.0, "yaw": -12.0, "fov": 40.0},
 	"loot_spot": {"target": Vector3(0.0, 0.7, 0.6), "dist": 1.2, "pitch": 32.0, "yaw": 0.0, "fov": 40.0},
 	"counter": {"target": Vector3(0.0, 0.7, 0.58), "dist": 1.3, "pitch": 30.0, "yaw": 0.0, "fov": 40.0},
@@ -110,8 +110,9 @@ func _ready() -> void:
 	if ResourceLoader.exists(opening): view.theme = load(opening) as OpenUIWorldTheme
 	add_child(view)
 	view.interaction_enabled = true
-	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 0.4), 1.12))
-	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(-0.42, TABLE_HEIGHT + 0.02, 1.0), 0.46))
+	view.register_anchor("table", _anchor("TableAnchor", Vector3(-0.52, TABLE_HEIGHT + 0.02, 0.42), 1.36))
+	# Cards stand beside the map, not in front of it, so they never hide its labels.
+	view.register_anchor("card_row", _anchor("CardRowAnchor", Vector3(1.08, TABLE_HEIGHT + 0.02, 0.6), 0.58))
 	view.register_anchor("dice_tray", _anchor("DiceTrayAnchor", Vector3(0.92, TABLE_HEIGHT + 0.02, 0.72)))
 	# One scale for the whole world: every part is a miniature standing on the table.
 	view.register_anchor("enemy_floor", _anchor("EnemyFloorAnchor", Vector3(0.2, TABLE_HEIGHT + 0.02, 0.3), 0.34))

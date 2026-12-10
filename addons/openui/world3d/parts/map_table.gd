@@ -561,6 +561,11 @@ func _make_node_marker(id: String, title: String, kind: String, point: Vector3) 
 	label.double_sided = false
 	label.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 	label.position = Vector3(0, 0.002, 0.095)
+	# keep the lettering on the sheet: a place near the edge writes its name inward
+	if label.font != null:
+		var half := label.font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size).x * label.pixel_size * 0.5
+		var limit := MAP_SIZE.x * 0.5 - 0.05
+		if half < limit: label.position.x = clampf(point.x, -limit + half, limit - half) - point.x
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	marker.add_child(label)
 

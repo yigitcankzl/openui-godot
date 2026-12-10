@@ -19,6 +19,8 @@ func set_world_theme(theme: OpenUIWorldTheme) -> void:
 	_prompt.outline_modulate = theme.color("bg", Color("10151b"))
 	# Optional: theme.part_styles.Prompt = {plate: Color, ink: Color, rule: Color} sets the
 	# prompt on a printed strip (paper) instead of outlined lettering.
+	# Optional: theme.part_styles.Prompt.scale sizes the prompt for the theme's camera distance.
+	_prompt.pixel_size = 0.0012 * float(theme.style("Prompt", "scale", 1.0))
 	_plate_style = {}
 	var plate: Variant = theme.style("Prompt", "plate", null)
 	if plate is Color:
