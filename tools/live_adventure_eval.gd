@@ -5,16 +5,7 @@ extends SceneTree
 
 const OUT_ROOT := "res://tests/evals/out/adventure_live"
 const TURN_TIMEOUT_MS := 50000
-const DEMO_COPY_MARKERS := [
-	"ashbone", "graveguard", "moonlit relic", "the watcher's oath", "iron sword",
-	"camp", "lantern marsh", "copper ferry", "lantern trail", "marsh warden",
-	"reed scout", "riverglass relic", "the ferryman's debt", "copper lantern",
-	"bone rises from the dark. roll before it reaches you.",
-	"three roads wait beneath your hand. choose one.",
-	"the dust settles around something worth keeping.",
-	"a new promise waits on the wall. tear it free to accept.",
-	"a road merchant opens a worn case of steel.",
-]
+const CopyCheck := preload("res://tools/adventure_copy_check.gd")
 const SCENARIOS: Array[Dictionary] = [
 	{"id": "old_keep_victory", "choice": "old keep", "steps": ["dice", "dice", "loot", "quest"], "prompt": "First answer only: offer Old Keep, River Road, and Mire Cave as three pickable destinations; do not advance until I click one. I will choose Old Keep. After that make a clear two-roll skeleton ambush, then physical loot and a quest note. Use the declared state, travel, attack, take_loot, and accept_quest tools."},
 	{"id": "river_merchant", "choice": "river", "steps": ["item", "quest"], "prompt": "First answer only: show a travel map with Old Keep, River Road, and Mire Cave; do not show the next scene yet. I will choose River Road. After travel, show a road merchant with a physical Copper Lantern Item plus PriceTag and let me buy or accept one concrete quest using declared host tools."},
@@ -264,12 +255,7 @@ func _write_report() -> void:
 
 
 func _demo_copy_matches(raw: String) -> Array[String]:
-	var lowered := raw.to_lower()
-	var matches: Array[String] = []
-	for marker in DEMO_COPY_MARKERS:
-		if lowered.contains(str(marker)):
-			matches.append(str(marker))
-	return matches
+	return CopyCheck.matches(raw)
 
 
 func _tools_for_step(step: String) -> Array[String]:

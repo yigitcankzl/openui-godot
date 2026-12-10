@@ -4,7 +4,7 @@ OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides h
 
 ![One recorded live OpenUI Lang answer streaming into paper, then switching to sci-fi and dungeon without changing the program](docs/hero.gif)
 
-The hero's ambush answer echoes the neutral Marsh Warden encounter in the bundled world prompt; it demonstrates rendering and theme switching, not an independent story sample.
+The hero is a recorded live answer; its stream timing is replayed deterministically for the theme switch.
 
 Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world parts—statement by statement.<br>
 The same program can render in any installed theme.<br>
