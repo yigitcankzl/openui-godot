@@ -14,6 +14,11 @@ func _run() -> void:
 	view.interaction_enabled = false
 	view.theme_switcher_enabled = false
 	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 3, 4)
+	camera.current = true
+	root.add_child(camera)
+	camera.look_at(Vector3(0, 0.5, 0))
 	view.set_program("""
 $hp = 9
 root = Area([warden, relic])
@@ -157,12 +162,21 @@ func _check_scifi(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	# Animated round trip: the parts scan in, then collapse and power on in the dungeon again.
 	view.set_theme("dungeon", false)
 	await process_frame
+	var dungeon_plate_scale := _nameplate_scale(warden)
 	view.set_theme("scifi", true)
 	await create_timer(view.theme_transition_length() + 0.6).timeout
 	_check(warden.get_node_or_null("ScifiSkin") != null and relic.get_node_or_null("ScifiSkin") != null, "animated switch did not project the parts")
 	_check(warden.scale.is_equal_approx(Vector3.ONE) and not warden.has_meta("openui_flip_home"), "scan did not land the part at rest: %s" % warden.scale)
+	var switch_time := view.theme_transition_length() + 0.6
 	view.set_theme("dungeon", true)
-	await create_timer(view.theme_transition_length() + 0.6).timeout
+	var deadline := Time.get_ticks_msec() + int(switch_time * 1000.0)
+	var largest_plate_ratio := 0.0
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+		var scale := _nameplate_scale(warden)
+		if scale != Vector3.ZERO:
+			largest_plate_ratio = maxf(largest_plate_ratio, scale.y / dungeon_plate_scale.y)
+	_check(largest_plate_ratio <= 1.12, "sci-fi -> dungeon enlarged the nameplate %.2fx" % largest_plate_ratio)
 	_check(_skin_left(warden, "scifi_skin") == 0 and _skin_left(relic, "scifi_skin") == 0, "animated switch to dungeon left sci-fi pieces")
 	_check(_hidden_meshes(warden) == 0 and _hidden_meshes(relic) == 0, "meshes stayed hidden after the animated switch from sci-fi")
 	_check(warden.scale.is_equal_approx(Vector3.ONE), "scan out did not restore the part's size: %s" % warden.scale)
@@ -185,6 +199,13 @@ func _skin_left(part: Node3D, group: String) -> int:
 	for node in part.find_children("*", "", true, false):
 		if node.is_in_group(group) and not node.is_queued_for_deletion() and node.get_parent() != null: count += 1
 	return count
+
+
+func _nameplate_scale(enemy: Node3D) -> Vector3:
+	for label in enemy.find_children("*", "Label3D", true, false):
+		if (label as Label3D).text.begins_with("Marsh Warden") and (label as Label3D).layers != 0:
+			return (label.get_parent() as Node3D).global_basis.get_scale()
+	return Vector3.ZERO
 
 
 func _check(condition: bool, message: String) -> void:

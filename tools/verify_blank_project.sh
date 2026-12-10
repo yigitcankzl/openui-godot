@@ -25,9 +25,15 @@ EOF
 cat > "$BLANK/main.gd" <<'EOF'
 extends Node3D
 func _ready():
-	var panel := OpenUIView.new(); add_child(panel); panel.set_program('root = Text("Panel path works")')
-	var world := OpenUIWorldView.new(); add_child(world)
-	var table := Marker3D.new(); add_child(table); world.register_anchor("table", table)
+	var panel := OpenUIView.new()
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.set_program('root = Text("Panel path works")')
+	var world := OpenUIWorldView.new()
+	add_child(world)
+	var table := Marker3D.new()
+	add_child(table)
+	world.register_anchor("table", table)
 	world.set_program(FileAccess.get_file_as_string("res://addons/openui/world3d/recordings/smoke_world.oui"))
 	await get_tree().process_frame
 	await get_tree().process_frame

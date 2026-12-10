@@ -136,8 +136,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
-		var distance := maxf(0.3, cam.global_position.distance_to(_bar.global_position))
-		_bar.global_basis = cam.global_basis.scaled(Vector3.ONE * distance * NAMEPLATE_SCREEN * (1.08 if _focused else 1.0))
+		# A theme switch squashes the parent; counter-scaling then would leave a giant plate when it lands.
+		if not has_meta("openui_flip_tween"):
+			var distance := maxf(0.3, cam.global_position.distance_to(_bar.global_position))
+			_bar.global_basis = cam.global_basis.scaled(Vector3.ONE * distance * NAMEPLATE_SCREEN * (1.08 if _focused else 1.0))
 		_face_camera(cam, delta)
 
 

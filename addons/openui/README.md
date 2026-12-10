@@ -27,4 +27,4 @@ In the editor dock, use **Bake to scene...** to export the currently rendered Op
 ## Links
 
 - Project README: `res://README.md`
-- Coverage and parity notes: `res://docs/COVERAGE.md`, `res://docs/PARITY.md`
+- Coverage and visual comparison notes: `res://docs/COVERAGE.md`, `res://docs/PARITY.md`
