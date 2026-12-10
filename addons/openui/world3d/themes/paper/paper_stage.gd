@@ -6,6 +6,7 @@ extends Node3D
 ## of it, so a live theme switch is lossless.
 
 const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
+const DRESSING := preload("res://addons/openui/world3d/themes/paper/paper_dressing.gd")
 const BOOK_SIZE := Vector2(2.6, 1.62)
 const DESK_Y := 0.62
 const BOOK_TOP := 0.705
@@ -127,8 +128,7 @@ func _build_set() -> void:
 	var block := StandardMaterial3D.new()
 	block.albedo_color = KIT.color(theme, "paper_shadow", KIT.SHADOW_PAPER).darkened(0.08)
 	block.roughness = 0.95
-	block.albedo_texture = KIT.GRAIN
-	block.uv1_scale = Vector3(1, 40, 1)
+	block.albedo_texture = DRESSING.page_edges()
 	_box(center + Vector3(0, 0.036 + 0.017, 0), Vector3(BOOK_SIZE.x, 0.034, BOOK_SIZE.y), block)
 	var page := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -139,6 +139,7 @@ func _build_set() -> void:
 	var page_mat := KIT.material(KIT.tex("page_spread"), BOOK_SIZE * 0.5, theme)
 	page_mat.set_shader_parameter("page_curl", PAGE_CURL)
 	page_mat.set_shader_parameter("page_width", BOOK_SIZE.x)
+	DRESSING.dress_page(page_mat)
 	page.material_override = page_mat
 	page.position = center + Vector3(0, BOOK_TOP - DESK_Y - PAGE_CURL - 0.002, 0)
 	_set.add_child(page)
@@ -159,6 +160,7 @@ func _build_set() -> void:
 	lamp.position = LAMP_AT
 	_set.add_child(lamp)
 	lamp.look_at_from_position(lamp.position, Vector3(0.0, DESK_Y, 0.3))
+	DRESSING.build(_set, theme, center, BOOK_SIZE, BOOK_TOP, DESK_Y)
 
 
 ## A leather desk blotter under the book: the surface that catches the shadows behind the

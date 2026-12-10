@@ -75,11 +75,14 @@ class Art:
         return [(p[0] + nx[i], p[1] + ny[i]) for i, p in enumerate(pts)]
 
     # -- primitives (coordinates in units)
-    def shape(self, seq, tone=PAPER, outline=True, width=1.0, closed=True, fill=True):
+    def shape(self, seq, tone=PAPER, outline=True, width=1.0, closed=True, fill=True, cover=False):
         p = self.pts(seq)
         if fill and closed:
             self.fd.polygon(p, fill=255)
             self.td.polygon(p, fill=tone)
+            if cover:
+                # an opaque piece laid over earlier drawing hides the ink under it
+                self.idr.polygon(p, fill=0)
         if outline:
             self.stroke_path(p, closed=closed, width=width)
 
@@ -1065,9 +1068,133 @@ def page_spread():
     a.text("THE SALT ROAD", 0.74, 0.035, 0.018)
     a.text("12", 0.26, 0.968, 0.02)
     a.text("13", 0.74, 0.968, 0.02)
-    # gutter shadow printed into the paper
+    # map ink: a dotted route from the road to the far tower, an X at its end, a compass
+    route = Art.smooth([(0.31, 0.36), (0.38, 0.42), (0.46, 0.4), (0.56, 0.44), (0.66, 0.4), (0.76, 0.34), (0.83, 0.31)])
+    for k, (x, y) in enumerate(route):
+        if k % 5 == 0:
+            a.pencil([(x, y), (x + 0.003, y)], width=0.9, value=110)
+    a.pencil([(0.83, 0.325), (0.845, 0.345)], width=0.6, value=95)
+    a.pencil([(0.845, 0.325), (0.83, 0.345)], width=0.6, value=95)
+    cx, cy, r = 0.895, 0.82, 0.032
+    a.pencil([(cx, cy - r * 1.6), (cx, cy + r * 1.6)], width=0.4, value=INKY)
+    a.pencil([(cx - r, cy), (cx + r, cy)], width=0.4, value=INKY)
+    a.pencil([(cx - r * 0.5, cy), (cx, cy - r * 1.6), (cx + r * 0.5, cy), (cx, cy + r * 1.6)], width=0.35, value=INKY, closed=True)
+    a.text("N", cx, cy - r * 2.3, 0.022)
+    # margin doodles: a sea serpent in the marsh, a little sailing ship, a sketched bell,
+    # and the storyteller's hand-written notes
+    serpent = [(0.62, 0.86), (0.64, 0.83), (0.66, 0.86), (0.68, 0.83), (0.7, 0.86), (0.72, 0.84)]
+    a.pencil(serpent, width=0.5, value=120, curve=True)
+    a.pencil([(0.72, 0.84), (0.735, 0.825), (0.745, 0.835)], width=0.5, value=120)
+    for x in (0.6, 0.65, 0.7, 0.75):
+        a.pencil([(x, 0.875), (x + 0.012, 0.87), (x + 0.024, 0.875)], width=0.3, value=170)
+    sx, sy = 0.14, 0.17
+    a.pencil([(sx - 0.03, sy), (sx + 0.03, sy), (sx + 0.02, sy + 0.015), (sx - 0.02, sy + 0.015)], width=0.4, value=INKY, closed=True)
+    a.pencil([(sx, sy), (sx, sy - 0.05)], width=0.4, value=INKY)
+    a.pencil([(sx, sy - 0.048), (sx + 0.022, sy - 0.012), (sx, sy - 0.012)], width=0.35, value=INKY, closed=True)
+    bx, by = 0.395, 0.82
+    a.pencil([(bx - 0.018, by + 0.02), (bx - 0.014, by - 0.01), (bx, by - 0.022), (bx + 0.014, by - 0.01), (bx + 0.018, by + 0.02)], width=0.4, value=INKY, curve=True)
+    a.pencil([(bx - 0.022, by + 0.02), (bx + 0.022, by + 0.02)], width=0.4, value=INKY)
+    a.pencil([(bx, by + 0.02), (bx, by + 0.032)], width=0.6, value=INKY)
+    for k in range(3):
+        a.pencil([(bx + 0.03 + k * 0.006, by - 0.01 + k * 0.01), (bx + 0.036 + k * 0.006, by - 0.016 + k * 0.01)], width=0.3, value=160)
+    a.text("the drowned bell?", 0.395, 0.875, 0.022, font="DMSerifDisplay-Italic.ttf")
+    a.text("here the road floods", 0.2, 0.62, 0.02, font="DMSerifDisplay-Italic.ttf")
+    a.text("toll", 0.86, 0.37, 0.02, font="DMSerifDisplay-Italic.ttf")
+    # gutter: printed hatch plus a soft shadow where the pages bend into the binding
     a.pencil_hatch([(0.49, 0.0), (0.51, 0.0), (0.51, 1.0), (0.49, 1.0)], angle=90, gap=0.002, width=0.3, value=225)
+    shade = Image.new("L", (a.W, a.H), 0)
+    sd = ImageDraw.Draw(shade)
+    for i in range(a.W):
+        u = i / a.W
+        d = abs(u - 0.5)
+        v = 0.0
+        if d < 0.06:
+            v = max(v, 34.0 * (1.0 - d / 0.06) ** 2)
+        # the outer edges of the pages, handled for years, are a touch darker too
+        e = min(u, 1.0 - u)
+        if e < 0.03:
+            v = max(v, 16.0 * (1.0 - e / 0.03))
+        if v > 0:
+            sd.line((i, 0, i, a.H), fill=int(v))
+    for j in range(a.H):
+        e = min(j / a.H, 1.0 - j / a.H)
+        if e < 0.03:
+            sd.line((0, j, a.W, j), fill=int(16.0 * (1.0 - e / 0.03)))
+    a.tone = ImageChops.subtract(a.tone, shade)
+    a.td = ImageDraw.Draw(a.tone)
     a.save("page_spread", margin=0, flat_bottom=False, keep_canvas=True)
+
+
+def popup_range():
+    """The far pop-up layer that folds up along the head of the book: a mountain range with
+    rolling hills in front and a keep on a crag. Drawn for the left page; the right page shows
+    it mirrored."""
+    a = Art(1600, 330, seed=211, stroke=6.0, margin=7)
+    r = a.rng
+    ridge = [(0.0, 0.93)]
+    peaks = [(0.04, 0.55), (0.1, 0.32), (0.16, 0.5), (0.24, 0.2), (0.31, 0.46), (0.37, 0.36), (0.44, 0.55),
+             (0.52, 0.3), (0.6, 0.12), (0.67, 0.4), (0.73, 0.3), (0.8, 0.5), (0.87, 0.26), (0.94, 0.46), (1.0, 0.4)]
+    ridge += peaks + [(1.0, 0.93)]
+    a.shape(ridge, tone=PAPER, width=0.9)
+    # snow caps and shadow hatching on the right flank of each peak
+    for (x0, y0), (x1, y1), (x2, y2) in zip(peaks, peaks[1:], peaks[2:]):
+        if y1 < y0 and y1 < y2:
+            a.hatch([(x1, y1), (x2, y2), (x1 + (x2 - x1) * 0.25, 0.75)], angle=62, gap=0.01, width=0.22)
+            if y1 < 0.3:
+                a.line([(x1 - 0.012, y1 + 0.07), (x1 - 0.004, y1 + 0.05), (x1 + 0.006, y1 + 0.075), (x1 + 0.014, y1 + 0.055)], width=0.4)
+    hills = [(0.0, 0.93), (0.0, 0.7)]
+    for i in range(21):
+        x = i / 20
+        hills.append((x, 0.66 + 0.07 * math.sin(i * 1.1) + r.uniform(-0.015, 0.015)))
+    hills += [(1.0, 0.93)]
+    a.shape(Art.smooth(hills, rounds=2), tone=PAPER, width=0.8, cover=True)
+    # a keep on a crag
+    kx = 0.27
+    a.shape([(kx - 0.035, 0.93), (kx - 0.03, 0.42), (kx + 0.03, 0.42), (kx + 0.035, 0.93)], tone=PAPER, width=0.8, cover=True)
+    a.shape([(kx - 0.04, 0.42), (kx - 0.04, 0.34), (kx - 0.02, 0.34), (kx - 0.02, 0.38), (kx, 0.38), (kx, 0.34), (kx + 0.02, 0.34),
+             (kx + 0.02, 0.38), (kx + 0.04, 0.38), (kx + 0.04, 0.42)], tone=SHADE, width=0.7, cover=True)
+    a.blot([(kx - 0.006, 0.55), (kx + 0.006, 0.55), (kx + 0.006, 0.62), (kx - 0.006, 0.62)])
+    a.hatch([(kx + 0.005, 0.34), (kx + 0.04, 0.34), (kx + 0.04, 0.93), (kx + 0.005, 0.93)], angle=60, gap=0.006, width=0.24)
+    a.line([(kx, 0.34), (kx, 0.18)], width=0.4)
+    a.shape([(kx, 0.18), (kx + 0.035, 0.21), (kx, 0.24)], tone=SHADE, width=0.4)
+    # birds over the range
+    for (x, y) in ((0.5, 0.14), (0.54, 0.1), (0.7, 0.2)):
+        a.line([(x - 0.01, y), (x - 0.004, y - 0.03), (x, y), (x + 0.004, y - 0.03), (x + 0.01, y)], width=0.35)
+    a.save("popup_range", flat_bottom=True)
+
+
+def popup_trees():
+    """The near pop-up layer: a tree line of pines and round oaks on a low bank."""
+    a = Art(1600, 230, seed=223, stroke=6.0, margin=7)
+    r = a.rng
+    x = 0.015
+    while x < 0.985:
+        if r.random() < 0.55:
+            h = r.uniform(0.45, 0.72)
+            w = h * 0.085
+            top = 0.84 - h
+            a.shape([(x - w, 0.84), (x - w * 0.55, top + h * 0.45), (x - w * 0.8, top + h * 0.45), (x, top), (x + w * 0.8, top + h * 0.45),
+                     (x + w * 0.55, top + h * 0.45), (x + w, 0.84)], tone=PAPER, width=0.65, cover=True)
+            a.hatch([(x, top), (x + w, 0.84), (x, 0.84)], angle=70, gap=0.006, width=0.22)
+            x += w * 1.5 + r.uniform(0.004, 0.02)
+        else:
+            rad = r.uniform(0.022, 0.034)
+            cy = 0.84 - rad * 4.6
+            a.shape([(x - 0.004, 0.86), (x - 0.003, cy), (x + 0.003, cy), (x + 0.004, 0.86)], tone=SHADE, width=0.5)
+            crown = []
+            for i in range(16):
+                ang = 2 * math.pi * i / 16
+                rr = rad * (1.0 + (0.12 if i % 2 == 0 else 0.0))
+                crown.append((x + rr * math.cos(ang), cy + rr * math.sin(ang) * a.w / a.h))
+            a.shape(crown, tone=PAPER, width=0.65, cover=True)
+            a.hatch([(x, cy - rad * 7), (x + rad * 1.3, cy - rad * 7), (x + rad * 1.3, cy + rad * 7), (x, cy + rad * 7)], angle=60, gap=0.006, width=0.22)
+            x += rad * 2.2 + r.uniform(0.004, 0.02)
+    bank = [(0.0, 0.97), (0.0, 0.84)] + [(i / 16, 0.82 + 0.025 * math.sin(i * 1.7)) for i in range(17)] + [(1.0, 0.97)]
+    a.shape(bank, tone=PAPER, width=0.7, cover=True)
+    for k in range(40):
+        gx = r.uniform(0.01, 0.99)
+        a.line([(gx, 0.9), (gx - 0.004, 0.86)], width=0.3)
+    a.save("popup_trees", flat_bottom=True)
 
 
 def main():
@@ -1113,6 +1240,8 @@ def main():
     hud_chips()
     map_sheet()
     page_spread()
+    popup_range()
+    popup_trees()
 
 
 if __name__ == "__main__":

@@ -70,7 +70,7 @@ part_styles = {
 "Item": {"height": 0.58, "plate_width": 0.44},
 "MapTable": {"landmark_height": 0.27},
 "Note": {"height": 0.62},
-"Stage": {"cloth": Color(0.15, 0.16, 0.2, 1), "desk": Color(0.18, 0.145, 0.125, 1), "lamp_angle": 42.0, "lamp_color": Color(1, 0.86, 0.69, 1), "lamp_energy": 6.0, "lamp_falloff": 3.0},
+"Stage": {"cloth": Color(0.15, 0.16, 0.2, 1), "desk": Color(0.18, 0.145, 0.125, 1), "lamp_angle": 42.0, "lamp_color": Color(1, 0.8, 0.6, 1), "lamp_energy": 6.0, "lamp_falloff": 3.0},
 "Prompt": {"ink": Color(0.106, 0.102, 0.09, 1), "plate": Color(1.22, 1.19, 1.12, 1), "rule": Color(0.106, 0.102, 0.09, 1)}
 }
 part_transition = "fold"
