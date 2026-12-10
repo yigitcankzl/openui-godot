@@ -42,7 +42,7 @@ The baseline implementation is [dungeon/theme.tres](../addons/openui/world3d/the
 2. Replace `theme.tres` and its resources. Keep `part_visuals` indexed by the existing model vocabulary (`skeleton_mage`, `relic`, `helmet`, and so on).
 3. Use `part_fallbacks` for every built-in part type. Missing keys must remain missing: the renderer shows a generic themed standee and the requested key in its label.
 4. Set `display_font` and `ui_font` to the two fonts used by the world. `apply_to_node()` also restyles generated 2D labels and the in-game theme picker.
-5. Set `environment`, key/fill light values, and optional `sounds` keys (`spawn`, `complete`, `click`, `roll`). Hosts may apply the environment/light rig to their scene; the theme resource remains usable in headless tests.
+5. Set `environment`, key/fill light values, and optional `sounds` keys (`tick`, `complete`, `spawn`, `roll`, `switch`, `click`, plus `spawn_delay` in seconds; see [Sounds](#sounds)). Hosts may apply the environment/light rig to their scene; the theme resource remains usable in headless tests.
 6. Test it with `view.set_theme("<id>")`. This updates the current nodes in place, so HP, ownership, focus, positions, and program state survive the switch.
 
 The API is intentionally open to host-registered parts. A custom part can expose `set_world_theme(theme)` to consume the same resource; otherwise the renderer still applies the palette fonts to its labels.
@@ -66,6 +66,8 @@ World Bake writes `res://baked/<scene>_<theme>.tscn` in the editor and developme
 | `release_node(part)` | Called by the view when a part leaves the theme (animated or not), before the next theme dresses it. A theme that adds its own nodes to parts takes them off here; the base does nothing. |
 | `OpenUIWorldTheme.set_render_layers(mesh, mask)` | The safe way for a skin to hide a part's own meshes (mask 0) and give them back. Setting `layers` directly while a light lights the mesh leaves a stale light pair in Godot 4.7, which crashes the next switch. |
 | `lexicon` | The words the frame around the program uses in this world: `title`, `currency`, `currency_short`, `price` (`{amount}`, `{currency}`, `{currency_short}`), `buy_prompt` / `take_prompt` (`{name}`, `{price}`), `hp`, `speaker` (`{speaker}`), `speaker_case` (`upper` / `lower` / `none`). Read through `word(key)`, `price_text(amount)`, `item_prompt(name, price, take)` and `speaker_text(name)`; missing keys fall back to `LEXICON_DEFAULTS` (GOLD, `25g`, `[E] Buy … · 25g`, HP). The renderer's buy prompt, price tags, coin labels and the inspector use it; the adventure HUD reads its title, HP and currency words from it. Sci-fi counts `CREDITS` / `25 CR`, paper and dungeon `Gold` / `25 gold`. The program text itself never changes with the theme. |
+| `make_stream_view()` | The Control that shows OpenUI Lang arriving, in this world's look (see [Streaming inside a theme](#streaming-inside-a-theme)). `part_styles.Stream.script` names an `OpenUIStreamView` subclass; without one, a plain strip in the palette and fonts. |
+| `sound(key)` | One of the theme's `sounds` as an `AudioStream`, or null. |
 | `thumbnail_subject(type, key)` (optional method) | A `Node3D` the part inspector renders as the model thumbnail. Without it the inspector instances `PackedScene` visuals, wraps `Mesh` visuals in a mesh instance and shows `Texture2D` visuals as they are. |
 
 Palette keys the adventure table reads: `table`, `mat`, `mat_line`, `trim` (plus the base `bg`, `surface`, `ink`, `muted`, `outline`, `accent`, `danger`, `success`).
@@ -82,7 +84,8 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 ### Shared UI `part_styles` keys (any theme)
 
 - `Inspector` (the part inspector panel): colours `panel`, `ink`, `muted`, `rule`, `code`, `string`, `button`, `thumb`, `track`, `knob`, `on_accent`, `danger_ink`, `pressed_ink`, `shadow`; `corner` (radius), `chamfer` (pixels: cut the top-left and bottom-right corners at 45 degrees instead), `shadow_size`, `shadow_offset` (Vector2), `ruled` (a rule all round instead of the accent spine) and `rule_width`. Defaults reproduce the dark dungeon panel. Texture2D model visuals are shown as their own thumbnails.
-- `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`.
+- `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`, `scale` (prompt size for the theme's camera distance; the dungeon's closer camera uses 0.6), `min_lift` and `gap` (metres the prompt floats above the part; defaults 0.3 and 0.14, the dungeon 0.12 and 0.05 so it sits just over the ware, in front of the table and out of the depth-of-field blur).
+- `Stream`: `script` (the theme's `OpenUIStreamView` subclass).
 
 ## Switching
 
@@ -155,3 +158,37 @@ xvfb-run -a -s "-screen 0 1280x720x24" nice -n 10 $GODOT --rendering-method forw
 ```
 
 It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the switch into `<id>` (dungeon → paper → sci-fi → dungeon), `theme-switch-<id>-mid.png` and `theme-switch-<id>-after.png`. `docs/shots/themes-3x3.jpg` is the contact sheet (rows paper, sci-fi, dungeon; columns map, ambush, shop). The adventure opens in paper; Y cycles to sci-fi and dungeon.
+
+## Streaming inside a theme
+
+The model's answer arrives as OpenUI Lang, and each theme shows that text arriving in its own material. `OpenUIWorldTheme.make_stream_view()` returns an `OpenUIStreamView` (addons/openui/world3d/openui_stream_view.gd) that listens to the world view's real stream: `chunk_pushed` adds characters, `source_changed` starts a new answer, `statement_completed` marks a statement done, and `stream_finished` ends it. Nothing in it is scripted. Every line appears as the model writes it. The statement being parsed is highlighted. When a statement completes and spawns a part, the part gets a number, and a link is drawn from its line to the part on screen while the theme's own transition plays (the paper fold, the sci-fi scan or the dungeon rise). Statements for data and framing (`Query`, `Mutation`, `Action`, `Area`, `CameraFocus`, `Say`) are ticked, not linked. The strip grows with the answer up to about a sixth of the screen, stays up for a few seconds after the answer ends, then tucks away.
+
+| Theme | Strip | Statement being parsed | Completed part |
+|---|---|---|---|
+| Paper | a ruled proof slip with a vermilion margin rule, pasted beside the book; component names in vermilion | a pencil wash and a steel pen nib writing at the end of the line; the newest characters ink in | a vermilion seal with its number; pencil dashes to the part and an ink ring drawn round its foot on the page |
+| Sci-fi | an uplink feed on a chamfered glass pane with scanlines and one segment per statement; `Enemy` in amber | a lit edge and a block cursor | a numbered chip; corner brackets close on the projection as it scans in (amber for hostiles), tagged `01 WARDEN` |
+| Dungeon | a candlelit parchment scroll that unrolls between two rolled ends; component names rubricated in red | a flickering candle-light wash and an ink drop | a wax seal with its number, pinned to the figure on a red thread |
+
+A host adds it to a `CanvasLayer`, calls `attach(view)`, and on a theme change swaps in the new theme's view with `adopt(old)` so the lines carry over. The adventure also slides its camera sideways (`Camera3D.h_offset`) until no part's screen rect (`OpenUIStreamView.part_screen_rect()`) reaches the strip, and pulls back a little when the scene is too wide for the space left. The dark X-ray panel (`X`) is still there as a debug view and hides the strip while it is open. To give a theme its own strip, subclass `OpenUIStreamView`, override the `_draw_*` hooks, and set `part_styles.Stream.script`.
+
+The shots replay one recorded live answer, `examples/adventure/recordings/live/20261210T011211_beat-2.ouirec` (qwen3-next-80b-instruct, untouched chunks with their original timing), through the normal session, stream parser and world view. The mid shots are taken 0.1 s after the first `Enemy` statement completes, while the later statements are still arriving:
+
+| | Mid-stream | Done |
+|---|---|---|
+| Paper | ![](shots/stream-paper-mid.png) | ![](shots/stream-paper-done.png) |
+| Sci-fi | ![](shots/stream-scifi-mid.png) | ![](shots/stream-scifi-done.png) |
+| Dungeon | ![](shots/stream-dungeon-mid.png) | ![](shots/stream-dungeon-done.png) |
+
+Off-script requests go through the `T` dialog, which is styled by the theme ([freeprompt-paper.png](shots/freeprompt-paper.png)). The live answer to "A moss dragon, not a skeleton, guards the bridge." asked for the model key `moss_dragon`, which no theme has art for, so each theme shows its fallback with the requested name: a hand-lettered paper standee "not yet drawn" ([freeprompt-dragon-paper.png](shots/freeprompt-dragon-paper.png)) and a sci-fi `NO MATCH IN DATABASE` projection ([freeprompt-dragon-scifi.png](shots/freeprompt-dragon-scifi.png)). (The first recorded answer to "A moss dragon guards the bridge." used `skeleton_warrior` for the dragon; both recordings are kept as they came.)
+
+```sh
+xvfb-run -a -s "-screen 0 1280x720x24" nice -n 10 $GODOT --rendering-method forward_plus \
+  --fixed-fps 30 --resolution 1280x720 --path . -s tools/shoot_stream_themes.gd -- theme=<paper|scifi|dungeon> [stream prompt dragon]
+```
+
+New live recordings come from `tools/record_adventure_streams.gd` (five beats driven by actions, then two off-script requests; `free=<request>` records a single request). It needs the key in `.env` and never edits what the model wrote.
+
+## Sounds
+
+`OpenUIWorldSounds` (addons/openui/world3d/openui_world_sounds.gd) plays the active theme's `sounds`: a subtle `tick` per streamed chunk (at most one every 75 ms), `complete` when a data or framing statement completes, `spawn` when a part arrives (delayed by `spawn_delay` so it lands with the theme's transition: a paper fold snap, a hologram hum-in, a miniature set down on wood), `roll` when a die is thrown, `switch` on a theme change, and `click` for the host's buttons. It uses plain `AudioStreamPlayer`s on the Master bus, so tests and headless shots under `--audio-driver Dummy` play nothing. All three themes ship CC0 sounds in `themes/<id>/sounds/`, credited in `addons/openui/world3d/assets/CREDITS.md`.
+

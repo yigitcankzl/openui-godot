@@ -565,9 +565,10 @@ func _unknown_standee(model: String, height: float, hostile: Color) -> void:
 	var title := KIT.label(KIT.humanize(model if not model.is_empty() else "unknown").to_upper(), 72, 0.0016, KIT.font(theme, true), KIT.ice(theme), size.x * 0.86)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	KIT.fit(title, 72, size.x * 0.86, 30)
-	title.position = Vector3(0, size.y * 0.34, 0.002)
+	title.position = Vector3(0, size.y * 0.4, 0.002)
+	# above the emitter ring, which stands in front of the standee's foot
 	var sub := KIT.label("SIGNAL UNVERIFIED\nPROJECTING NAME ONLY", 24, 0.0012, KIT.font(theme, false), hostile)
-	sub.position = Vector3(0, size.y * 0.15, 0.002)
+	sub.position = Vector3(0, size.y * 0.25, 0.002)
 	for l in [header, title, sub]: holder.add_child(l)
 	_figure_mat = mat
 	_reveal(mat, [header, title, sub])

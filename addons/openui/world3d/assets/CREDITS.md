@@ -12,3 +12,11 @@ The bundled dungeon theme uses only CC0 assets already shipped with this reposit
 - Pirata One (display) by Rodrigo Fuenzalida and Spectral (UI/body) by Production Type — SIL Open Font License 1.1, from the Google Fonts repository; license texts in `themes/dungeon/fonts/OFL-*.txt`.
 - `themes/dungeon/props/coin*.gltf.glb` — coin and coin-stack models from KayKit Dungeon Remastered 1.0 by Kay Lousberg, CC0 1.0 (same license as `kaykit_dungeon/LICENSE.txt`).
 - The reliquary (`props/relic.tscn`), great helm (`props/helmet.tscn`), coin-pile arrangement and the painted-miniature shader (`figure.gdshader`) were authored for this repository from Godot primitives; no third-party geometry.
+
+## Theme sounds (`themes/<id>/sounds/`)
+
+All CC0 1.0, renamed by what they do (`tick`, `complete`, `spawn`, `roll`, `switch`, `click`):
+
+- [Interface Sounds](https://opengameart.org/content/interface-sounds) by Kenney (www.kenney.nl), CC0 1.0. Paper: `tick_002`, `scratch_001`, `click_003`, `minimize_001`. Sci-fi: `tick_004`, `select_001`, `maximize_008`, `click_001`, `switch_002`. Dungeon: `tick_001`, `drop_001`, `click_005`, `open_001`.
+- [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) on OpenGameArt, CC0 1.0: `inventory/wood-small.wav` (paper and dungeon `roll`) and `inventory/metal-small1.wav` (sci-fi `roll`), converted to Ogg Vorbis.
+- Paper `spawn.ogg` is `assets/audio/note_pin.ogg` (`bookFlip1.ogg`) and dungeon `spawn.ogg` is `assets/audio/stamp_thud.ogg` (`bookPlace1.ogg`), both from [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio), CC0 1.0 (see `assets/audio/CREDITS.md`).

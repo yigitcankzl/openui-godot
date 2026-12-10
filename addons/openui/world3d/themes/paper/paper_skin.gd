@@ -92,6 +92,9 @@ func refresh() -> void:
 
 func _initial_fold() -> void:
 	if _folded_up or _leaving: return
+	# A part the model is still writing is hidden until its statement completes; it folds up
+	# then (_on_statement_completed), not now while nobody can see it.
+	if part != null and not part.visible: return
 	# Theme switch or an already-written statement: fold up in a short cascade, no accent.
 	var order := absi(hash(statement_id)) % 7
 	_fold_all(0.05 + 0.06 * order)

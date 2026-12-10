@@ -153,6 +153,21 @@ func hud_panel() -> Color:
 	return Color(color("bg"), 0.82)
 
 
+## How this world shows OpenUI Lang arriving: a Control the host puts over the 3D view (see
+## OpenUIStreamView). part_styles.Stream.script picks a subclass (a theme can also override this
+## method); without one, a plain strip in this theme's palette and fonts.
+func make_stream_view() -> Control:
+	var script: Variant = style("Stream", "script", null)
+	var stream_view: Object = (script as Script).new() if script is Script else OpenUIStreamView.new()
+	stream_view.set("world_theme", self)
+	return stream_view as Control
+
+
+## A sound of this world (keys: tick, complete, spawn, roll, switch, click), or null.
+func sound(key: String) -> AudioStream:
+	return sounds.get(key) as AudioStream if sounds.get(key) is AudioStream else null
+
+
 ## Called by the view when a part leaves this theme (switch or reskin), before the next theme
 ## dresses it. Themes that add their own nodes to parts take them off here; default: nothing.
 func release_node(_node: Node) -> void:
