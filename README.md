@@ -140,7 +140,7 @@ See [World themes](docs/THEMES.md) for the complete Ember resource, folder contr
 
 <img src="docs/shots/theme-paper-edit.png" alt="The in-game part inspector editing a paper enemy and its OpenUI Lang statement" width="49%"> <img src="docs/shots/bake-world-editor.png" alt="A baked themed world scene open in the Godot editor" width="49%">
 
-The in-game Inspector edits Enemy, Item, Dice, Note, ChoiceCard, CoinPile, Say, and PriceTag properties, placement, and rotation; MapTable is not currently inspector-editable.<br>
+The in-game Inspector edits Enemy, Item, Dice, Note, ChoiceCard, CoinPile, Say, PriceTag, and Prop (scenery) properties, placement, and rotation; MapTable is not currently inspector-editable.<br>
 Those edits rewrite only the matching OpenUI Lang statement and preserve the rest of the program.<br>
 **Bake** saves a static themed snapshot under `res://baked/`: the in-game button only writes the file, while **World scene > Bake to scene** in the editor dock also opens that world snapshot in the editor. Panel baking writes the chosen `.tscn` path.
 
