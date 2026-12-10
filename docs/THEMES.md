@@ -49,7 +49,7 @@ The API is intentionally open to host-registered parts. A custom part can expose
 
 The `paper` pop-up-book and `scifi` holo-table themes below use the same data contract and folder discovery, but add skin-level GDScript. No new model-facing vocabulary is required.
 
-World Bake writes `res://baked/<scene>_<theme>.tscn` in the editor and development builds, and the folder is gitignored. The baked scene stores the OpenUI program in `openui_baked_program`, includes the visible theme skin as static nodes, and carries enough scenery/camera context to run without a theme script. If an exported game cannot write `res://`, the same operation falls back to `user://baked/…`; the returned path is the path shown by the inspector and editor dock.
+World Bake writes `res://baked/<scene>_<theme>.tscn` in the editor and development builds, and the folder is gitignored. The baked scene stores the OpenUI program in `openui_baked_program`, includes the visible theme skin as static nodes, and carries enough scenery/camera context to run without a theme script. Only the active theme's stage is baked (as `Stage`; dungeon has none), nodes carry readable names (`Enemy_warden`, `Nameplate`, `Plate`, `Lights`, `Camera`) with no generated `_MeshInstance3D_33` leftovers, rigged models autoplay a looping idle clip through an `IdleLoop` AnimationPlayer instead of standing in T-pose, and the scene loads and plays without Output or Debugger messages. The only OpenUI dependency left is the plain `openui_*` node metadata. If an exported game cannot write `res://`, the same operation falls back to `user://baked/…`; the returned path is the path shown by the inspector and editor dock.
 
 ## Optional theme fields (all additive)
 
