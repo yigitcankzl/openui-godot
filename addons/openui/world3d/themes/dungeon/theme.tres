@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Minion.glb" id="3_minion"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Rogue.glb" id="4_rogue"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_skeletons/Skeleton_Mage.glb" id="5_mage"]
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/sword_1handed.gltf" id="6_sword"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/props/sword.tscn" id="6_sword"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/axe_1handed.gltf" id="7_axe"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_adventurers/items/shield_round_color.gltf" id="8_shield"]
 [ext_resource type="PackedScene" path="res://addons/openui/world3d/assets/kaykit_dungeon/bottle_A_labeled_green.gltf.glb" id="9_potion"]
@@ -65,8 +65,8 @@ part_fallbacks = {"ChoiceCard": "choice_generic", "CoinPile": "coin_generic", "D
 part_styles = {
 "Dice": {"chalk_idle": false, "body": Color(0.82, 0.76, 0.64, 1), "numbers": Color(0.43, 0.09, 0.07, 1), "tray_felt": Color(0.2, 0.13, 0.1, 1), "tray_rim": Color(0.16, 0.11, 0.08, 1)},
 "Enemy": {"base_color": Color(0.17, 0.15, 0.13, 1), "base_rim_color": Color(0.64, 0.15, 0.12, 1), "eye_color": Color(1, 0.55, 0.2, 1), "figure_dark": Color(0.1, 0.09, 0.083, 1), "figure_light": Color(0.88, 0.82, 0.7, 1), "figure_shader": ExtResource("19_figure"), "hp_full_color": Color(0.79, 0.53, 0.25, 1), "paint": 0.1, "plate_edge": Color(0.55, 0.45, 0.33, 1), "rune_color": Color(0.91, 0.45, 0.18, 1), "rune_rest": 0.0, "smoke_color": Color(0.42, 0.36, 0.3, 1), "standee_card": Color(0.85, 0.79, 0.67, 1)},
-"CoinPile": {"emission": 0.0, "glint": 0.12, "gold": Color(0.78, 0.6, 0.27, 1), "scene": ExtResource("20_coins"), "scene_metallic": 0.55, "scene_roughness": 0.38, "scene_tint": Color(0.72, 0.68, 0.4, 1)},
-"Item": {"display_base": Color(0.16, 0.12, 0.1, 1), "scale_helmet": 1.25, "scale_relic": 1.0},
+"CoinPile": {"emission": 0.0, "glint": 0.12, "gold": Color(0.78, 0.6, 0.27, 1), "scene": ExtResource("20_coins"), "scene_metallic": 0.8, "scene_roughness": 0.36, "scene_tint": Color(1, 1, 1, 1)},
+"Item": {"display_base": Color(0.16, 0.12, 0.1, 1), "scale_helmet": 1.25, "scale_relic": 1.0, "scale_sword": 1.0},
 "MapTable": {"pawn": Color(0.82, 0.5, 0.18, 1), "ink": Color(0.17, 0.11, 0.07, 1), "label": Color(0.16, 0.09, 0.05, 1), "paper": Color(0.78, 0.71, 0.57, 1), "paper_dark": Color(0.6, 0.5, 0.36, 1), "water": Color(0.4, 0.46, 0.44, 1)},
 "PriceTag": {"glow": 0.12, "ink": Color(0.16, 0.1, 0.06, 1), "price": Color(0.5, 0.26, 0.07, 1)}
 }

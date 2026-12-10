@@ -47,9 +47,9 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 
 ### Dungeon `part_styles` keys
 
-- `Enemy`: `figure_shader` (a spatial shader with `source_texture`, `source_tint`, `tint`, `flash`, `fade` uniforms; the dungeon's `figure.gdshader` paints the KayKit skeletons as resin miniatures), `figure_light`, `figure_dark`, `paint`, `eye_color`, `base_top`, `base_rim`, `plate_edge`, `hp_full_color`, `rune_color`, `rune_rest`, `smoke_color`, `standee_card`.
-- `Item`: `display_base`, `plinth`, `scale_<model>`, `rarity_<common|fine|rare|relic>`.
-- `PriceTag`: `ink`, `price`, `glow`. `CoinPile`: `scene`, `scene_tint`, `scene_metallic`, `scene_roughness`, `gold`, `glint`, `emission`.
+- `Enemy`: `figure_shader` (a spatial shader with `source_texture`, `source_tint`, `tint`, `flash`, `fade` uniforms; the dungeon's `figure.gdshader` paints the KayKit skeletons as resin miniatures, with a viewer-side fill and a warm candle-side rim of its own so faces read on the dark table), `figure_light`, `figure_dark`, `paint`, `eye_color`, `base_top`, `base_rim`, `plate_edge`, `hp_full_color`, `rune_color`, `rune_rest`, `smoke_color`, `standee_card`.
+- `Item`: `display_base`, `plinth`, `scale_<model>`, `rarity_<common|fine|rare|relic>`. The dungeon's `sword` visual is a small prop scene that stands the blade upright in a stone socket when the anchor is a tabletop display.
+- `PriceTag`: `ink`, `price`, `glow`. `CoinPile`: `scene` (the dungeon's is a pile of round beaded coins), `scene_tint`, `scene_metallic`, `scene_roughness`, `gold`, `glint`, `emission`.
 - `Dice`: `body`, `numbers`, `tray_felt`, `tray_rim`, `chalk_idle`. `MapTable`: `paper`, `paper_dark`, `ink`, `water`, `label`, `pawn`.
 
 ### Shared UI `part_styles` keys (any theme)
@@ -76,7 +76,7 @@ Every control writes through `view.edit_part(id, changes)`. It rewrites only the
 [paper/theme.tres](../addons/openui/world3d/themes/paper/theme.tres) is the second bundled theme. Its `part_visuals` are `Texture2D` cutouts instead of PackedScenes; `paper_theme.gd` extends `OpenUIWorldTheme` and overrides `apply_to_node()` to give each generated part a `PaperSkin` child:
 
 - the part's own meshes and lights are hidden through render layers only, so collisions, focus, tweens and program state are untouched;
-- a paper version is built from the same props (standee on a hinge, name plate with an inked HP bar and a vermilion level seal, map sheet with pop-up landmarks, standing choice card, folded letter, paper coins, a real brass d20 in a paper tray); item plates print price and rarity, and a `tint` prints the figure on coloured stock;
+- a paper version is built from the same props (standee on a hinge, name plate with an inked HP bar and a vermilion level seal, map sheet with pop-up landmarks, standing choice card, folded letter, paper coins, a real brass d20 in a paper tray, drawn 1.3x its physics body with its numerals in the display serif, and the roll lettered on a folded tent card); item plates print price and rarity, wares stand on a printed mount card that bridges the book's gutter, and a `tint` prints the figure on coloured stock;
 - it folds up when the part's statement completes; parts the model just wrote letter their names in the one vermilion accent until the next statement lands;
 - an unknown model key (`moss_dragon`) becomes a hand-lettered standee reading "Moss Dragon · not yet drawn";
 - `part_transition = "fold"`: an animated switch folds dungeon parts flat and stands the paper ones up; `release_node()` folds the skin down and gives the part its meshes back (a direct switch removes it in the same call).
@@ -84,14 +84,14 @@ Every control writes through `view.edit_part(id, changes)`. It rewrites only the
 It uses the shared API rather than private hooks where one exists: palette (`surface` paper, `ink`, one `accent`, `muted` for secondary lettering, `paper_shadow` for the back of the card, `hud_ink`/`hud_panel`/`hud_border` for ink on paper chips, and `table`/`mat`/`mat_line`/`trim` for hosts that keep their own table), fonts (DM Serif Display, Karla, and Karla at weight 700 as `ui_font_bold`), `make_ui_theme()` (printed card: paper sheet, ink rules, square corners, hard offset shadow), and `part_styles`:
 
 - `Enemy`/`Item`: `height`, `plate_width`; `ChoiceCard`/`Note`: `height`; `MapTable`: `landmark_height`, `label_size`; `Dice`: `d20`, `d6` (die colours).
-- `Stage` (read by the stage hook): `desk`, `cloth`, `lamp_color`, `lamp_energy`, `lamp_angle`, `lamp_falloff`.
+- `Stage` (read by the stage hook): `desk`, `cloth`, `blotter`, `gilt`, `lamp_color`, `lamp_energy`, `lamp_angle`, `lamp_falloff`.
 - `Inspector` and `Prompt` as above, so the part inspector is a printed sheet in the book and the buy prompt sits on a paper strip.
 
 The theme also offers optional host hooks. A host that wants the full look calls them from `theme_changed` (the adventure does):
 
 | Hook | Effect |
 |---|---|
-| `dress_stage(host)` / `undress_stage(host)` | hide the host's room, lay an open book on a dark desk under one warm lamp, move the host's anchors onto the pages (map on the near half, choice cards along the head of the book), restyle its 2D chrome as ink on paper strips (the inspector, theme picker and stream x-ray style themselves); undress reverts everything |
+| `dress_stage(host)` / `undress_stage(host)` | hide the host's room, lay an open book on a gilt-ruled leather blotter under one high warm lamp (so every shadow lands on the pages or the blotter), move the host's anchors onto the pages (map on the near half, choice cards along the head of the book), paste its 2D chrome on paper: torn page strips for the title and spoken lines, ticket stubs for HP, gold, the quill hint and the mode badge, a tab for the speaker's name; a spoken line steps its size down instead of wrapping when the inspector opens, and the inspector ends above the mode badge (the inspector, theme picker and stream x-ray style themselves); undress reverts everything |
 | `camera_pose(target)` | the locked 3/4 view over the book, with a small push toward the focused anchor |
 
 Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_themes.gd -- theme=paper` (see [Showcase shots](#showcase-shots)).
@@ -107,12 +107,13 @@ Colour has one grammar: cyan is the table's own data, ice white is lettering, an
 - Wares are solid low-poly objects turning slowly over a projector pad, with a holo plate showing the name, the price in credits and the rarity. Unknown item keys become a supply crate labelled `UNCATALOGUED`.
 - The map is a sector chart on the glass with holographic landmarks, lit dashed routes and a white chevron for the player; its `SECTOR CHART` legend and node / route count run along the near edge, where no landmark can stand in front of them. Choice cards, notes (a `BRIEF`, amber when the risk is hard), price tags and `Say` lines are chamfered holo readouts that print in top to bottom. Credits are hex chips. The die stays physical, in gunmetal with lit numerals; `ROLL · D20` is lit on the glass at the tray's near edge and the result punches in as a large number over its landing zone.
 - `part_transition = "scan"`; `release_node()` scans the projection out (animated) or takes it off in the same call (a direct switch), then gives the part its meshes back.
-- `dress_stage` hides the host's room and stands a chamfered holo-table on a dark command deck (Kenney Space Kit consoles in a ring, each with a lit screen and its own cyan spill light), moves the anchors onto the glass, and restyles 2D chrome as squared glass readouts (the HUD title in capitals; the inspector, theme picker and stream x-ray style themselves). `undress_stage` reverts it.
+- `dress_stage` hides the host's room and stands a chamfered holo-table on a command deck walled in by a ring bulkhead with crew stations built into it (sloped desks with lit screens, wall screens and one light line round the ring, the stations behind the table throwing a little cyan on the deck), moves the anchors onto the glass, and restyles 2D chrome as squared glass readouts (the HUD title in capitals; a spoken line steps its size down instead of wrapping; the inspector, theme picker and stream x-ray style themselves, and the inspector ends above the mode badge). `undress_stage` reverts it.
+- The glass is a hex lattice of projector cells, a few of them waking with data, and the deck plating repeats it at a larger scale; this is the table's signature instead of a square grid. The physical die is drawn 1.75x its physics body so it reads beside the holograms.
 
 Shared API it fills: palette (`accent` cyan, `danger` amber, `ink` ice, `hud_ink` / `hud_panel` / `hud_border` for glass chips, `table` / `mat` / `mat_line` / `trim` for hosts that keep their own table), `make_ui_theme()` (near-black glass panes with a cyan rule and cut corners, fields as dark wells with a lit underline, buttons that fill cyan when lit), `thumbnail_subject()` (the inspector's model thumbnails are the same holograms and wares, lit with alpha), and `part_styles`:
 
 - `Enemy`: `height`, `plate_width`; `Item`: `plate_width`; `ChoiceCard` / `Note`: `size` (Vector2); `MapTable`: `label_size`, `title_size`; `Dice`: `body`, `numerals`, `label_size`.
-- `Stage` (read by the stage hook): `deck`, `hull`, `key_color`, `key_energy`, `glow_energy`, `rim_color`, `screen_energy`.
+- `Stage` (read by the stage hook): `deck`, `hull`, `key_color`, `key_energy`, `glow_energy`, `rim_color`, `screen_energy`, `hex_cell` (glass hex size in metres).
 - `Inspector` (cyan on dark glass, `chamfer` 18, 1 px rule) and `Prompt` (the buy prompt on a dark glass strip with a cyan rule).
 
 Models and wares are rebaked with `$GODOT --headless --path . -s tools/scifi_art/bake_scifi_models.gd`; 2D art with `python3 tools/scifi_art/gen_scifi_art.py`. Shots: `tools/shoot_themes.gd -- theme=scifi` (plus `dead` for the death glitch).

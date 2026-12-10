@@ -15,6 +15,9 @@ uniform float rings = 1.0;
 uniform float sweep = 1.0;
 uniform float glow = 1.0;
 uniform float edge_glow = 0.0;           // brighter rim near the ellipse edge
+uniform float hex = 0.0;                 // > 0: a hex lattice (cell across flats, metres) instead of the square grid
+uniform float hex_alpha = 0.16;
+uniform float hex_cells = 0.0;           // faint lit data cells that wake and sleep
 
 varying vec3 obj_pos;
 
@@ -29,11 +32,38 @@ float grid_line(vec2 p, float step_size, float width) {
 	return max(l.x, l.y);
 }
 
+// Hex lattice: returns (offset from the cell centre, cell id), in cell units.
+const vec2 HEX_S = vec2(1.0, 1.7320508);
+vec4 hex_cell(vec2 uv) {
+	vec4 c = floor(vec4(uv, uv - vec2(0.5, 1.0)) / HEX_S.xyxy) + 0.5;
+	vec4 h = vec4(uv - c.xy * HEX_S, uv - (c.zw + 0.5) * HEX_S);
+	return dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, c.xy) : vec4(h.zw, c.zw + 0.5);
+}
+
+float hex_radius(vec2 q) {
+	q = abs(q);
+	return max(dot(q, HEX_S * 0.5), q.x);
+}
+
 void fragment() {
 	vec2 p = obj_pos.xz;
 	float r = length(p / extent);
 	float falloff = 1.0 - smoothstep(0.55, 1.02, r);
-	float g = grid_line(p, minor, 1.0) * minor_alpha + grid_line(p, major, 1.6) * major_alpha;
+	float g = 0.0;
+	if (hex > 0.0) {
+		vec2 uv = p.yx / hex;
+		vec4 cell = hex_cell(uv);
+		float d = 0.5 - hex_radius(cell.xy);
+		float w = fwidth(uv.x) * 1.1;
+		g = (1.0 - smoothstep(w * 0.5, w * 1.6, d)) * hex_alpha;
+		if (hex_cells > 0.0) {
+			float seed = fract(sin(dot(cell.zw, vec2(12.9898, 78.233))) * 43758.5453);
+			float wake = smoothstep(0.86, 1.0, sin(TIME * (0.25 + seed * 0.5) + seed * 40.0));
+			g += step(0.82, seed) * wake * hex_cells * smoothstep(0.0, 0.12, d);
+		}
+	} else {
+		g = grid_line(p, minor, 1.0) * minor_alpha + grid_line(p, major, 1.6) * major_alpha;
+	}
 	float ring = 0.0;
 	if (rings > 0.0) {
 		float rr = length(p);

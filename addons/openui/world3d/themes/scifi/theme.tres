@@ -66,7 +66,7 @@ palette = {"bg": Color(0.043, 0.063, 0.125, 1), "surface": Color(0.035, 0.063, 0
 lexicon = {"currency": "CREDITS", "currency_short": "CR", "price": "{amount} {currency_short}", "buy_prompt": "[E] Buy {name} · {price}", "take_prompt": "[E] Recover {name}", "hp": "VITALS", "speaker": "COMMS // {speaker}"}
 part_styles = {
 "ChoiceCard": {"size": Vector2(0.54, 0.72)},
-"Dice": {"body": Color(0.11, 0.14, 0.22, 1), "label_size": 56, "numerals": Color(0.247, 0.878, 0.91, 1)},
+"Dice": {"body": Color(0.2, 0.24, 0.32, 1), "label_size": 56, "numerals": Color(0.247, 0.878, 0.91, 1)},
 "Enemy": {"height": 1.0, "plate_width": 0.64},
 "Inspector": {"button": Color(0.024, 0.055, 0.1, 1), "chamfer": 18, "code": Color(0.0, 0.016, 0.04, 1), "corner": 0, "danger_ink": Color(1, 0.624, 0.18, 1), "ink": Color(0.918, 0.965, 1, 1), "knob": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "on_accent": Color(0.02, 0.031, 0.059, 1), "panel": Color(0.012, 0.027, 0.059, 0.94), "pressed_ink": Color(0.918, 0.965, 1, 1), "rule": Color(0.247, 0.878, 0.91, 0.85), "rule_width": 1, "ruled": true, "shadow": Color(0.247, 0.878, 0.91, 0.1), "shadow_size": 16, "string": Color(0.486, 0.941, 0.784, 1), "thumb": Color(0.008, 0.02, 0.045, 1), "track": Color(0.06, 0.1, 0.17, 1)},
 "Item": {"plate_width": 0.5},

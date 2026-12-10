@@ -476,20 +476,30 @@ def skeleton_mage():
 
 
 def standee_blank():
-    """Unknown asset keys: an arch-topped theatre card; Godot letters the name on it."""
+    """Unknown asset keys: an artist's placeholder card (clipped corners, a dog-eared corner,
+    a pencilled cut line and an unfinished pencil sketch). Godot letters the name on it.
+    Square-shouldered on purpose: an arch-topped card read as a gravestone."""
     a = Art(560, 840, seed=71)
-    seq = []
-    for i in range(41):
-        ang = math.pi + math.pi * i / 40
-        seq.append((0.5 + 0.4 * math.cos(ang), 0.36 + 0.4 * math.sin(ang) * 560 / 840))
-    seq += [(0.9, 0.93), (0.1, 0.93)]
-    a.shape(seq, width=1.1)
-    inner = [(0.5 + (x - 0.5) * 0.86, 0.36 + (y - 0.36) * 0.88 + 0.01) if y < 0.9 else (0.5 + (x - 0.5) * 0.86, 0.87) for x, y in seq]
-    a.shape(inner, width=0.4, fill=False)
-    # pencil sketch of "something" -- a loose question of a silhouette, left unfinished on purpose
-    a.hatch([(0.18, 0.62), (0.82, 0.62), (0.82, 0.86), (0.18, 0.86)], angle=60, gap=0.03, width=0.25, density=0.8)
-    # tiny flourish under the name area
-    a.line([(0.3, 0.6), (0.42, 0.585), (0.5, 0.6), (0.58, 0.585), (0.7, 0.6)], width=0.45)
+    c = 0.06
+    k = a.w / a.h
+    fold = 0.16
+    outer = [(0.08 + c, 0.06), (0.92 - fold, 0.06), (0.92, 0.06 + fold * k), (0.92, 0.93), (0.08, 0.93), (0.08, 0.06 + c * k)]
+    a.shape(outer, width=1.1)
+    # the dog-ear, folded forward
+    a.shape([(0.92 - fold, 0.06), (0.92 - fold, 0.06 + fold * k), (0.92, 0.06 + fold * k)], tone=SHADE, width=0.7)
+    # pencilled cut line just inside the edge, in dashes
+    inset = 0.045
+    path = [(0.08 + inset, 0.06 + 0.05), (0.92 - fold - 0.01, 0.06 + 0.05), (0.92 - inset, 0.06 + fold * k + 0.02), (0.92 - inset, 0.93 - 0.035), (0.08 + inset, 0.93 - 0.035), (0.08 + inset, 0.06 + 0.05)]
+    for p, q in zip(path, path[1:]):
+        n = max(2, int(math.dist(p, q) / 0.035))
+        for i in range(0, n, 2):
+            t0, t1 = i / n, min(1.0, (i + 1) / n)
+            a.pencil([(p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0), (p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1)], width=0.35, value=150)
+    # an unfinished pencil sketch of "something" low on the card, under the lettering
+    a.pencil([(0.24, 0.86), (0.3, 0.76), (0.4, 0.7), (0.52, 0.69), (0.62, 0.72), (0.7, 0.78), (0.76, 0.86)], width=0.45, value=165, curve=True)
+    a.pencil([(0.58, 0.7), (0.64, 0.64), (0.72, 0.63), (0.76, 0.67), (0.72, 0.7)], width=0.4, value=165, curve=True)
+    a.pencil([(0.34, 0.74), (0.3, 0.68), (0.33, 0.64)], width=0.35, value=175, curve=True)
+    a.pencil_hatch([(0.3, 0.8), (0.7, 0.8), (0.72, 0.86), (0.28, 0.86)], angle=60, gap=0.02, width=0.25, value=200)
     ground(a, 0.1, 0.9, 0.94)
     a.save("standee_blank")
 
@@ -558,17 +568,38 @@ def draw_potion(a):
 
 
 def draw_helmet(a):
+    """A knight's great helm seen from the front: rounded crown, T-shaped visor slit,
+    breathing holes, a riveted brow band and a plume, so it never reads as an animal."""
     cx = 0.5
-    a.shape([(cx - 0.3, 0.8), (cx - 0.31, 0.5), (cx - 0.24, 0.3), (cx - 0.12, 0.2), (cx, 0.17), (cx + 0.12, 0.2), (cx + 0.24, 0.3), (cx + 0.31, 0.5),
-             (cx + 0.3, 0.8), (cx + 0.18, 0.82), (cx + 0.15, 0.62), (cx + 0.04, 0.6), (cx + 0.04, 0.82), (cx - 0.04, 0.82), (cx - 0.04, 0.6),
-             (cx - 0.15, 0.62), (cx - 0.18, 0.82)], tone=PAPER)
-    a.hatch([(cx + 0.05, 0.1), (cx + 0.4, 0.1), (cx + 0.4, 0.9), (cx + 0.05, 0.9)], angle=50, gap=0.02, width=0.3)
-    a.line([(cx, 0.18), (cx, 0.58)], width=0.5)
-    a.line([(cx - 0.3, 0.5), (cx - 0.15, 0.5), (cx - 0.08, 0.48)], width=0.4)
-    a.line([(cx + 0.3, 0.5), (cx + 0.15, 0.5), (cx + 0.08, 0.48)], width=0.4)
-    for x in (-0.22, -0.12, 0.12, 0.22):
-        a.ellipse(cx + x, 0.56, 0.01, 0.01, width=0.5)
-    a.shape([(cx - 0.05, 0.17), (cx - 0.03, 0.05), (cx + 0.03, 0.05), (cx + 0.05, 0.17)], tone=SHADE)
+    k = a.w / a.h
+    # crest: a horsehair plume fanning back from the socket, drawn as tapered strands
+    tips = [(cx - 0.05, 0.02), (cx + 0.04, -0.0), (cx + 0.13, 0.01), (cx + 0.21, 0.04), (cx + 0.28, 0.09), (cx + 0.32, 0.16), (cx + 0.33, 0.23)]
+    fan = [(cx - 0.03, 0.21)] + a.smooth(tips, 2) + [(cx + 0.03, 0.22)]
+    a.shape(fan, tone=SHADE, width=0.8)
+    for (tx, ty) in tips[1:-1]:
+        a.line(a.smooth([(cx, 0.21), (cx + (tx - cx) * 0.35, 0.21 + (ty - 0.21) * 0.75), (tx, ty)], 2), width=0.32)
+    a.shape([(cx - 0.05, 0.26), (cx + 0.05, 0.26), (cx + 0.035, 0.2), (cx - 0.035, 0.2)], tone=SHADE, width=0.7)
+    # the helm: flat-bottomed barrel with a rounded crown
+    crown = [(cx + 0.3 * math.cos(math.radians(t)), 0.44 - 0.2 * math.sin(math.radians(t)) * k * 1.0) for t in range(0, 181, 10)]
+    body = [(cx - 0.3, 0.44), (cx - 0.3, 0.86), (cx - 0.24, 0.9), (cx + 0.24, 0.9), (cx + 0.3, 0.86), (cx + 0.3, 0.44)]
+    a.shape(crown + body[1:], tone=PAPER)
+    # ridge down the middle of the face plate
+    a.line([(cx, 0.27), (cx, 0.5)], width=0.45)
+    # riveted brow band
+    a.shape([(cx - 0.3, 0.44), (cx + 0.3, 0.44), (cx + 0.3, 0.5), (cx - 0.3, 0.5)], tone=SHADE, width=0.6)
+    for x in (-0.24, -0.12, 0.12, 0.24):
+        a.ellipse(cx + x, 0.47, 0.011, 0.011, width=0.5)
+    # T visor: a wide eye slit and the nose / mouth opening below it
+    a.blot([(cx - 0.24, 0.54), (cx + 0.24, 0.54), (cx + 0.23, 0.59), (cx + 0.045, 0.59), (cx + 0.045, 0.78), (cx - 0.045, 0.78), (cx - 0.045, 0.59), (cx - 0.23, 0.59)])
+    # breathing holes on each cheek
+    for side in (-1, 1):
+        for i in range(3):
+            for j in range(2):
+                a.blot_ellipse(cx + side * (0.12 + 0.045 * j), 0.66 + 0.05 * i, 0.009, 0.009)
+    # lower rim
+    a.line([(cx - 0.29, 0.84), (cx + 0.29, 0.84)], width=0.4)
+    # shade side
+    a.hatch([(cx + 0.1, 0.27), (cx + 0.4, 0.27), (cx + 0.4, 0.92), (cx + 0.1, 0.92)], angle=50, gap=0.02, width=0.28)
 
 
 def draw_bow(a):
@@ -653,15 +684,30 @@ def draw_scroll(a):
 
 
 def draw_relic(a):
-    # a standing stone idol with one carved eye
+    """A reliquary: a faceted crystal held in a pronged cup on a stemmed, footed stand,
+    so it reads as treasure rather than a standing stone."""
     cx = 0.5
-    a.shape([(cx - 0.2, 0.88), (cx - 0.22, 0.4), (cx - 0.15, 0.18), (cx, 0.1), (cx + 0.15, 0.18), (cx + 0.22, 0.4), (cx + 0.2, 0.88)], tone=SHADE)
-    a.shape([(cx - 0.12, 0.38), (cx, 0.3), (cx + 0.12, 0.38), (cx, 0.46)], tone=PAPER, width=0.7)
-    a.blot_ellipse(cx, 0.38, 0.035, 0.035)
-    for y in (0.55, 0.62, 0.69):
-        a.line([(cx - 0.12, y), (cx + 0.12, y + 0.01)], width=0.35)
-    a.hatch([(cx + 0.04, 0.05), (cx + 0.3, 0.05), (cx + 0.3, 0.9), (cx + 0.04, 0.9)], angle=50, gap=0.018, width=0.28)
-    a.line([(cx - 0.05, 0.12), (cx - 0.1, 0.25), (cx - 0.07, 0.3)], width=0.35)
+    # crystal: a long hexagonal gem
+    gem = [(cx, 0.06), (cx + 0.13, 0.17), (cx + 0.13, 0.36), (cx, 0.46), (cx - 0.13, 0.36), (cx - 0.13, 0.17)]
+    a.shape(gem, tone=PAPER)
+    a.line([(cx, 0.06), (cx - 0.04, 0.2), (cx, 0.46)], width=0.4)
+    a.line([(cx - 0.04, 0.2), (cx - 0.13, 0.17)], width=0.35)
+    a.line([(cx - 0.04, 0.2), (cx + 0.13, 0.17)], width=0.35)
+    a.line([(cx - 0.04, 0.2), (cx - 0.02, 0.36)], width=0.3)
+    a.hatch([(cx + 0.0, 0.06), (cx + 0.14, 0.17), (cx + 0.14, 0.37), (cx, 0.47)], angle=60, gap=0.016, width=0.26)
+    a.line([(cx - 0.085, 0.22), (cx - 0.075, 0.3)], width=0.45)
+    # pronged cup
+    a.shape([(cx - 0.17, 0.4), (cx - 0.11, 0.34), (cx - 0.09, 0.42), (cx, 0.47), (cx + 0.09, 0.42), (cx + 0.11, 0.34), (cx + 0.17, 0.4),
+             (cx + 0.13, 0.52), (cx - 0.13, 0.52)], tone=SHADE, width=0.8)
+    a.line([(cx - 0.12, 0.48), (cx + 0.12, 0.48)], width=0.35)
+    # knopped stem
+    a.shape([(cx - 0.035, 0.52), (cx + 0.035, 0.52), (cx + 0.03, 0.7), (cx - 0.03, 0.7)], tone=PAPER, width=0.7)
+    a.ellipse(cx, 0.61, 0.07, 0.03, tone=SHADE, width=0.7)
+    # stepped round foot
+    a.shape([(cx - 0.1, 0.7), (cx + 0.1, 0.7), (cx + 0.12, 0.76), (cx - 0.12, 0.76)], tone=PAPER, width=0.7)
+    a.shape([(cx - 0.12, 0.76), (cx + 0.12, 0.76), (cx + 0.22, 0.86), (cx + 0.22, 0.9), (cx - 0.22, 0.9), (cx - 0.22, 0.86)], tone=SHADE, width=0.8)
+    a.line([(cx - 0.2, 0.86), (cx + 0.2, 0.86)], width=0.35)
+    a.hatch([(cx + 0.04, 0.5), (cx + 0.3, 0.5), (cx + 0.3, 0.92), (cx + 0.04, 0.92)], angle=50, gap=0.018, width=0.26)
 
 
 def draw_crate(a):
@@ -851,6 +897,87 @@ def tray():
     a.save("tray", margin=0, flat_bottom=False, keep_canvas=True)
 
 
+def mount():
+    """The card a ware stands on: a flat printed mount with a ruled border. It bridges the
+    book's gutter, so a piece in the middle of the spread never stands in the fold."""
+    a = Art(640, 400, seed=47, stroke=8.0, margin=0)
+    a.shape([(0.02, 0.04), (0.98, 0.04), (0.98, 0.96), (0.02, 0.96)], width=0.7)
+    a.shape([(0.06, 0.12), (0.94, 0.12), (0.94, 0.88), (0.06, 0.88)], width=0.3, fill=False)
+    for (x, y) in ((0.06, 0.12), (0.94, 0.12), (0.06, 0.88), (0.94, 0.88)):
+        a.ellipse(x, y, 0.014, 0.014, width=0.35)
+    a.save("mount", margin=0, flat_bottom=False, keep_canvas=True)
+
+
+def hud_chips():
+    """2D chrome for the paper stage (StyleBoxTexture, 9-sliced): a strip torn from a page
+    and a ticket stub with a perforated end. White paper and black ink with the drop shadow
+    baked in; Godot tints the paper to the theme's surface colour."""
+    rng = random.Random(71)
+
+    def torn(w, h, rag, seed_shift=0.0):
+        pad = 14
+        W, H = w * SS, h * SS
+        r = rng
+        top = [(pad * SS + i * (W - 2 * pad * SS) / 40, pad * SS + r.uniform(-1.0, 1.0) * SS) for i in range(41)]
+        right = [(W - pad * SS - r.uniform(0, rag) * SS, pad * SS + j * (H - 2 * pad * SS) / 10) for j in range(1, 10)]
+        bottom = [(W - pad * SS - i * (W - 2 * pad * SS) / 40, H - pad * SS + r.uniform(-1.0, 1.0) * SS) for i in range(41)]
+        left = [(pad * SS + r.uniform(0, rag) * SS, H - pad * SS - j * (H - 2 * pad * SS) / 10) for j in range(1, 10)]
+        return W, H, top + right + bottom + left
+
+    def finish(name, W, H, poly, ink_draw=None):
+        paper = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(paper).polygon(poly, fill=255)
+        # paper fibre: a faint mottle
+        noise = Image.new("L", (W // 6, H // 6))
+        noise.putdata([int(max(0, min(255, rng.gauss(128, 14)))) for _ in range((W // 6) * (H // 6))])
+        noise = noise.resize((W, H), Image.BICUBIC)
+        tone = ImageChops.subtract(Image.new("L", (W, H), 255), noise.point(lambda v: max(0, (v - 128)) // 8))
+        rgb = Image.merge("RGB", (tone, tone, tone))
+        if ink_draw:
+            ink_draw(ImageDraw.Draw(rgb), W, H)
+        shadow = paper.filter(ImageFilter.GaussianBlur(5 * SS))
+        shadow = ImageChops.offset(shadow, 3 * SS, 4 * SS).point(lambda v: int(v * 0.42))
+        black = Image.new("RGB", (W, H), (0, 0, 0))
+        rgb = Image.composite(rgb, black, paper)
+        alpha = ImageChops.lighter(paper, shadow)
+        rgba = rgb.convert("RGBA")
+        rgba.putalpha(alpha)
+        rgba = rgba.resize((W // SS, H // SS), Image.LANCZOS)
+        path = os.path.join(OUT, name + ".png")
+        rgba.save(path, optimize=True)
+        print("wrote", os.path.relpath(path, ROOT), rgba.size)
+
+
+    def ticket_ink(d, W, H):
+        # a perforated stub with a vermilion diamond, and two printed rules along the ticket
+        pad = 14 * SS
+        x = pad + 34 * SS
+        y = pad + 4 * SS
+        while y < H - pad - 3 * SS:
+            d.ellipse((x - 1.6 * SS, y - 1.6 * SS, x + 1.6 * SS, y + 1.6 * SS), fill=(40, 38, 34))
+            y += 6 * SS
+        cy = H // 2
+        cx = pad + 17 * SS
+        r = 6 * SS
+        d.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=(217, 56, 30))
+        d.rectangle((x + 8 * SS, pad + 4 * SS, W - pad - 8 * SS, pad + 5 * SS), fill=(150, 144, 134))
+        d.rectangle((x + 8 * SS, H - pad - 5 * SS, W - pad - 8 * SS, H - pad - 4 * SS), fill=(150, 144, 134))
+
+    def strip_ink(d, W, H):
+        # a printed double rule under the lettering, like a running head
+        pad = 14 * SS
+        y = H - pad - 10 * SS
+        d.rectangle((pad + 22 * SS, y, W - pad - 22 * SS, y + 2 * SS), fill=(40, 38, 34))
+        d.rectangle((pad + 22 * SS, y + 5 * SS, W - pad - 22 * SS, y + 6 * SS), fill=(40, 38, 34))
+
+    W, H, poly = torn(560, 120, 9)
+    finish("hud_strip", W, H, poly)
+    W, H, poly = torn(560, 120, 9)
+    finish("hud_title", W, H, poly, strip_ink)
+    W, H, poly = torn(260, 62, 2)
+    finish("hud_ticket", W, H, poly, ticket_ink)
+
+
 def map_sheet():
     """MapTable sheet: border, compass and margin doodles; the centre stays empty for live landmarks."""
     a = Art(1300, 900, seed=61, stroke=9.0, margin=0)
@@ -982,6 +1109,8 @@ def main():
     tag_shape()
     bubble()
     tray()
+    mount()
+    hud_chips()
     map_sheet()
     page_spread()
 

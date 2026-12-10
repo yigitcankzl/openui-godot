@@ -10,6 +10,9 @@ const BOOK_SIZE := Vector2(2.6, 1.62)
 const DESK_Y := 0.62
 const BOOK_TOP := 0.705
 const PAGE_CURL := 0.018
+const BLOTTER_MARGIN := Vector2(0.62, 0.56)
+const LAMP_AT := Vector3(-0.85, 3.7, 1.75)
+const INSPECTOR_FOOT := 62.0  # px kept free under the part inspector for the mode badge
 
 ## Anchor name -> [position, uniform scale] on the open book.
 const ANCHORS := {
@@ -37,6 +40,7 @@ var _set := Node3D.new()
 var _overrides: Dictionary = {}    # control instance id -> {key: [had, value]}
 var _controls: Dictionary = {}     # control instance id -> weakref
 var _restyle_clock := 0.0
+var _chips: Dictionary = {}        # "texture|slice|pad" -> StyleBoxTexture, shared by the chrome
 
 
 func dress(next_host: Node, next_theme: Resource) -> void:
@@ -132,21 +136,77 @@ func _build_set() -> void:
 	page.material_override = page_mat
 	page.position = center + Vector3(0, BOOK_TOP - DESK_Y - PAGE_CURL - 0.002, 0)
 	_set.add_child(page)
-	# one warm lamp from the upper left
+	_blotter(center)
+	# one warm lamp, high and a little to the front left: every shadow a standee, card or
+	# landmark throws lands on the pages or the blotter, never on the dark desk beyond
 	var lamp := SpotLight3D.new()
 	lamp.name = "PaperLamp"
 	lamp.light_color = _knob("lamp_color", Color("ffe3c2"))
 	lamp.light_energy = float(_knob("lamp_energy", 5.2))
-	lamp.spot_range = 7.0
+	lamp.spot_range = 8.0
 	lamp.spot_angle = float(_knob("lamp_angle", 34.0))
 	lamp.spot_angle_attenuation = float(_knob("lamp_falloff", 2.2))
 	lamp.spot_attenuation = 0.4
 	lamp.shadow_enabled = true
 	lamp.shadow_blur = 1.6
 	lamp.shadow_bias = 0.02
-	lamp.position = Vector3(-1.25, 3.1, 2.3)
+	lamp.position = LAMP_AT
 	_set.add_child(lamp)
-	lamp.look_at_from_position(lamp.position, Vector3(0.05, DESK_Y, 0.35))
+	lamp.look_at_from_position(lamp.position, Vector3(0.0, DESK_Y, 0.3))
+
+
+## A leather desk blotter under the book: the surface that catches the shadows behind the
+## pop-ups. Tooled with a thin gilt rule and held by four leather corners.
+func _blotter(center: Vector3) -> void:
+	var size := BOOK_SIZE + BLOTTER_MARGIN * 2.0
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = _knob("blotter", Color("27382f"))
+	leather.albedo_texture = KIT.GRAIN
+	leather.uv1_scale = Vector3(3, 3, 3)
+	leather.roughness = 0.72
+	leather.normal_enabled = true
+	leather.normal_texture = KIT.GRAIN_NORMAL
+	leather.normal_scale = 0.9
+	_box(Vector3(center.x, DESK_Y + 0.003, center.z), Vector3(size.x, 0.006, size.y), leather)
+	var gilt := StandardMaterial3D.new()
+	gilt.albedo_color = _knob("gilt", Color("b48f4e"))
+	gilt.metallic = 0.75
+	gilt.roughness = 0.38
+	var inset := 0.07
+	var w := 0.006
+	var inner := size - Vector2(inset, inset) * 2.0
+	for side in [-1.0, 1.0]:
+		_box(Vector3(center.x, DESK_Y + 0.0062, center.z + side * inner.y * 0.5), Vector3(inner.x, 0.0006, w), gilt)
+		_box(Vector3(center.x + side * inner.x * 0.5, DESK_Y + 0.0062, center.z), Vector3(w, 0.0006, inner.y), gilt)
+	# leather corner pockets, darker and a touch raised
+	var corner := StandardMaterial3D.new()
+	corner.albedo_color = (_knob("blotter", Color("27382f")) as Color).darkened(0.18)
+	corner.albedo_texture = KIT.GRAIN
+	corner.roughness = 0.6
+	var leg := 0.3
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tool.set_normal(Vector3.UP)
+			tool.set_uv(Vector2(0, 0))
+			tool.add_vertex(Vector3.ZERO)
+			# wind every triangle clockwise seen from above, so it faces the lamp
+			var a := Vector3(-sx * leg, 0, 0)
+			var b := Vector3(0, 0, -sz * leg)
+			if sx * sz < 0.0:
+				var swap := a
+				a = b
+				b = swap
+			tool.set_uv(Vector2(1, 0))
+			tool.add_vertex(a)
+			tool.set_uv(Vector2(0, 1))
+			tool.add_vertex(b)
+			var tri := MeshInstance3D.new()
+			tri.mesh = tool.commit()
+			tri.material_override = corner
+			tri.position = Vector3(center.x + sx * size.x * 0.5, DESK_Y + 0.0068, center.z + sz * size.y * 0.5)
+			_set.add_child(tri)
 
 
 ## Stage knobs from the theme's part_styles.Stage (desk, lamp_color, lamp_energy, lamp_angle,
@@ -279,7 +339,10 @@ func _stack_strips(layer: Node) -> void:
 func _restyle(node: Node) -> void:
 	# The theme picker and the part inspector style themselves from the theme resource; the
 	# stream x-ray is a dark code view with its own syntax colours and stays as it is.
-	if node.name == "OpenUIWorldThemePicker" or node is OpenUIPartInspector or node is OpenUIXRay: return
+	if node is OpenUIPartInspector:
+		_fit_inspector(node)
+		return
+	if node.name == "OpenUIWorldThemePicker" or node is OpenUIXRay: return
 	if node.get_meta("openui_theme_skip", false): return
 	if node is TextureRect and (node as TextureRect).texture is GradientTexture2D:
 		_set_prop(node as Control, "self_modulate", Color(1, 1, 1, 0))
@@ -291,6 +354,9 @@ func _restyle(node: Node) -> void:
 		_style_label(node as Label)
 	elif node is HSlider:
 		_style_slider(node as HSlider)
+	elif (node is PanelContainer or node is Panel) and node.get_parent() is CanvasLayer and (node as Control).is_visible_in_tree() and (node as Control).size.y > 8.0 and (node as Control).size.y < 60.0:
+		# a small chip over the view (the replay / live badge) is a ticket stub too
+		_set_override(node as Control, "stylebox", "panel", _chip("hud_ticket", Rect2(52, 17, 18, 19), Rect2(38, 3, 10, 4)))
 	elif node is PanelContainer or node is Panel:
 		_set_override(node as Control, "stylebox", "panel", _paper_box(0.0, 14, true))
 	for child in node.get_children(): _restyle(child)
@@ -302,19 +368,87 @@ func _style_label(label: Label) -> void:
 	_set_override(label, "font", "font", KIT.font(theme, big))
 	_set_override(label, "color", "font_color", KIT.color(theme, "ink", KIT.INK))
 	_set_override(label, "color", "font_shadow_color", Color(0, 0, 0, 0))
-	# Lettering that sits over the 3D view gets a pasted paper strip behind it.
+	# Lettering that sits over the 3D view is pasted on paper: a strip torn from a page for
+	# titles and lines, a ticket stub for the small counters, a tab for the speaker's name.
 	var over_scene := label.get_parent() is CanvasLayer or label.get_parent().get_class() == "Control"
-	if over_scene and label.text.strip_edges().length() > 1:
-		var speaker := label.get_theme_font_size("font_size") <= 22 and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
-		if speaker:
-			_set_override(label, "color", "font_color", KIT.color(theme, "accent", KIT.VERMILION))
-			_set_override(label, "font", "font", KIT.font(theme, false))
-		else:
-			var strip := _paper_box(-0.03 if big else 0.0, 10, false)
-			strip.content_margin_top = 4 if size >= 30 else 1
-			strip.content_margin_bottom = 4 if size >= 30 else 1
-			strip.shadow_size = 4
-			_set_override(label, "stylebox", "normal", strip)
+	if not over_scene or label.text.strip_edges().length() <= 1: return
+	var speaker := size <= 22 and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
+	if speaker:
+		_set_override(label, "color", "font_color", KIT.color(theme, "accent", KIT.VERMILION))
+		_set_override(label, "font", "font", KIT.font(theme, false))
+		_speaker_tab(label)
+		return
+	var counter := size < 30 and label.position.x < 200.0 and label.position.y < 240.0 and label.horizontal_alignment != HORIZONTAL_ALIGNMENT_CENTER
+	if counter:
+		_set_override(label, "stylebox", "normal", _chip("hud_ticket", Rect2(52, 17, 18, 19), Rect2(40, 3, 12, 4)))
+	elif size >= 30 and label.position.y < 240.0:
+		_set_override(label, "stylebox", "normal", _chip("hud_title", Rect2(28, 20, 28, 28), Rect2(14, 2, 16, 14)))
+	else:
+		_set_override(label, "stylebox", "normal", _chip("hud_strip", Rect2(28, 20, 28, 24), Rect2(16, 6, 16, 8)))
+	if label.autowrap_mode != TextServer.AUTOWRAP_OFF and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		_fit_one_line(label)
+
+
+## The part inspector's sheet ends above the bottom-right badge instead of running under it.
+func _fit_inspector(inspector: Node) -> void:
+	var panel := inspector.get_node_or_null("PartInspector") as Control
+	if panel != null and panel.offset_bottom > -INSPECTOR_FOOT: _set_prop(panel, "offset_bottom", -INSPECTOR_FOOT)
+
+
+## A paper chip from one of the HUD textures (tools/paper_art: hud_*), tinted to the theme's
+## paper. `slice` is the 9-slice margin in texture pixels (left, top, right, bottom as
+## position/size), `pad` the content margin on screen.
+func _chip(texture_name: String, slice: Rect2, pad: Rect2) -> StyleBox:
+	var key := "%s|%s|%s" % [texture_name, slice, pad]
+	if _chips.has(key): return _chips[key]
+	var texture := KIT.tex(texture_name)
+	if texture == null: return _paper_box(0.0, 10, false)
+	var box := StyleBoxTexture.new()
+	_chips[key] = box
+	box.texture = texture
+	box.modulate_color = KIT.color(theme, "surface", KIT.PAPER)
+	box.texture_margin_left = slice.position.x
+	box.texture_margin_top = slice.position.y
+	box.texture_margin_right = slice.size.x
+	box.texture_margin_bottom = slice.size.y
+	# the texture has 14 px of air (and the baked shadow) round the paper: draw it outside
+	# the control, so the paper itself lines up with the control's rect
+	box.expand_margin_left = 14
+	box.expand_margin_top = 14
+	box.expand_margin_right = 14
+	box.expand_margin_bottom = 14
+	box.content_margin_left = pad.position.x
+	box.content_margin_top = pad.position.y
+	box.content_margin_right = pad.size.x
+	box.content_margin_bottom = pad.size.y
+	return box
+
+
+## The speaker's name is a small tab pasted on the top edge of the line below it, sized to
+## the name, so the book's gutter never runs through its letters.
+func _speaker_tab(label: Label) -> void:
+	_set_override(label, "stylebox", "normal", _chip("hud_strip", Rect2(24, 18, 24, 20), Rect2(12, 1, 12, 2)))
+	var font := label.get_theme_font("font")
+	var width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x + 24.0
+	_set_prop(label, "anchor_left", 0.5)
+	_set_prop(label, "anchor_right", 0.5)
+	_set_prop(label, "offset_left", -width * 0.5)
+	_set_prop(label, "offset_right", width * 0.5)
+
+
+## A spoken line stays on one line: when the strip narrows (the part inspector opens beside
+## it) the lettering steps down a few sizes instead of wrapping.
+func _fit_one_line(label: Label) -> void:
+	var id := label.get_instance_id()
+	if not _overrides.has(id) or not (_overrides[id] as Dictionary).has("size:font_size"):
+		_set_override(label, "size", "font_size", label.get_theme_font_size("font_size"))
+	var natural := int(_overrides[id]["size:font_size"][2])
+	var box := label.get_theme_stylebox("normal")
+	var room := label.size.x - (box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT) if box != null else 0.0) - 8.0
+	var font := label.get_theme_font("font")
+	var fit := natural
+	while fit > 20 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > room: fit -= 1
+	if label.get_theme_font_size("font_size") != fit: label.add_theme_font_size_override("font_size", fit)
 
 
 func _style_button(button: Button) -> void:
@@ -322,9 +456,17 @@ func _style_button(button: Button) -> void:
 	_set_override(button, "color", "font_color", KIT.color(theme, "ink", KIT.INK))
 	_set_override(button, "color", "font_hover_color", KIT.color(theme, "accent", KIT.VERMILION))
 	_set_override(button, "color", "font_pressed_color", KIT.color(theme, "accent", KIT.VERMILION))
-	_set_override(button, "stylebox", "normal", _paper_box(0.0, 8, true, 2))
-	_set_override(button, "stylebox", "hover", _paper_box(0.0, 8, true, 2, true))
-	_set_override(button, "stylebox", "pressed", _paper_box(0.0, 8, true, 2, true))
+	var over_scene := button.get_parent() is CanvasLayer
+	if over_scene:
+		# a hint over the view is a ticket stub, like the counters
+		var ticket := _chip("hud_ticket", Rect2(52, 17, 18, 19), Rect2(40, 4, 12, 5))
+		_set_override(button, "stylebox", "normal", ticket)
+		_set_override(button, "stylebox", "hover", ticket)
+		_set_override(button, "stylebox", "pressed", ticket)
+	else:
+		_set_override(button, "stylebox", "normal", _paper_box(0.0, 8, true, 2))
+		_set_override(button, "stylebox", "hover", _paper_box(0.0, 8, true, 2, true))
+		_set_override(button, "stylebox", "pressed", _paper_box(0.0, 8, true, 2, true))
 	_set_override(button, "stylebox", "focus", StyleBoxEmpty.new())
 
 
@@ -410,13 +552,16 @@ func _set_override(control: Control, kind: String, item: String, value: Variant)
 			"color": saved[key] = [control.has_theme_color_override(item), control.get_theme_color(item) if control.has_theme_color_override(item) else null]
 			"stylebox": saved[key] = [control.has_theme_stylebox_override(item), control.get_theme_stylebox(item) if control.has_theme_stylebox_override(item) else null]
 			"icon": saved[key] = [control.has_theme_icon_override(item), control.get_theme_icon(item) if control.has_theme_icon_override(item) else null]
-	elif kind == "stylebox" or kind == "icon":
+			# [had an override, its value, the size the control would have without us]
+			"size": saved[key] = [control.has_theme_font_size_override(item), control.get_theme_font_size(item) if control.has_theme_font_size_override(item) else null, value]
+	elif kind == "stylebox" or kind == "icon" or kind == "size":
 		return  # already styled; keep the same box so layouts don't jitter
 	match kind:
 		"font": control.add_theme_font_override(item, value)
 		"color": control.add_theme_color_override(item, value)
 		"stylebox": control.add_theme_stylebox_override(item, value)
 		"icon": control.add_theme_icon_override(item, value)
+		"size": control.add_theme_font_size_override(item, value)
 
 
 func _set_prop(control: Control, prop: String, value: Variant) -> void:
@@ -454,5 +599,8 @@ func _restore_chrome() -> void:
 				"icon":
 					if had: control.add_theme_icon_override(item, value)
 					else: control.remove_theme_icon_override(item)
+				"size":
+					if had: control.add_theme_font_size_override(item, value)
+					else: control.remove_theme_font_size_override(item)
 	_overrides.clear()
 	_controls.clear()

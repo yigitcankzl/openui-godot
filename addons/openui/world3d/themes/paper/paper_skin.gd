@@ -9,6 +9,9 @@ extends Node3D
 const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
 const HIDDEN_META := "paper_hidden_layers"
 const HIDDEN_LIGHT_META := "paper_hidden_cull"
+## Shared with the other skins: a die visual's own transform before a theme scaled it.
+const DIE_BASE_META := "openui_die_base"
+const DIE_SCALE := 1.3
 const BATCH_GAP_MS := 2500
 const DRY_MS := 15000
 
@@ -253,6 +256,12 @@ func _restore_walk(node: Node, is_root: bool) -> void:
 	if node is Label3D and node.has_meta("paper_label_original"):
 		(node as Label3D).modulate = node.get_meta("paper_label_original")
 		node.remove_meta("paper_label_original")
+	if node is Label3D and node.has_meta("paper_label_font"):
+		(node as Label3D).font = node.get_meta("paper_label_font")
+		node.remove_meta("paper_label_font")
+	if node.has_meta(DIE_BASE_META):
+		(node as Node3D).transform = node.get_meta(DIE_BASE_META)
+		node.remove_meta(DIE_BASE_META)
 	for child in node.get_children(): _restore_walk(child, false)
 
 
@@ -268,14 +277,17 @@ func _style_die(body: RigidBody3D) -> void:
 			child.set_meta("paper_die_original", mesh.material_override)
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = _knob("d20", Color("c99a4e")) if d20 else _knob("d6", Color("d2ad78"))
-			mat.metallic = 0.55 if d20 else 0.0
-			mat.roughness = 0.38 if d20 else 0.58
+			mat.metallic = 0.3 if d20 else 0.0
+			mat.roughness = 0.46 if d20 else 0.58
 			mat.metallic_specular = 0.7
 			mesh.material_override = mat
 		elif child is Label3D and not child.has_meta("paper_label_original"):
+			# engraved numerals: the book's display serif in ink, not the sketchy dungeon face
 			var number := child as Label3D
 			number.set_meta("paper_label_original", number.modulate)
-			number.modulate = Color("1b1a17")
+			number.set_meta("paper_label_font", number.font)
+			number.modulate = KIT.color(theme, "ink", KIT.INK)
+			number.font = KIT.font(theme, true)
 
 
 # ------------------------------------------------------------------ building
@@ -463,7 +475,8 @@ func _build_enemy(props: Dictionary) -> void:
 
 func _standee(lettering: String, height: float, parent: Node3D) -> Node3D:
 	var hinge := _figure(KIT.tex("standee_blank"), height, parent)
-	var size := Vector2(height * 501.0 / 747.0, height)
+	var art := KIT.tex("standee_blank")
+	var size := Vector2(height * float(art.get_width()) / float(art.get_height()), height) if art != null else Vector2(height * 0.68, height)
 	var name_label := KIT.label(lettering, 96, 0.0022, theme, true, size.x * 0.78)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	KIT.fit(name_label, 96, size.x * 0.78, 36)
@@ -507,6 +520,11 @@ func _build_item(props: Dictionary) -> void:
 	var rarity := str(props.get("rarity", "")).strip_edges().to_lower()
 	if not rarity.is_empty() and rarity != "common": sub = rarity if sub.is_empty() else "%s  ·  %s" % [sub, rarity]
 	_nameplate(str(props.get("name", "Item")), float(_knob("plate_width", 0.44)), Vector3(0, 0, 0.14), _root, sub)
+	# the ware and its plate stand on a printed mount card, so a piece in the middle of the
+	# spread bridges the gutter instead of standing in the fold
+	var mount := KIT.flat(KIT.tex("mount"), Vector2(float(_knob("plate_width", 0.44)) + 0.05, 0.32), theme, 0.003)
+	mount.position.z = 0.045
+	_root.add_child(mount)
 
 
 func _build_tag(props: Dictionary, parent: Node3D, at: Vector3) -> void:
@@ -644,25 +662,43 @@ func _build_coins(props: Dictionary) -> void:
 		_add_hinge(hinge)
 	var label := KIT.label("%d gold" % amount, 46, 0.0014, theme, true)
 	label.rotation.x = -PI * 0.5
-	label.position = Vector3(0.0, 0.003, 0.2)
+	label.position = Vector3(0.04, 0.005, 0.2)
 	_root.add_child(_accent_label(label))
 
 
 func _build_dice(_props: Dictionary) -> void:
 	var tray := KIT.flat(KIT.tex("tray"), Vector2(0.8, 0.64), theme, 0.004)
 	_root.add_child(tray)
-	# the roll is inked on a slip at the tray's edge, in vermilion
-	var built := KIT.sheet(KIT.plain(), 0.15, theme, 0.004)
-	var hinge: Node3D = built.hinge
-	((built.front as MeshInstance3D).mesh as QuadMesh).size = Vector2(0.3, 0.15)
-	var lean := Node3D.new()
-	lean.position = Vector3(-0.58, 0.0, 0.1)
-	lean.rotation = Vector3(-0.55, 0.35, 0.0)
-	_root.add_child(lean)
-	_add_hinge(hinge, lean)
-	_roll_label = KIT.label("roll", 80, 0.0016, theme, true)
-	_roll_label.position = Vector3(0, 0.075, 0.004)
-	hinge.add_child(_roll_label)
+	# the roll is inked on a folded tent card standing on the page by the tray: two leaves
+	# leaning together, so it visibly sits on the paper and throws a little shadow
+	var tent := Node3D.new()
+	tent.name = "RollTent"
+	tent.position = Vector3(-0.6, 0.0, 0.12)
+	tent.rotation.y = 0.32
+	_root.add_child(tent)
+	var leaf_h := 0.16
+	var lean := 0.36
+	for side in [1.0, -1.0]:
+		var leaf_root := Node3D.new()
+		leaf_root.position = Vector3(0, 0.0, side * leaf_h * sin(lean))
+		leaf_root.rotation.x = -lean
+		if side < 0.0: leaf_root.rotation.y = PI
+		tent.add_child(leaf_root)
+		var built := KIT.sheet(KIT.plain(), leaf_h, theme, 0.003)
+		((built.front as MeshInstance3D).mesh as QuadMesh).size = Vector2(0.32, leaf_h)
+		((built.front as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("world_size", Vector2(0.32, leaf_h))
+		var hinge: Node3D = built.hinge
+		_add_hinge(hinge, leaf_root)
+		if side > 0.0:
+			# a ruled border printed on the front leaf
+			var rule := KIT.flat(KIT.tex("mount"), Vector2(0.3, leaf_h - 0.016), theme, 0.0)
+			rule.rotation.x = PI * 0.5
+			rule.position = Vector3(0, leaf_h * 0.5, 0.0015)
+			rule.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hinge.add_child(rule)
+			_roll_label = KIT.label("roll", 46, 0.0016, theme, true)
+			_roll_label.position = Vector3(0, leaf_h * 0.5, 0.004)
+			hinge.add_child(_roll_label)
 
 
 func _build_map(props: Dictionary) -> void:
@@ -828,7 +864,7 @@ func _update_dice() -> void:
 		_roll_label.text = text
 		var accent := KIT.color(theme, "accent", KIT.VERMILION)
 		_roll_label.modulate = accent if total > 0 and not rolling else KIT.color(theme, "ink", KIT.INK)
-		_roll_label.font_size = 80 if total > 0 else 56
+		_roll_label.font_size = 72 if total > 0 else 46
 
 
 func _follow(delta: float) -> void:
@@ -849,6 +885,25 @@ func _follow(delta: float) -> void:
 				_root.visible = visual.visible
 		"Dice":
 			_update_dice()
+			_seat_dice()
+
+
+## The die is drawn larger than its physics body (numerals you can read from the camera) and
+## dropped onto the paper tray instead of the hidden felt. Every frame, because it rolls.
+func _seat_dice() -> void:
+	var sides := 20 if str(part.get_meta("openui_props", {}).get("sides", "d6")).to_lower() == "d20" else 6
+	var rest: float = part.call("_rest_height", sides) if part.has_method("_rest_height") else 0.08
+	var drop := 0.01
+	for body in part.find_children("*", "RigidBody3D", true, false):
+		var rot := (body as Node3D).transform.basis.orthonormalized()
+		var lift := rot.inverse() * Vector3.UP * ((DIE_SCALE - 1.0) * rest - drop)
+		for child in body.get_children():
+			if not (child is MeshInstance3D or child is Label3D): continue
+			if not child.has_meta(DIE_BASE_META): child.set_meta(DIE_BASE_META, (child as Node3D).transform)
+			var base: Transform3D = child.get_meta(DIE_BASE_META)
+			var scaled := Transform3D(Basis().scaled(Vector3.ONE * DIE_SCALE), Vector3.ZERO) * base
+			scaled.origin += lift
+			(child as Node3D).transform = scaled
 
 
 ## A paper figure never stands perfectly still: a sub-degree sway sampled at 12 fps,
