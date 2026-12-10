@@ -25,12 +25,13 @@ Task 36 live rerun (2026-12-10): **6/6 full playthroughs**, **28/28 usable turns
 (100%)**, **0 empty renders**, **0 unknown-component failures**, and **0 missing-tool
 failures**. Median time to first rendered object was **1,169 ms**. The strict copy
 check scanned all 28 raw turns for demo-story proper nouns and prompt sentences: **0
-turns with a match** (clean). The regression came from a final panel-only reliability
+turns with a match** (clean). The committed [redacted report](evals/adventure-live-2026-12-10.json)
+contains per-turn diagnostics without keys or endpoints. The regression came from a final panel-only reliability
 instruction contradicting the world prompt, plus generated scenes occasionally using
 one declared Mutation directly instead of wrapping it in an Action. The prompt now
 distinguishes panel and world roots, and the world runtime recovers only an unambiguous
-single direct Mutation. Live results are model-variable; the detailed report is
-`tests/evals/out/adventure_live/report.json`.
+single direct Mutation. Live results are model-variable; unredacted local output stays
+under the gitignored `tests/evals/out/adventure_live/` directory.
 
 | Failure class | Turns |
 |---|---:|

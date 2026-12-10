@@ -7,6 +7,8 @@ const OUT_ROOT := "res://tests/evals/out/adventure_live"
 const TURN_TIMEOUT_MS := 50000
 const DEMO_COPY_MARKERS := [
 	"ashbone", "graveguard", "moonlit relic", "the watcher's oath", "iron sword",
+	"camp", "lantern marsh", "copper ferry", "lantern trail", "marsh warden",
+	"reed scout", "riverglass relic", "the ferryman's debt", "copper lantern",
 	"bone rises from the dark. roll before it reaches you.",
 	"three roads wait beneath your hand. choose one.",
 	"the dust settles around something worth keeping.",
