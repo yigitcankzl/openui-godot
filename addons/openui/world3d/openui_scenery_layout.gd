@@ -23,6 +23,9 @@ const PROP_SCRIPT := preload("res://addons/openui/world3d/parts/prop.gd")
 const FRONT_COST := {"tall": 8.0, "mid": 4.0, "low": 1.2}
 ## Cost of standing in front of another part (between it and the reader), by kind of piece.
 const OCCLUDE_COST := {"tall": 30.0, "mid": 15.0, "low": 2.0}
+## Mild cost of standing right behind a part, where the part hides the piece and the two
+## silhouettes merge; gaps and flanks read better.
+const HIDDEN_COST := 1.5
 const NOT_OBSTACLES := ["Area", "Counter", "Shelf", "Board", "Table", "Say", "CameraFocus", "PriceTag", "Prop"]
 const HEROES := [["Enemy"], ["Item", "CoinPile"], ["MapTable"], ["ChoiceCard", "Note", "Dice"]]
 const SLOT_META := "openui_scenery_slot"
@@ -199,6 +202,7 @@ static func _pick_spot(node: Node3D, kind: String, r: float, s: float, hero: Rec
 			cost += p.distance_to(nearest) / s
 			cost += maxf(0.0, p.y - hero.get_center().y) / s * front_cost
 			cost += _occludes(p, r, parts_rects) * occlude_cost
+			cost += _hidden_behind(p, r, parts_rects) * HIDDEN_COST
 			# lean to whichever side has fewer props so far
 			if balance != 0.0: cost += 0.6 * maxf(0.0, signf(p.x - hero.get_center().x) * signf(balance))
 			if cost < best_cost:
@@ -216,6 +220,15 @@ static func _occludes(p: Vector2, r: float, parts_rects: Array[Rect2]) -> float:
 	for rect in parts_rects:
 		if p.y - r * 0.5 <= rect.end.y: continue
 		if p.x + r * 0.8 < rect.position.x or p.x - r * 0.8 > rect.end.x: continue
+		count += 1.0
+	return count
+
+
+static func _hidden_behind(p: Vector2, r: float, parts_rects: Array[Rect2]) -> float:
+	var count := 0.0
+	for rect in parts_rects:
+		if p.y + r * 0.5 >= rect.position.y: continue
+		if p.x + r * 0.5 < rect.position.x or p.x - r * 0.5 > rect.end.x: continue
 		count += 1.0
 	return count
 
