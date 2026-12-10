@@ -56,6 +56,7 @@ class TableControl:
 				var value: Variant = row[column] if row is Array and column < row.size() else row.get(str(columns_data[column]), "") if row is Dictionary else ""
 				item.set_text(column, _cell_text(value)); if value is int or value is float: item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT); if row_index % 2 == 1: item.set_custom_bg_color(column, Color(1, 1, 1, 0.035))
 	func _cell_text(value: Variant) -> String:
+		if value == null: return ""  # a value still streaming in is omitted, never printed as "<null>"
 		if value is Dictionary and value.has("props"): return str(value.props.get("text", value.props.get("label", value.props.get("value", ""))))
 		return str(value)
 	func _sort(column: int, _button: int) -> void:
