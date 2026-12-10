@@ -40,6 +40,7 @@ var _set := Node3D.new()
 var _overrides: Dictionary = {}    # control instance id -> {key: [had, value]}
 var _controls: Dictionary = {}     # control instance id -> weakref
 var _restyle_clock := 0.0
+var _chips: Dictionary = {}        # "texture|slice|pad" -> StyleBoxTexture, shared by the chrome
 
 
 func dress(next_host: Node, next_theme: Resource) -> void:
@@ -353,7 +354,7 @@ func _restyle(node: Node) -> void:
 		_style_label(node as Label)
 	elif node is HSlider:
 		_style_slider(node as HSlider)
-	elif (node is PanelContainer or node is Panel) and node.get_parent() is CanvasLayer and (node as Control).size.y < 60.0:
+	elif (node is PanelContainer or node is Panel) and node.get_parent() is CanvasLayer and (node as Control).is_visible_in_tree() and (node as Control).size.y > 8.0 and (node as Control).size.y < 60.0:
 		# a small chip over the view (the replay / live badge) is a ticket stub too
 		_set_override(node as Control, "stylebox", "panel", _chip("hud_ticket", Rect2(52, 17, 18, 19), Rect2(38, 3, 10, 4)))
 	elif node is PanelContainer or node is Panel:
@@ -398,9 +399,12 @@ func _fit_inspector(inspector: Node) -> void:
 ## paper. `slice` is the 9-slice margin in texture pixels (left, top, right, bottom as
 ## position/size), `pad` the content margin on screen.
 func _chip(texture_name: String, slice: Rect2, pad: Rect2) -> StyleBox:
+	var key := "%s|%s|%s" % [texture_name, slice, pad]
+	if _chips.has(key): return _chips[key]
 	var texture := KIT.tex(texture_name)
 	if texture == null: return _paper_box(0.0, 10, false)
 	var box := StyleBoxTexture.new()
+	_chips[key] = box
 	box.texture = texture
 	box.modulate_color = KIT.color(theme, "surface", KIT.PAPER)
 	box.texture_margin_left = slice.position.x

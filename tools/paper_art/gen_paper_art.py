@@ -476,20 +476,30 @@ def skeleton_mage():
 
 
 def standee_blank():
-    """Unknown asset keys: an arch-topped theatre card; Godot letters the name on it."""
+    """Unknown asset keys: an artist's placeholder card (clipped corners, a dog-eared corner,
+    a pencilled cut line and an unfinished pencil sketch). Godot letters the name on it.
+    Square-shouldered on purpose: an arch-topped card read as a gravestone."""
     a = Art(560, 840, seed=71)
-    seq = []
-    for i in range(41):
-        ang = math.pi + math.pi * i / 40
-        seq.append((0.5 + 0.4 * math.cos(ang), 0.36 + 0.4 * math.sin(ang) * 560 / 840))
-    seq += [(0.9, 0.93), (0.1, 0.93)]
-    a.shape(seq, width=1.1)
-    inner = [(0.5 + (x - 0.5) * 0.86, 0.36 + (y - 0.36) * 0.88 + 0.01) if y < 0.9 else (0.5 + (x - 0.5) * 0.86, 0.87) for x, y in seq]
-    a.shape(inner, width=0.4, fill=False)
-    # pencil sketch of "something" -- a loose question of a silhouette, left unfinished on purpose
-    a.hatch([(0.18, 0.62), (0.82, 0.62), (0.82, 0.86), (0.18, 0.86)], angle=60, gap=0.03, width=0.25, density=0.8)
-    # tiny flourish under the name area
-    a.line([(0.3, 0.6), (0.42, 0.585), (0.5, 0.6), (0.58, 0.585), (0.7, 0.6)], width=0.45)
+    c = 0.06
+    k = a.w / a.h
+    fold = 0.16
+    outer = [(0.08 + c, 0.06), (0.92 - fold, 0.06), (0.92, 0.06 + fold * k), (0.92, 0.93), (0.08, 0.93), (0.08, 0.06 + c * k)]
+    a.shape(outer, width=1.1)
+    # the dog-ear, folded forward
+    a.shape([(0.92 - fold, 0.06), (0.92 - fold, 0.06 + fold * k), (0.92, 0.06 + fold * k)], tone=SHADE, width=0.7)
+    # pencilled cut line just inside the edge, in dashes
+    inset = 0.045
+    path = [(0.08 + inset, 0.06 + 0.05), (0.92 - fold - 0.01, 0.06 + 0.05), (0.92 - inset, 0.06 + fold * k + 0.02), (0.92 - inset, 0.93 - 0.035), (0.08 + inset, 0.93 - 0.035), (0.08 + inset, 0.06 + 0.05)]
+    for p, q in zip(path, path[1:]):
+        n = max(2, int(math.dist(p, q) / 0.035))
+        for i in range(0, n, 2):
+            t0, t1 = i / n, min(1.0, (i + 1) / n)
+            a.pencil([(p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0), (p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1)], width=0.35, value=150)
+    # an unfinished pencil sketch of "something" low on the card, under the lettering
+    a.pencil([(0.24, 0.86), (0.3, 0.76), (0.4, 0.7), (0.52, 0.69), (0.62, 0.72), (0.7, 0.78), (0.76, 0.86)], width=0.45, value=165, curve=True)
+    a.pencil([(0.58, 0.7), (0.64, 0.64), (0.72, 0.63), (0.76, 0.67), (0.72, 0.7)], width=0.4, value=165, curve=True)
+    a.pencil([(0.34, 0.74), (0.3, 0.68), (0.33, 0.64)], width=0.35, value=175, curve=True)
+    a.pencil_hatch([(0.3, 0.8), (0.7, 0.8), (0.72, 0.86), (0.28, 0.86)], angle=60, gap=0.02, width=0.25, value=200)
     ground(a, 0.1, 0.9, 0.94)
     a.save("standee_blank")
 

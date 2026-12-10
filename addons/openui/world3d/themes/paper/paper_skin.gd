@@ -475,7 +475,8 @@ func _build_enemy(props: Dictionary) -> void:
 
 func _standee(lettering: String, height: float, parent: Node3D) -> Node3D:
 	var hinge := _figure(KIT.tex("standee_blank"), height, parent)
-	var size := Vector2(height * 501.0 / 747.0, height)
+	var art := KIT.tex("standee_blank")
+	var size := Vector2(height * float(art.get_width()) / float(art.get_height()), height) if art != null else Vector2(height * 0.68, height)
 	var name_label := KIT.label(lettering, 96, 0.0022, theme, true, size.x * 0.78)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	KIT.fit(name_label, 96, size.x * 0.78, 36)
