@@ -14,6 +14,7 @@ const MODELS := preload("res://addons/openui/world3d/themes/scifi/scifi_models.g
 const HIDDEN_META := "scifi_hidden_layers"
 const HIDDEN_LIGHT_META := "scifi_hidden_cull"
 const GROUP := "scifi_skin"
+const SHAPES_KNOWN := ["river"]  # flat scenery the skin draws itself (no baked mesh)
 ## Shared with the other skins: a die visual's own transform before a theme scaled it.
 const DIE_BASE_META := "openui_die_base"
 const DIE_SCALE := 1.75
@@ -383,6 +384,7 @@ func _signature_for(props: Dictionary) -> String:
 		"Say": return "%s|%s" % [props.get("speaker", ""), props.get("text", "")]
 		"CoinPile": return str(mini(int(props.get("amount", 0)), 400) / 4)
 		"Dice": return "%s|%s" % [props.get("sides", "d6"), props.get("count", 1)]
+		"Prop": return "%s|%s" % [props.get("key", ""), props.get("label", "")]
 	return ""
 
 
@@ -418,6 +420,7 @@ func _rebuild(props: Dictionary) -> void:
 		"Say": _build_say(props)
 		"CoinPile": _build_coins(props)
 		"Dice": _build_dice(props)
+		"Prop": _build_prop(props)
 	for entry in _reveals:
 		(entry.mat as ShaderMaterial).set_shader_parameter("reveal", 1.0 if _projected else 0.0)
 		if not _projected:
@@ -545,6 +548,54 @@ func _build_enemy(props: Dictionary) -> void:
 		_segments.append(seg)
 	_reveal(plate.mat, [_plate_title, _plate_status, _hp_label] + plate_labels)
 	_hp = -1
+
+
+## Scenery: a terrain scan of the place, projected in the table's cool ink (hostiles are amber),
+## materializing bottom-up like the figures. The river is a flat projected channel. A key
+## with nothing on file gets the same "no match" readout as an unknown enemy.
+func _build_prop(props: Dictionary) -> void:
+	var key := str(props.get("key", "")).strip_edges().to_lower().replace(" ", "_").replace("-", "_")
+	var shape: Dictionary = part.call("prop_shape") if part.has_method("prop_shape") else {"h": 1.0, "r": 0.4, "kind": "mid"}
+	var terrain := _tint(KIT.color(theme, "terrain", KIT.color(theme, "accent", KIT.ICE)))
+	var intensity := float(_knob("intensity", 0.4))
+	_figure_holder = Node3D.new()
+	_figure_holder.name = "Projection"
+	_root.add_child(_figure_holder)
+	var mesh := _visual("Prop", key) as Mesh
+	var top := float(shape.get("h", 1.0))
+	if str(shape.get("kind", "")) == "flat" and SHAPES_KNOWN.has(key):
+		# a projected channel: a flat band with scanlines running along it
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(float(shape.get("length", 5.6)), float(shape.get("width", 0.7)))
+		_figure_mat = KIT.holo(terrain, intensity * 1.3, 0.55)
+		_figure_mat.set_shader_parameter("reveal_top", 0.05)
+		_figure_mat.set_shader_parameter("reveal_bottom", -0.05)
+		_figure = KIT.mesh_node(plane, _figure_mat, Vector3(0, 0.012, 0))
+		_figure.name = "Channel"
+		_figure_holder.add_child(_figure)
+		_reveal(_figure_mat, [], false)
+	elif mesh != null:
+		top = maxf(mesh.get_aabb().end.y, 0.2)
+		_emitter_node = _emitter(_root, clampf(float(shape.get("r", 0.4)) * 0.55, 0.14, 0.5), terrain, 0.0)
+		_figure_mat = KIT.holo(terrain, intensity, float(_knob("body", 0.06)))
+		_figure_mat.set_shader_parameter("reveal_top", top * 1.02)
+		_figure = KIT.mesh_node(mesh, _figure_mat, Vector3(0, 0.04, 0))
+		_figure.name = "Scan"
+		_figure_holder.add_child(_figure)
+		_reveal(_figure_mat, [], false)
+	else:
+		_emitter_node = _emitter(_root, 0.26, terrain, 0.0)
+		top = 1.0
+		_unknown_standee(key, top, terrain)
+	var text := str(props.get("label", "")).strip_edges()
+	if not text.is_empty():
+		var tag := KIT.label(text.to_upper(), 64, 0.0034, KIT.font(theme, true), KIT.ice(theme))
+		tag.name = "PlaceName"
+		tag.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		tag.position = Vector3(0, top + 0.22, 0)
+		KIT.fit(tag, 64, maxf(2.2, float(shape.get("r", 0.4)) * 4.0), 30)
+		_root.add_child(tag)
+		_reveal(_figure_mat, [tag], false)
 
 
 ## Unknown model key: the projector has nothing on file, so it says so and shows the name.
