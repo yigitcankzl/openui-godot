@@ -293,6 +293,7 @@ func _build_fields(params: Array[String]) -> void:
 		if not params.has(param): continue
 		var label := Label.new()
 		label.text = str(entry[1])
+		if part_type == "CoinPile" and param == "amount" and _theme != null: label.text = _theme.word("currency").capitalize()
 		label.set_meta("role", "field")
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		grid.add_child(label)
@@ -536,7 +537,7 @@ func _display_name() -> String:
 	for key in ["name", "title", "label", "speaker", "text"]:
 		if props.has(key) and not str(props[key]).is_empty(): return str(props[key])
 	if part_type == "Dice": return "%s × %d" % [str(props.get("sides", "d20")), int(props.get("count", 1))]
-	if part_type == "CoinPile": return "%d gold" % int(props.get("amount", 0))
+	if part_type == "CoinPile": return _theme.price_text(int(props.get("amount", 0))) if _theme != null else "%d gold" % int(props.get("amount", 0))
 	return statement_id
 
 

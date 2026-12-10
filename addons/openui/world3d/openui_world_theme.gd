@@ -54,6 +54,50 @@ extends Resource
 @export_category("Sounds")
 @export var sounds: Dictionary = {}
 
+@export_category("Lexicon")
+## Optional words the host's HUD and the renderer's own prompts use in this world. The program
+## text never changes with the theme; only the frame around it does (a sci-fi world counts
+## CREDITS, a fantasy one GOLD). Missing keys fall back to LEXICON_DEFAULTS. Keys:
+## title (HUD title; empty = host's own), currency (HUD word), currency_short, price
+## ({amount}, {currency}, {currency_short}), buy_prompt / take_prompt ({name}, {price}),
+## hp (HUD label), speaker ({speaker}), speaker_case ("upper", "lower" or "none").
+@export var lexicon: Dictionary = {}
+
+const LEXICON_DEFAULTS := {
+	"title": "",
+	"currency": "GOLD",
+	"currency_short": "g",
+	"price": "{amount}{currency_short}",
+	"buy_prompt": "[E] Buy {name} · {price}",
+	"take_prompt": "[E] Take {name}",
+	"hp": "HP",
+	"speaker": "{speaker}",
+	"speaker_case": "upper",
+}
+
+
+## A lexicon word, or its default (see LEXICON_DEFAULTS), or fallback for unknown keys.
+func word(key: String, fallback := "") -> String:
+	return str(lexicon.get(key, LEXICON_DEFAULTS.get(key, fallback)))
+
+
+## An amount of money in this world's words: 25g, 25 gold, 25 CR.
+func price_text(amount: int) -> String:
+	return word("price").format({"amount": amount, "currency": word("currency"), "currency_short": word("currency_short")})
+
+
+## The interaction prompt for buying (or taking, take = true) a named item.
+func item_prompt(item_name: String, price: int, take := false) -> String:
+	return word("take_prompt" if take else "buy_prompt").format({"name": item_name, "price": price_text(price)})
+
+
+## A speaker name as this world letters it ("STORYTELLER", "COMMS // STORYTELLER").
+func speaker_text(speaker: String) -> String:
+	match word("speaker_case"):
+		"upper": speaker = speaker.to_upper()
+		"lower": speaker = speaker.to_lower()
+	return word("speaker").format({"speaker": speaker})
+
 
 func visual(part_type: String, asset_key: String) -> Resource:
 	var table: Variant = part_visuals.get(part_type, {})
