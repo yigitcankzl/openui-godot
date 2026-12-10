@@ -339,9 +339,10 @@ func _closest_recording(message: String) -> String:
 
 
 func _recording_files() -> Array[String]:
-	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(LIVE_RECORDINGS)): return []
+	# res:// paths, not globalized ones: exported builds (web) list the recordings inside the pck.
+	if not DirAccess.dir_exists_absolute(LIVE_RECORDINGS): return []
 	var files: Array[String] = []
-	for file in DirAccess.get_files_at(ProjectSettings.globalize_path(LIVE_RECORDINGS)):
+	for file in DirAccess.get_files_at(LIVE_RECORDINGS):
 		if str(file).ends_with(".ouirec"): files.append(str(file))
 	return files
 
