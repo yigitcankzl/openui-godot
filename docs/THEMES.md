@@ -57,7 +57,7 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 ### Shared UI `part_styles` keys (any theme)
 
 - `Inspector` (the part inspector panel): colours `panel`, `ink`, `muted`, `rule`, `code`, `string`, `button`, `thumb`, `track`, `knob`, `on_accent`, `danger_ink`, `pressed_ink`, `shadow`; `corner` (radius), `chamfer` (pixels: cut the top-left and bottom-right corners at 45 degrees instead), `shadow_size`, `shadow_offset` (Vector2), `ruled` (a rule all round instead of the accent spine) and `rule_width`. Defaults reproduce the dark dungeon panel. Texture2D model visuals are shown as their own thumbnails.
-- `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`, `scale` (prompt size for the theme's camera distance; the dungeon's closer camera uses 0.6).
+- `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`, `scale` (prompt size for the theme's camera distance; the dungeon's closer camera uses 0.6), `min_lift` and `gap` (metres the prompt floats above the part; defaults 0.3 and 0.14, the dungeon 0.12 and 0.05 so it sits just over the ware, in front of the table and out of the depth-of-field blur).
 - `Stream`: `script` (the theme's `OpenUIStreamView` subclass).
 
 ## Switching

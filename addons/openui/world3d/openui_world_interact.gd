@@ -10,6 +10,8 @@ var _prompt := Label3D.new()
 var _prompt_lift := 0.7
 var _plate: MeshInstance3D
 var _plate_style: Dictionary = {}
+var _min_lift := 0.3
+var _gap := 0.14
 
 
 func set_world_theme(theme: OpenUIWorldTheme) -> void:
@@ -21,6 +23,9 @@ func set_world_theme(theme: OpenUIWorldTheme) -> void:
 	# prompt on a printed strip (paper) instead of outlined lettering.
 	# Optional: theme.part_styles.Prompt.scale sizes the prompt for the theme's camera distance.
 	_prompt.pixel_size = 0.0012 * float(theme.style("Prompt", "scale", 1.0))
+	# ... and min_lift / gap (metres) how far above the part it floats.
+	_min_lift = float(theme.style("Prompt", "min_lift", 0.3))
+	_gap = float(theme.style("Prompt", "gap", 0.14))
 	_plate_style = {}
 	var plate: Variant = theme.style("Prompt", "plate", null)
 	if plate is Color:
@@ -144,7 +149,7 @@ func _lift_above(part: Node3D) -> float:
 		if instance.name == "PromptPlate" or instance.name == "Rule": continue
 		var box := instance.global_transform * instance.get_aabb()
 		top = maxf(top, box.end.y - part.global_position.y)
-	return clampf(top, 0.3, 1.6) + 0.14
+	return clampf(top, _min_lift, 1.6) + _gap
 
 
 func _input(event: InputEvent) -> void:
