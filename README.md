@@ -77,9 +77,9 @@ view.end_stream()
 
 ## Panel path
 
-![Card, Table, Form, and Chart streaming into ordinary Godot Control nodes](docs/panel.gif)
+![A recorded model answer streaming KPI cards, a chart and a table into ordinary Godot Control nodes, statement by statement, beside the X-ray stream view](docs/panel.gif)
 
-The default library's `Card`, `Table`, `Form`, and `Chart` components stream into ordinary `Control` nodes in the bundled Live 2D example.
+In the bundled Live 2D example a recorded model answer streams the default library's `Card`, `Grid`, `Chart`, and `Table` into ordinary `Control` nodes, one statement at a time; the X-ray on the left shows the raw OpenUI Lang as it arrives. (The recording is untimed, so the GIF replays it at a fixed token rate.)
 
 ## Demo controls
 
