@@ -78,6 +78,14 @@ var _prompt_title: Label
 var _prompt_buttons: Array[Button] = []
 var _vignette_material: ShaderMaterial
 var _speaker_name := ""
+## The theme's own presentation of the incoming OpenUI Lang (OpenUIWorldTheme.make_stream_view).
+var stream_view: OpenUIStreamView
+var sounds := OpenUIWorldSounds.new()
+var _stream_layer: CanvasLayer
+## Pixels the camera has slid the table right to make room for the stream strip, and how far
+## it pulled back when the scene was too wide for the space left.
+var _room_px := 0.0
+var _room_zoom := 1.0
 
 
 func _ready() -> void:
@@ -128,6 +136,12 @@ func _ready() -> void:
 	_xray.mode_label = "Stream"
 	_xray.attach(view, self)
 	_xray.set_active(OS.get_cmdline_user_args().has("showcase"))
+	_stream_layer = CanvasLayer.new()
+	_stream_layer.name = "StreamLayer"
+	_stream_layer.layer = 19
+	add_child(_stream_layer)
+	add_child(sounds)
+	sounds.attach(view)
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
 	if auto_begin: gm.begin()
@@ -145,7 +159,9 @@ func _process(delta: float) -> void:
 		_scan_clock = 0.0
 		_scan_subtitle()
 	if camera == null: return
-	_apply_pose({"target": cam_target, "dist": cam_dist, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}, true)
+	var room_pose := {"target": cam_target, "dist": cam_dist * _room_zoom, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}
+	PreviewStage.frame(camera, room_pose.target, room_pose.dist, cam_pitch + _look_pitch, cam_yaw + _look_yaw, cam_fov)
+	_make_room(delta)
 	if hand != null: hand.global_position = camera.project_position(Vector2(120.0, 96.0), 1.1)
 	if _candle != null:
 		_candle.light_energy = _candle_base * (1.0 + 0.1 * sin(_time * 9.0) + 0.06 * sin(_time * 23.0 + 1.3))
@@ -216,7 +232,7 @@ func _build_free_prompt() -> void:
 	quill.position = Vector2(28, 660)
 	quill.add_theme_font_override("font", load(FONT_SC) as Font)
 	quill.add_theme_font_size_override("font_size", 15)
-	quill.pressed.connect(_open_free_prompt)
+	quill.pressed.connect(func() -> void: sounds.play("click"); _open_free_prompt())
 	layer.add_child(quill)
 	var panel := PanelContainer.new()
 	panel.name = "FreePromptPanel"
@@ -260,12 +276,12 @@ func _build_free_prompt() -> void:
 	column.add_child(buttons)
 	var cancel := Button.new()
 	cancel.text = "Close"
-	cancel.pressed.connect(func() -> void: _prompt_panel.hide())
+	cancel.pressed.connect(func() -> void: sounds.play("click"); _prompt_panel.hide())
 	buttons.add_child(cancel)
 	_prompt_buttons.append(cancel)
 	var ask := Button.new()
 	ask.text = "Ask storyteller"
-	ask.pressed.connect(_submit_free_prompt)
+	ask.pressed.connect(func() -> void: sounds.play("click"); _submit_free_prompt())
 	buttons.add_child(ask)
 	_prompt_buttons.append(ask)
 
@@ -644,6 +660,7 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 		var chip_label := _mode_chip.get_child(0) as Label
 		_style_label(chip_label, theme.bold_font(), 12, Color(theme.color("muted"), 0.95), shadow)
 	if _xray != null: _xray.header_font = theme.bold_font()
+	_swap_stream_view(theme)
 	_refresh_hud()
 	_speaker_label.text = theme.speaker_text(_speaker_name)
 	_stage_theme = theme
@@ -663,3 +680,53 @@ func _style_label(label: Label, font: Font, size: int, color: Color, shadow: Col
 	label.add_theme_color_override("font_shadow_color", shadow)
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 2)
+
+
+## Each theme shows the incoming OpenUI Lang its own way; the new one takes over the old one's
+## state, so a switch mid-answer keeps every line.
+func _swap_stream_view(theme: OpenUIWorldTheme) -> void:
+	if _stream_layer == null or not theme.has_method("make_stream_view"): return
+	var next := theme.make_stream_view() as OpenUIStreamView
+	if next == null: return
+	var previous := stream_view
+	_stream_layer.add_child(next)
+	next.attach(view)
+	if previous != null:
+		next.adopt(previous)
+		previous.detach()
+		previous.queue_free()
+	stream_view = next
+
+
+## While the stream strip is up, slide the table right (camera h_offset) until no part's screen
+## rect reaches the strip, and pull back a little when the scene is too wide for what is left.
+## The debug X-ray replaces the strip while it is open.
+func _make_room(delta: float) -> void:
+	var want := 0.0
+	var room := 0.0
+	if stream_view != null:
+		stream_view.visible = _xray == null or not _xray.active
+		room = stream_view.room() if stream_view.visible else 0.0
+	var viewport := get_viewport().get_visible_rect().size
+	if room > 0.0:
+		var strip := stream_view.strip_rect()
+		var rects := OpenUIStreamView.scene_part_rects(view, camera)
+		# before the first part lands, centre the table in the space the strip leaves
+		want = strip.end.x * 0.4 * room
+		if not rects.is_empty():
+			var union: Rect2 = rects.values()[0]
+			for rect in rects.values(): union = union.merge(rect)
+			var left := union.position.x - _room_px
+			var right := union.end.x - _room_px
+			var need := strip.end.x + 28.0 - left
+			var spare := viewport.x - 16.0 - right
+			# while the answer is still arriving the camera never slides back toward the strip
+			var floor_px := strip.end.x * 0.4 if stream_view.is_streaming() else 0.0
+			want = clampf(maxf(need, floor_px), 0.0, maxf(spare, need)) * room
+			if need > spare + 4.0: _room_zoom = minf(_room_zoom + delta * 0.35, 1.3)
+			elif need < spare - 60.0: _room_zoom = maxf(_room_zoom - delta * 0.2, 1.0)
+	else:
+		_room_zoom = move_toward(_room_zoom, 1.0, delta * 0.4)
+	_room_px = lerpf(_room_px, want, 1.0 - exp(-7.0 * delta))
+	var world_per_px := 2.0 * cam_dist * _room_zoom * tan(deg_to_rad(cam_fov) * 0.5) / maxf(viewport.y, 1.0)
+	camera.h_offset = -_room_px * world_per_px

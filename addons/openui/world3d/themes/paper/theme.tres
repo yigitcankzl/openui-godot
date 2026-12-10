@@ -20,6 +20,13 @@
 [ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/paper/cutouts/item_scroll.png" id="18_scroll"]
 [ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/paper/cutouts/item_relic.png" id="19_relic"]
 [ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/paper/cutouts/item_crate.png" id="20_crate"]
+[ext_resource type="Script" path="res://addons/openui/world3d/themes/paper/paper_stream.gd" id="s_stream"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/paper/sounds/tick.ogg" id="s_tick"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/paper/sounds/complete.ogg" id="s_complete"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/paper/sounds/spawn.ogg" id="s_spawn"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/paper/sounds/roll.ogg" id="s_roll"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/paper/sounds/switch.ogg" id="s_switch"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/paper/sounds/click.ogg" id="s_click"]
 
 [sub_resource type="FontVariation" id="FontVariation_bold"]
 base_font = ExtResource("3_body")
@@ -55,6 +62,7 @@ part_fallbacks = {"Enemy": "lettered_standee", "Item": "lettered_standee", "Dice
 palette = {"bg": Color(0.106, 0.102, 0.09, 1), "surface": Color(0.973, 0.953, 0.91, 1), "ink": Color(0.106, 0.102, 0.09, 1), "muted": Color(0.43, 0.4, 0.353, 1), "paper_shadow": Color(0.875, 0.835, 0.76, 1), "accent": Color(0.851, 0.22, 0.118, 1), "danger": Color(0.62, 0.11, 0.09, 1), "success": Color(0.235, 0.431, 0.341, 1), "outline": Color(0.106, 0.102, 0.09, 1), "hud_ink": Color(0.106, 0.102, 0.09, 1), "hud_panel": Color(0.973, 0.953, 0.91, 1), "hud_border": Color(0.106, 0.102, 0.09, 1), "table": Color(0.36, 0.27, 0.21, 1), "mat": Color(0.93, 0.9, 0.84, 1), "mat_line": Color(0.78, 0.73, 0.64, 1), "trim": Color(0.106, 0.102, 0.09, 1)}
 lexicon = {"currency": "Gold", "currency_short": "g", "price": "{amount} gold", "hp": "Health", "speaker_case": "upper"}
 part_styles = {
+"Stream": {"script": ExtResource("s_stream")},
 "ChoiceCard": {"height": 0.66},
 "Dice": {"d20": Color(0.79, 0.6, 0.3, 1), "d6": Color(0.82, 0.68, 0.47, 1)},
 "Enemy": {"height": 1.0, "plate_width": 0.7},
@@ -66,6 +74,7 @@ part_styles = {
 "Prompt": {"ink": Color(0.106, 0.102, 0.09, 1), "plate": Color(1.22, 1.19, 1.12, 1), "rule": Color(0.106, 0.102, 0.09, 1)}
 }
 part_transition = "fold"
+sounds = {"tick": ExtResource("s_tick"), "complete": ExtResource("s_complete"), "spawn": ExtResource("s_spawn"), "roll": ExtResource("s_roll"), "switch": ExtResource("s_switch"), "click": ExtResource("s_click"), "spawn_delay": 0.3}
 display_font = ExtResource("2_display")
 ui_font = ExtResource("3_body")
 ui_font_bold = SubResource("FontVariation_bold")

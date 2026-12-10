@@ -20,6 +20,13 @@
 [ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_scroll.res" id="18_scroll"]
 [ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_relic.res" id="19_relic"]
 [ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/props/item_crate.res" id="20_crate"]
+[ext_resource type="Script" path="res://addons/openui/world3d/themes/scifi/scifi_stream.gd" id="s_stream"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/tick.ogg" id="s_tick"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/complete.ogg" id="s_complete"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/spawn.ogg" id="s_spawn"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/roll.ogg" id="s_roll"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/switch.ogg" id="s_switch"]
+[ext_resource type="AudioStream" path="res://addons/openui/world3d/themes/scifi/sounds/click.ogg" id="s_click"]
 
 [sub_resource type="Environment" id="Environment_scifi"]
 background_mode = 1
@@ -65,6 +72,7 @@ part_fallbacks = {"Enemy": "no_match_hologram", "Item": "uncatalogued_crate", "D
 palette = {"bg": Color(0.043, 0.063, 0.125, 1), "surface": Color(0.035, 0.063, 0.118, 1), "ink": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "accent": Color(0.247, 0.878, 0.91, 1), "danger": Color(1, 0.624, 0.18, 1), "success": Color(0.486, 0.941, 0.784, 1), "outline": Color(0.165, 0.208, 0.314, 1), "hull": Color(0.765, 0.812, 0.875, 1), "hud_ink": Color(0.918, 0.965, 1, 1), "hud_panel": Color(0.012, 0.031, 0.067, 0.86), "hud_border": Color(0.247, 0.878, 0.91, 0.8), "table": Color(0.06, 0.08, 0.13, 1), "mat": Color(0.016, 0.035, 0.07, 1), "mat_line": Color(0.12, 0.42, 0.48, 1), "trim": Color(0.247, 0.878, 0.91, 1)}
 lexicon = {"currency": "CREDITS", "currency_short": "CR", "price": "{amount} {currency_short}", "buy_prompt": "[E] Buy {name} · {price}", "take_prompt": "[E] Recover {name}", "hp": "VITALS", "speaker": "COMMS // {speaker}"}
 part_styles = {
+"Stream": {"script": ExtResource("s_stream")},
 "ChoiceCard": {"size": Vector2(0.54, 0.72)},
 "Dice": {"body": Color(0.2, 0.24, 0.32, 1), "label_size": 56, "numerals": Color(0.247, 0.878, 0.91, 1)},
 "Enemy": {"height": 1.0, "plate_width": 0.64},
@@ -76,6 +84,7 @@ part_styles = {
 "Stage": {"deck": Color(0.012, 0.024, 0.047, 1), "glow_energy": 0.9, "hull": Color(0.165, 0.208, 0.314, 1), "key_color": Color(0.83, 0.89, 1, 1), "key_energy": 3.2, "rim_color": Color(0.5, 0.86, 1, 1), "screen_energy": 1.0}
 }
 part_transition = "scan"
+sounds = {"tick": ExtResource("s_tick"), "complete": ExtResource("s_complete"), "spawn": ExtResource("s_spawn"), "roll": ExtResource("s_roll"), "switch": ExtResource("s_switch"), "click": ExtResource("s_click"), "spawn_delay": 0.05}
 display_font = ExtResource("2_display")
 ui_font = ExtResource("3_mono")
 ui_font_bold = ExtResource("2_display")
