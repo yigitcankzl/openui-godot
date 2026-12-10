@@ -196,11 +196,23 @@ func _ready() -> void:
 		_world_client.set_transport(_world_replay)
 		_set_world_status("replay")
 	_apply_editor_colors()
+	_load_previews_when_imported()
+	if EditorInterface.get_editor_settings() != null:
+		EditorInterface.get_editor_settings().settings_changed.connect(_apply_editor_colors)
+
+
+func _load_previews_when_imported() -> void:
+	var filesystem := EditorInterface.get_resource_filesystem()
+	if filesystem != null and filesystem.is_scanning():
+		_set_status("importing assets")
+		if not filesystem.filesystem_changed.is_connected(_load_previews_when_imported):
+			filesystem.filesystem_changed.connect(_load_previews_when_imported)
+		return
+	if filesystem != null and filesystem.filesystem_changed.is_connected(_load_previews_when_imported):
+		filesystem.filesystem_changed.disconnect(_load_previews_when_imported)
 	view.set_program(_welcome())
 	_world_view.set_program(_world_welcome())
 	_on_mode_selected(0)
-	if EditorInterface.get_editor_settings() != null:
-		EditorInterface.get_editor_settings().settings_changed.connect(_apply_editor_colors)
 
 
 func ask(prompt: String) -> bool:

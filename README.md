@@ -4,9 +4,11 @@ OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides h
 
 ![One recorded live OpenUI Lang answer streaming into paper, then switching to sci-fi and dungeon without changing the program](docs/hero.gif)
 
+The hero's ambush answer echoes the neutral Marsh Warden encounter in the bundled world prompt; it demonstrates rendering and theme switching, not an independent story sample.
+
 Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world parts—statement by statement.<br>
 The same program can render in any installed theme.<br>
-Edit any generated part in the Inspector, then bake the result to `.tscn`.
+Edit supported generated parts in the in-game Inspector, then bake a static themed snapshot to `.tscn`.
 
 ## Quick start
 
@@ -56,6 +58,38 @@ func _ready() -> void:
 
 Both paths are exercised from a packaged addon in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh).
 
+## Streaming API
+
+`push()` accepts arbitrary text chunks. Registered tools provide the host-owned reads and writes used by `Query` and `Mutation`:
+
+```gdscript
+var view := OpenUIView.new()
+add_child(view)
+view.register_tool("load_items", func(_args: Dictionary): return [])
+view.register_tool("save_item", func(args: Dictionary): return {"saved": args.id})
+var source := """items = Query("load_items", {}, [])
+save = Mutation("save_item", {id: "potion"})
+root = Card([Text("Streaming inventory"), Button("Save", Action([@Run(save), @Run(items)]))])"""
+for offset in range(0, source.length(), 24):
+    view.push(source.substr(offset, 24))
+view.end_stream()
+```
+
+## Panel path
+
+![Card, Table, Form, and Chart streaming into ordinary Godot Control nodes](docs/panel.gif)
+
+The default library's `Card`, `Table`, `Form`, and `Chart` components stream into ordinary `Control` nodes in the bundled Live 2D example.
+
+## Demo controls
+
+- **Click** captures mouse look or activates the focused world part.
+- **E** activates the focused world part.
+- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember.
+- **T** opens the storyteller prompt.
+- **X** toggles the stream X-ray.
+- **Esc** releases the mouse or closes the part inspector.
+
 ## Why OpenUI Lang instead of tool calls?
 
 - Partial statements render while the answer is still streaming; the screen does not wait for a complete tool-call batch.
@@ -68,7 +102,7 @@ Both paths are exercised from a packaged addon in a blank project by [`tools/ver
 
 ![The same map, ambush, and shop programs rendered as paper, sci-fi, and dungeon worlds](docs/shots/themes-3x3.jpg)
 
-A theme is a folder. The bundled `ember` example is a roughly 30-line, data-only `theme.tres`: it changes the palette and fonts and swaps model resources without touching the renderer.
+A theme is a folder. The bundled `ember` example is a small, data-only `theme.tres`: it changes the palette and fonts and swaps model resources without touching the renderer.
 
 ```text
 addons/openui/world3d/themes/ember/
@@ -93,9 +127,9 @@ See [World themes](docs/THEMES.md) for the complete Ember resource, folder contr
 
 <img src="docs/shots/theme-paper-edit.png" alt="The in-game part inspector editing a paper enemy and its OpenUI Lang statement" width="49%"> <img src="docs/shots/bake-world-editor.png" alt="A baked themed world scene open in the Godot editor" width="49%">
 
-Generated parts are ordinary `Node3D` children with exported properties.<br>
-Inspector edits rewrite only the matching OpenUI Lang statement and preserve the rest of the program.<br>
-**Bake** saves a standalone themed scene under `res://baked/` and opens it in the editor.
+The in-game Inspector edits Enemy, Item, Dice, Note, ChoiceCard, CoinPile, Say, and PriceTag properties, placement, and rotation; MapTable is not currently inspector-editable.<br>
+Those edits rewrite only the matching OpenUI Lang statement and preserve the rest of the program.<br>
+**Bake** saves a static themed snapshot under `res://baked/`: the in-game button only writes the file, while **World scene > Bake to scene** in the editor dock also opens that world snapshot in the editor. Panel baking writes the chosen `.tscn` path.
 
 ## Evidence
 
@@ -105,7 +139,7 @@ Inspector edits rewrite only the matching OpenUI Lang statement and preserve the
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
 | Panel stream fuzz | 14,240 streams, 0 mismatches; 1,850 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
 | World stream fuzz | 640 streams, 0 mismatches across 8 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
-| Live adventure evaluation | 28/28 usable turns; 1,169 ms median first object | [`docs/EVALS.md`](docs/EVALS.md) |
+| Live adventure evaluation | 28/28 usable turns; 1,169 ms median first object | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
 
 ## Docs
 

@@ -1,8 +1,8 @@
 # World themes
 
-## Your first theme in 30 lines
+## Your first data-only theme
 
-`ember` is the smallest useful example: one `theme.tres`, two OFL font files, a warm palette, and a few model swaps. It has no GDScript and does not edit the reconciler. Copy the folder, change the colours or resource paths, and keep the model vocabulary stable:
+`ember` is the smallest useful example: one `theme.tres`, two OFL font files, a warm palette, and model swaps. It has no GDScript and does not edit the reconciler. Copy the folder, change the colours or resource paths, and keep the model vocabulary stable:
 
 ```text
 addons/openui/world3d/themes/ember/
@@ -97,7 +97,7 @@ An anchor can carry `openui_item_display = "tabletop"`: items placed there stand
 
 ## Editing a part in game
 
-`OpenUIPartInspector` (addons/openui/world3d/openui_part_inspector.gd) is a themed side panel for one part: model picker with rendered thumbnails, colour swatches, size, turn and drag-on-table placement, part fields with human labels (Enemy name/HP/max HP/level, Item name/price/rarity/description, Dice sides/count, Note title/text), duplicate, delete, bake, and the live OpenUI Lang statement with the changed arguments highlighted.
+`OpenUIPartInspector` (addons/openui/world3d/openui_part_inspector.gd) is a themed side panel for one supported part: model picker with rendered thumbnails, colour swatches, size, turn and drag-on-table placement, part fields with human labels (Enemy name/HP/max HP/level, Item name/price/rarity/description, Dice sides/count, Note title/text, ChoiceCard label/hint, CoinPile amount, Say speaker/text, PriceTag text/price), duplicate, delete, bake, and the live OpenUI Lang statement with the changed arguments highlighted. `MapTable` is not currently supported by this inspector.
 
 Every control writes through `view.edit_part(id, changes)`. It rewrites only the changed arguments of the statement (bound expressions such as `$hp` survive). Hand placement (`offset`, `yaw`, and `size` for parts without a `scale` parameter) is kept beside the program and shown by `statement_source(id)` as a `# placed by hand:` comment; the lexer treats it as a comment, so the program text stays valid.
 
@@ -154,10 +154,10 @@ Models and wares are rebaked with `$GODOT --headless --path . -s tools/scifi_art
 
 ```sh
 xvfb-run -a -s "-screen 0 1280x720x24" nice -n 10 $GODOT --rendering-method forward_plus \
-  --fixed-fps 30 --resolution 1280x720 --path . -s tools/shoot_themes.gd -- theme=<dungeon|paper|scifi>
+  --fixed-fps 30 --resolution 1280x720 --path . -s tools/shoot_themes.gd -- theme=<dungeon|paper|scifi|ember>
 ```
 
-It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the switch into `<id>` (dungeon → paper → sci-fi → dungeon), `theme-switch-<id>-mid.png` and `theme-switch-<id>-after.png`. `docs/shots/themes-3x3.jpg` is the contact sheet (rows paper, sci-fi, dungeon; columns map, ambush, shop). The adventure opens in paper; Y cycles to sci-fi and dungeon.
+It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the switch into `<id>` (dungeon → paper → sci-fi → dungeon), `theme-switch-<id>-mid.png` and `theme-switch-<id>-after.png`. `docs/shots/themes-3x3.jpg` is the contact sheet (rows paper, sci-fi, dungeon; columns map, ambush, shop). The adventure opens in paper; Y cycles only through paper, sci-fi, and dungeon. Ember remains available by clicking the theme chip or calling `set_theme("ember")`.
 
 ## Streaming inside a theme
 
@@ -190,5 +190,4 @@ New live recordings come from `tools/record_adventure_streams.gd` (five beats dr
 
 ## Sounds
 
-`OpenUIWorldSounds` (addons/openui/world3d/openui_world_sounds.gd) plays the active theme's `sounds`: a subtle `tick` per streamed chunk (at most one every 75 ms), `complete` when a data or framing statement completes, `spawn` when a part arrives (delayed by `spawn_delay` so it lands with the theme's transition: a paper fold snap, a hologram hum-in, a miniature set down on wood), `roll` when a die is thrown, `switch` on a theme change, and `click` for the host's buttons. It uses plain `AudioStreamPlayer`s on the Master bus, so tests and headless shots under `--audio-driver Dummy` play nothing. All three themes ship CC0 sounds in `themes/<id>/sounds/`, credited in `addons/openui/world3d/assets/CREDITS.md`.
-
+`OpenUIWorldSounds` (addons/openui/world3d/openui_world_sounds.gd) plays the active theme's `sounds`: a subtle `tick` per streamed chunk (at most one every 75 ms), `complete` when a data or framing statement completes, `spawn` when a part arrives (delayed by `spawn_delay` so it lands with the theme's transition: a paper fold snap, a hologram hum-in, a miniature set down on wood), `roll` when a die is thrown, `switch` on a theme change, and `click` for the host's buttons. It uses plain `AudioStreamPlayer`s on the Master bus, so tests and headless shots under `--audio-driver Dummy` play nothing. The three showcase themes ship CC0 sounds in `themes/<id>/sounds/`, credited in `addons/openui/world3d/assets/CREDITS.md`; Ember is data-only and uses no bundled sound set.

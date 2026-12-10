@@ -6,6 +6,18 @@ var _holder: EditorDock
 
 
 func _enter_tree() -> void:
+	var filesystem := EditorInterface.get_resource_filesystem()
+	if filesystem != null and not filesystem.filesystem_changed.is_connected(_install_dock_when_ready):
+		filesystem.filesystem_changed.connect(_install_dock_when_ready)
+	call_deferred("_install_dock_when_ready")
+
+
+func _install_dock_when_ready() -> void:
+	if _holder != null: return
+	var filesystem := EditorInterface.get_resource_filesystem()
+	if filesystem != null and filesystem.is_scanning(): return
+	if filesystem != null and filesystem.filesystem_changed.is_connected(_install_dock_when_ready):
+		filesystem.filesystem_changed.disconnect(_install_dock_when_ready)
 	_dock = OpenUIEditorDock.new()
 	_dock.name = "OpenUI"
 	_dock.setup(self)
@@ -20,14 +32,18 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	remove_tool_menu_item("OpenUI → Bake current world view")
+	var filesystem := EditorInterface.get_resource_filesystem()
+	if filesystem != null and filesystem.filesystem_changed.is_connected(_install_dock_when_ready):
+		filesystem.filesystem_changed.disconnect(_install_dock_when_ready)
 	if _holder == null: return
+	remove_tool_menu_item("OpenUI → Bake current world view")
 	remove_dock(_holder)
 	_holder.queue_free()
 	_holder = null
 	_dock = null
 
 
+## The editor menu writes the current world as a static themed snapshot, then opens it.
 func _bake_current_world_view() -> void:
 	if _dock != null: _dock.bake_current_world_view()
 
@@ -45,7 +61,7 @@ func _demo() -> void:
 	_dock.ask("make a panel to tune these enemies' speed and HP")
 
 
-## OPENUI_WORLD_EDIT_DEMO=1: select the first baked Enemy node so Inspector shows hp/max_hp exports.
+## OPENUI_WORLD_EDIT_DEMO=1: select the first Enemy in the static baked snapshot.
 func _world_edit_demo() -> void:
 	var demo_scene := OS.get_environment("OPENUI_WORLD_EDIT_SCENE")
 	if not demo_scene.is_empty():
