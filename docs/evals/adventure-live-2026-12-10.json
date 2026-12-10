@@ -2,58 +2,77 @@
   "redacted": true,
   "source": "tests/evals/out/adventure_live/report.json",
   "date": "2026-12-10",
-  "redactions": ["raw OpenUI programs", "user prompts", "chunk counts", "timings beyond the aggregate", "provider configuration", "API keys", "endpoints"],
-  "turns": 28,
-  "usable_turns": 28,
+  "redactions": [
+    "raw OpenUI programs",
+    "user prompts",
+    "chunk counts",
+    "per-turn timings",
+    "provider configuration",
+    "API keys",
+    "endpoints"
+  ],
+  "run_scope": "Final three-call validation after removing prompt-example names from both the system prompt and authoritative adventure state.",
+  "call_budget": {
+    "total_live_calls": 30,
+    "final_validation_calls": 3,
+    "note": "The preceding 27 diagnostic calls identified a no-root instruction ambiguity and remaining example names in host state; no calls were discarded from the stated total."
+  },
+  "full_playthroughs": 1,
+  "playthroughs": 1,
+  "turns": 3,
+  "usable_turns": 3,
   "empty_renders": 0,
   "unknown_component_turns": 0,
   "missing_tool_turns": 0,
   "fatal_parse_error_turns": 0,
   "demo_copy_turns": 0,
-  "median_time_to_first_part_ms": 1169,
+  "median_time_to_first_part_ms": 872,
   "copy_check": {
     "clean": true,
-    "turns_checked": 28,
+    "turns_checked": 3,
     "turns_with_demo_copy": 0,
     "matches": []
   },
   "rows": [
-    {"id": "00", "scenario": "old_keep_victory", "turn": 1, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "01", "scenario": "old_keep_victory", "turn": 2, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "02", "scenario": "old_keep_victory", "turn": 3, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "03", "scenario": "old_keep_victory", "turn": 4, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "04", "scenario": "old_keep_victory", "turn": 5, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "05", "scenario": "old_keep_victory", "turn": 6, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "06", "scenario": "river_merchant", "turn": 1, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "07", "scenario": "river_merchant", "turn": 2, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "08", "scenario": "river_merchant", "turn": 3, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "09", "scenario": "river_merchant", "turn": 4, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "10", "scenario": "mire_riddle", "turn": 1, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "11", "scenario": "mire_riddle", "turn": 2, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "12", "scenario": "mire_riddle", "turn": 3, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "13", "scenario": "mire_riddle", "turn": 4, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "14", "scenario": "old_keep_failed_roll", "turn": 1, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "15", "scenario": "old_keep_failed_roll", "turn": 2, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "16", "scenario": "old_keep_failed_roll", "turn": 3, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "17", "scenario": "old_keep_failed_roll", "turn": 4, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "18", "scenario": "old_keep_failed_roll", "turn": 5, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "19", "scenario": "old_keep_failed_roll", "turn": 6, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "20", "scenario": "river_camp", "turn": 1, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "21", "scenario": "river_camp", "turn": 2, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "22", "scenario": "river_camp", "turn": 3, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "23", "scenario": "river_camp", "turn": 4, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "24", "scenario": "mire_escape", "turn": 1, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "25", "scenario": "mire_escape", "turn": 2, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "26", "scenario": "mire_escape", "turn": 3, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []},
-    {"id": "27", "scenario": "mire_escape", "turn": 4, "usable_turn": true, "empty_render": false, "fatal_parse_errors": [], "unknown_components": [], "missing_tools": [], "demo_copy_matches": []}
+    {
+      "id": "00",
+      "scenario": "river_copy_validation",
+      "turn": 1,
+      "usable_turn": true,
+      "empty_render": false,
+      "fatal_parse_errors": [],
+      "unknown_components": [],
+      "missing_tools": [],
+      "demo_copy_matches": []
+    },
+    {
+      "id": "01",
+      "scenario": "river_copy_validation",
+      "turn": 2,
+      "usable_turn": true,
+      "empty_render": false,
+      "fatal_parse_errors": [],
+      "unknown_components": [],
+      "missing_tools": [],
+      "demo_copy_matches": []
+    },
+    {
+      "id": "02",
+      "scenario": "river_copy_validation",
+      "turn": 3,
+      "usable_turn": true,
+      "empty_render": false,
+      "fatal_parse_errors": [],
+      "unknown_components": [],
+      "missing_tools": [],
+      "demo_copy_matches": []
+    }
   ],
   "scenarios": [
-    {"id": "old_keep_victory", "full_playthrough": true},
-    {"id": "river_merchant", "full_playthrough": true},
-    {"id": "mire_riddle", "full_playthrough": true},
-    {"id": "old_keep_failed_roll", "full_playthrough": true},
-    {"id": "river_camp", "full_playthrough": true},
-    {"id": "mire_escape", "full_playthrough": true}
+    {
+      "id": "river_copy_validation",
+      "full_playthrough": true
+    }
   ],
   "note": "This committed diagnostic summary is safe to publish. The unredacted report and raw streams remain local under the gitignored tests/evals/out/adventure_live/ directory."
 }

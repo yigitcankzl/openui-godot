@@ -139,7 +139,7 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
 | Panel stream fuzz | 14,240 streams, 0 mismatches; 1,850 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
 | World stream fuzz | 640 streams, 0 mismatches across 8 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
-| Live adventure evaluation | 28/28 usable turns; 1,169 ms median first object | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
+| Live adventure evaluation | 1/1 full playthrough; 3/3 usable turns; 872 ms median first object; 0 copy matches | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
 
 ## Docs
 
