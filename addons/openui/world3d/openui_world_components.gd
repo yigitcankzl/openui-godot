@@ -284,7 +284,8 @@ class ItemPart extends WorldPart:
 		_display_mode = mode
 		if mode == "tabletop":
 			if _plinth == null: _build_plinth()
-			_plinth.visible = bool(world_theme.style("Item", "plinth", true)) if world_theme != null else true
+			var plinth: Variant = world_theme.style("Item", "plinth", true) if world_theme != null else true
+			_plinth.visible = plinth if plinth is bool else true
 			if _tag != null:
 				_tag.stand_up()
 				_tag.position = Vector3(0.0, 0.0, 0.3)

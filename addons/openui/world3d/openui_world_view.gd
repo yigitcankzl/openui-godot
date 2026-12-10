@@ -28,6 +28,7 @@ const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd"
 
 const THEME_FLIP_TIME := 0.6
 const THEME_FLIP_STAGGER := 0.24
+const SHOWCASE_THEMES := ["paper", "scifi", "dungeon"]
 ## Fold and scan switches take every part out of the outgoing look within this share of its own
 ## turn delay, so nothing of the old world is left standing on the new stage; the new look still
 ## lands one part after another.
@@ -1235,7 +1236,7 @@ func _set_theme_picker() -> void:
 	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	chip.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_cycle_theme()
+			_cycle_theme(false)
 			chip.accept_event())
 	_theme_picker.add_child(chip)
 	var row := HBoxContainer.new()
@@ -1336,16 +1337,16 @@ func _update_theme_picker() -> void:
 	chip.tooltip_text = "Switch world theme (%d installed)" % maxi(1, _theme_paths.size())
 
 
-func _cycle_theme() -> void:
-	if _theme_paths.is_empty(): return
-	_theme_index = posmod(_theme_index + 1, _theme_paths.size())
-	set_theme(_theme_paths[_theme_index], true)
+func _cycle_theme(showcase_only := false) -> void:
+	var paths: Array = SHOWCASE_THEMES.filter(func(id: String) -> bool: return _theme_paths.has(id)) if showcase_only else _theme_paths
+	if paths.is_empty(): return
+	set_theme(paths[posmod(paths.find(theme.id) + 1, paths.size())], true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not theme_switcher_enabled: return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Y:
-		_cycle_theme()
+		_cycle_theme(true)
 		get_viewport().set_input_as_handled()
 
 

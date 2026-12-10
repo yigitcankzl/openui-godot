@@ -191,6 +191,13 @@ func _check_ember(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	_check(warden.get_node_or_null("PaperSkin") == null and warden.get_node_or_null("ScifiSkin") == null, "ember retained a skin-level theme")
 	_check(view.statement_node("warden") == warden and view.statement_node("relic") == relic, "ember rebuilt parts")
 	_check(view.state_snapshot() == before_state, "ember switch changed program state")
+	view._theme_paths = view.available_themes()
+	for expected in ["paper", "scifi", "dungeon", "paper"]:
+		view._cycle_theme(true)
+		_check(view.current_theme().id == expected, "showcase cycle reached %s instead of %s" % [view.current_theme().id, expected])
+	view.set_theme("dungeon", false)
+	view._cycle_theme(false)
+	_check(view.current_theme().id == "ember", "theme chip cycle could not reach ember")
 
 
 ## Skin nodes of one theme group still attached to a part (its skin and pieces on its own nodes).
