@@ -19,9 +19,10 @@ extends Resource
 ## Unknown keys are ignored, so a theme only sets what it wants to change.
 @export var part_styles: Dictionary = {}
 
-## How parts change into this theme during an animated switch: "flip" (turn edge-on and land)
-## or "fold" (fold flat into the table and stand up again, for pop-up themes).
-@export_enum("flip", "fold") var part_transition := "flip"
+## How parts change into this theme during an animated switch: "flip" (turn edge-on and land),
+## "fold" (fold flat into the table and stand up again, for pop-up themes) or "scan" (collapse
+## to a bright line and power on again, for holograms). "fold" wins when the two themes differ.
+@export_enum("flip", "fold", "scan") var part_transition := "flip"
 
 @export_category("Palette")
 @export var palette: Dictionary = {
@@ -112,6 +113,18 @@ func hud_panel() -> Color:
 ## dresses it. Themes that add their own nodes to parts take them off here; default: nothing.
 func release_node(_node: Node) -> void:
 	pass
+
+
+## Sets a part mesh's render layers, the way themes hide a part's own look under their skin.
+## Godot keeps a geometry's light pairs when only its layer mask changes, and a later unpair then
+## leaves a dangling pair ("indexing did not unpair geometries from light", then a crash on the
+## next switch). Taking the instance out of the scene for the change drops and rebuilds them.
+static func set_render_layers(visual: VisualInstance3D, mask: int) -> void:
+	if visual == null or visual.layers == mask: return
+	var instance := visual.get_instance()
+	RenderingServer.instance_set_visible(instance, false)
+	visual.layers = mask
+	RenderingServer.instance_set_visible(instance, visual.is_visible_in_tree())
 
 
 func font(display := false) -> Font:

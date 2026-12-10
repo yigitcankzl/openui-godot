@@ -227,7 +227,8 @@ func statement_node(statement_id: String) -> Node3D:
 ## With animate, parts flip edge-on one after another (left to right on screen), swap
 ## their look while hidden, and land in the new theme; light and fog cross-fade underneath.
 ## When either theme sets part_transition = "fold", parts fold flat into the table and
-## stand up again instead (pop-up book style).
+## stand up again instead (pop-up book style); "scan" (holograms) collapses each part to a
+## bright line like a CRT turning off and powers it back on in the new look.
 func set_theme(next: Variant, animate := true) -> bool:
 	var resolved: OpenUIWorldTheme = _resolve_theme(next)
 	if resolved == null: return false
@@ -235,6 +236,7 @@ func set_theme(next: Variant, animate := true) -> bool:
 	theme = resolved
 	var animated := animate and is_inside_tree() and not Engine.is_editor_hint() and previous != resolved
 	var fold := animated and (theme.part_transition == "fold" or (previous != null and previous.part_transition == "fold"))
+	var scan := animated and not fold and (theme.part_transition == "scan" or (previous != null and previous.part_transition == "scan"))
 	_theme_generation += 1
 	_apply_theme_rig(previous if animated else null)
 	var order: Array[Node3D] = _parts_in_screen_order()
@@ -246,6 +248,7 @@ func set_theme(next: Variant, animate := true) -> bool:
 			_reskin_part(part)
 			continue
 		if fold: _fold_part(part, delay, previous)
+		elif scan: _scan_part(part, delay, previous)
 		else: _flip_part(part, delay, _theme_generation)
 		moving.append(part)
 		delay += THEME_FLIP_STAGGER
@@ -386,6 +389,34 @@ func _fold_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
 			motion.tween_property(part, "scale", home_scale, up).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		else:
 			motion.tween_interval(up)
+		motion.tween_callback(_end_part_transition.bind(part)))
+
+
+## Hologram morph: the part collapses to a thin bright line (the outgoing theme's release_node()
+## scans its own pieces out meanwhile), is reskinned as a line, and powers on in the new look.
+func _scan_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
+	_stop_part_transition(part)
+	var down := THEME_FLIP_TIME * 0.4
+	var up := THEME_FLIP_TIME * 0.6
+	var tween := part.create_tween()
+	part.set_meta("openui_flip_tween", tween)
+	tween.tween_interval(delay)
+	tween.tween_callback(func() -> void:
+		if not is_instance_valid(part): return
+		var home := _capture_flip_home(part)
+		var home_scale: Vector3 = home[1]
+		_theme_burst(part, false)
+		if previous != null: previous.release_node(part)
+		var motion := part.create_tween()
+		part.set_meta("openui_flip_tween", motion)
+		motion.tween_property(part, "scale", part.scale * Vector3(1.12, 0.04, 1.12), down * 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		motion.tween_property(part, "scale", part.scale * Vector3(0.02, 0.02, 0.02), down * 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		motion.tween_callback(func() -> void:
+			_reskin_part(part)
+			_theme_burst(part, true)
+			part.scale = home_scale * Vector3(1.0, 0.02, 1.0))
+		motion.tween_property(part, "scale", home_scale * Vector3(1.0, 1.06, 1.0), up * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		motion.tween_property(part, "scale", home_scale, up * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		motion.tween_callback(_end_part_transition.bind(part)))
 
 
