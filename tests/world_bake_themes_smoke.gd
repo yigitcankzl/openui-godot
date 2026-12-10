@@ -2,7 +2,7 @@ extends SceneTree
 
 const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
 const WORLD_VIEW := preload("res://addons/openui/world3d/openui_world_view.gd")
-const PAPER_SHOTS := preload("res://tools/shoot_theme_paper.gd")
+const SHOWCASE := preload("res://tools/shoot_themes.gd")
 const CASES := [
 	{"name": "shop", "recording": "res://examples/tavern_3d/recordings/brom_world_weapons.oui"},
 ]
@@ -17,7 +17,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for theme_id in THEMES:
-		await _run_case(str(theme_id), {"name": "adventure_ambush", "program": PAPER_SHOTS.AMBUSH})
+		await _run_case(str(theme_id), {"name": "adventure_ambush", "program": SHOWCASE.AMBUSH})
 		for bake_case in CASES:
 			await _run_case(str(theme_id), bake_case)
 	if _failure.is_empty():

@@ -1,7 +1,7 @@
 extends SceneTree
 
 const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
-const PAPER_SHOTS := preload("res://tools/shoot_theme_paper.gd")
+const SHOWCASE := preload("res://tools/shoot_themes.gd")
 
 
 func _initialize() -> void:
@@ -18,7 +18,7 @@ func _run() -> void:
 	root.add_child(scene)
 	await process_frame
 	await process_frame
-	if scene.view.set_program(PAPER_SHOTS.AMBUSH).get("errors", []).size() > 0:
+	if scene.view.set_program(SHOWCASE.AMBUSH).get("errors", []).size() > 0:
 		push_error("adventure ambush program did not parse")
 		quit(1)
 		return
