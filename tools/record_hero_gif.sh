@@ -2,12 +2,13 @@
 # Rebuilds docs/hero.gif from PNG frames captured by Godot Movie Maker (tools/capture_hero.gd).
 # Each theme segment (paper, sci-fi, dungeon) gets its own 256-colour palette, so no theme's
 # colours are squeezed into another's; size is kept under 5 MB by width and frame rate.
-# Env: WIDTH (default 640), FPS (default 10), START (default 1.0 s), KEEP_FRAMES=1 keeps the PNG frames.
+# Env: WIDTH (default 704, the widest that stays under 5 MB), FPS (default 10), START (default 1.0 s),
+# KEEP_FRAMES=1 keeps the PNG frames.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/tools/env.sh"
-WIDTH="${WIDTH:-640}"
+WIDTH="${WIDTH:-704}"
 FPS="${FPS:-10}"
 
 FRAME_DIR="$(mktemp -d /tmp/openui-hero.XXXXXX)"
@@ -28,7 +29,7 @@ if [[ -z "$S1" || -z "$S2" ]]; then
 	echo "capture did not reach both theme switches" >&2
 	exit 1
 fi
-# open as the first chunk arrives, not on the empty table
+# open on the "storyteller is writing" slip, just before the first chunk arrives
 START="${START:-1.0}"
 encode() { # part start end
 	nice -n 10 ffmpeg -v error -y -framerate 30 -i "$FRAME_DIR/frame%08d.png" -filter_complex \
