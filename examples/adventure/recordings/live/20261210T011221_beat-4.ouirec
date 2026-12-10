@@ -1,0 +1,643 @@
+{
+  "chunks": [
+    {
+      "t_ms": 525,
+      "text": "root"
+    },
+    {
+      "t_ms": 533,
+      "text": " ="
+    },
+    {
+      "t_ms": 539,
+      "text": " Area"
+    },
+    {
+      "t_ms": 546,
+      "text": "(["
+    },
+    {
+      "t_ms": 554,
+      "text": "focus"
+    },
+    {
+      "t_ms": 560,
+      "text": ","
+    },
+    {
+      "t_ms": 567,
+      "text": " relic"
+    },
+    {
+      "t_ms": 706,
+      "text": ","
+    },
+    {
+      "t_ms": 926,
+      "text": " coins"
+    },
+    {
+      "t_ms": 933,
+      "text": ","
+    },
+    {
+      "t_ms": 939,
+      "text": " say"
+    },
+    {
+      "t_ms": 947,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 955,
+      "text": "focus"
+    },
+    {
+      "t_ms": 961,
+      "text": " ="
+    },
+    {
+      "t_ms": 968,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 974,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 982,
+      "text": "(\""
+    },
+    {
+      "t_ms": 989,
+      "text": "lo"
+    },
+    {
+      "t_ms": 995,
+      "text": "ot"
+    },
+    {
+      "t_ms": 1002,
+      "text": "_spot"
+    },
+    {
+      "t_ms": 1009,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1017,
+      "text": "state"
+    },
+    {
+      "t_ms": 1023,
+      "text": " ="
+    },
+    {
+      "t_ms": 1030,
+      "text": " Query"
+    },
+    {
+      "t_ms": 1037,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1044,
+      "text": "state"
+    },
+    {
+      "t_ms": 1050,
+      "text": "\","
+    },
+    {
+      "t_ms": 1058,
+      "text": " {},"
+    },
+    {
+      "t_ms": 1065,
+      "text": " {"
+    },
+    {
+      "t_ms": 1072,
+      "text": "gold"
+    },
+    {
+      "t_ms": 1079,
+      "text": ":"
+    },
+    {
+      "t_ms": 1085,
+      "text": " "
+    },
+    {
+      "t_ms": 1092,
+      "text": "0"
+    },
+    {
+      "t_ms": 1148,
+      "text": "})\n"
+    },
+    {
+      "t_ms": 1157,
+      "text": "take"
+    },
+    {
+      "t_ms": 1161,
+      "text": " ="
+    },
+    {
+      "t_ms": 1169,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 1176,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1183,
+      "text": "take"
+    },
+    {
+      "t_ms": 1189,
+      "text": "_lo"
+    },
+    {
+      "t_ms": 1196,
+      "text": "ot"
+    },
+    {
+      "t_ms": 1203,
+      "text": "\","
+    },
+    {
+      "t_ms": 1210,
+      "text": " {"
+    },
+    {
+      "t_ms": 1218,
+      "text": "id"
+    },
+    {
+      "t_ms": 1224,
+      "text": ":"
+    },
+    {
+      "t_ms": 1231,
+      "text": " \""
+    },
+    {
+      "t_ms": 1238,
+      "text": "ward"
+    },
+    {
+      "t_ms": 1244,
+      "text": "en"
+    },
+    {
+      "t_ms": 1251,
+      "text": "_re"
+    },
+    {
+      "t_ms": 1259,
+      "text": "lic"
+    },
+    {
+      "t_ms": 1266,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 1274,
+      "text": "take"
+    },
+    {
+      "t_ms": 1279,
+      "text": "Action"
+    },
+    {
+      "t_ms": 1286,
+      "text": " ="
+    },
+    {
+      "t_ms": 1294,
+      "text": " Action"
+    },
+    {
+      "t_ms": 1300,
+      "text": "(["
+    },
+    {
+      "t_ms": 1307,
+      "text": "@"
+    },
+    {
+      "t_ms": 1314,
+      "text": "Run"
+    },
+    {
+      "t_ms": 1321,
+      "text": "(t"
+    },
+    {
+      "t_ms": 1328,
+      "text": "ake"
+    },
+    {
+      "t_ms": 1335,
+      "text": "),"
+    },
+    {
+      "t_ms": 1342,
+      "text": " @"
+    },
+    {
+      "t_ms": 1373,
+      "text": "Run"
+    },
+    {
+      "t_ms": 1380,
+      "text": "(state"
+    },
+    {
+      "t_ms": 1384,
+      "text": "),"
+    },
+    {
+      "t_ms": 1391,
+      "text": " @"
+    },
+    {
+      "t_ms": 1398,
+      "text": "To"
+    },
+    {
+      "t_ms": 1404,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 1411,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1419,
+      "text": "I"
+    },
+    {
+      "t_ms": 1425,
+      "text": " take"
+    },
+    {
+      "t_ms": 1432,
+      "text": " the"
+    },
+    {
+      "t_ms": 1438,
+      "text": " relic"
+    },
+    {
+      "t_ms": 1446,
+      "text": " and"
+    },
+    {
+      "t_ms": 1453,
+      "text": " coins"
+    },
+    {
+      "t_ms": 1460,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 1466,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1477,
+      "text": "re"
+    },
+    {
+      "t_ms": 1483,
+      "text": "lic"
+    },
+    {
+      "t_ms": 1487,
+      "text": " ="
+    },
+    {
+      "t_ms": 1494,
+      "text": " Item"
+    },
+    {
+      "t_ms": 1501,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1508,
+      "text": "W"
+    },
+    {
+      "t_ms": 1515,
+      "text": "arden"
+    },
+    {
+      "t_ms": 1522,
+      "text": "'s"
+    },
+    {
+      "t_ms": 1529,
+      "text": " Bone"
+    },
+    {
+      "t_ms": 1536,
+      "text": " Am"
+    },
+    {
+      "t_ms": 1543,
+      "text": "ulet"
+    },
+    {
+      "t_ms": 1549,
+      "text": "\","
+    },
+    {
+      "t_ms": 1556,
+      "text": " \""
+    },
+    {
+      "t_ms": 1563,
+      "text": "re"
+    },
+    {
+      "t_ms": 1570,
+      "text": "lic"
+    },
+    {
+      "t_ms": 1577,
+      "text": "\","
+    },
+    {
+      "t_ms": 1584,
+      "text": " "
+    },
+    {
+      "t_ms": 1615,
+      "text": "1"
+    },
+    {
+      "t_ms": 1638,
+      "text": "8"
+    },
+    {
+      "t_ms": 1649,
+      "text": ","
+    },
+    {
+      "t_ms": 1658,
+      "text": " \""
+    },
+    {
+      "t_ms": 1665,
+      "text": "A"
+    },
+    {
+      "t_ms": 1671,
+      "text": " cold"
+    },
+    {
+      "t_ms": 1677,
+      "text": " charm"
+    },
+    {
+      "t_ms": 1682,
+      "text": " carved"
+    },
+    {
+      "t_ms": 1687,
+      "text": " with"
+    },
+    {
+      "t_ms": 1692,
+      "text": " a"
+    },
+    {
+      "t_ms": 1700,
+      "text": " w"
+    },
+    {
+      "t_ms": 1706,
+      "text": "arden"
+    },
+    {
+      "t_ms": 1713,
+      "text": "'s"
+    },
+    {
+      "t_ms": 1720,
+      "text": " face"
+    },
+    {
+      "t_ms": 1727,
+      "text": ".\","
+    },
+    {
+      "t_ms": 1733,
+      "text": " take"
+    },
+    {
+      "t_ms": 1740,
+      "text": "Action"
+    },
+    {
+      "t_ms": 1748,
+      "text": ","
+    },
+    {
+      "t_ms": 1755,
+      "text": " false"
+    },
+    {
+      "t_ms": 1768,
+      "text": ","
+    },
+    {
+      "t_ms": 1774,
+      "text": " \""
+    },
+    {
+      "t_ms": 1781,
+      "text": "lo"
+    },
+    {
+      "t_ms": 1789,
+      "text": "ot"
+    },
+    {
+      "t_ms": 1796,
+      "text": "_spot"
+    },
+    {
+      "t_ms": 1802,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1811,
+      "text": "coins"
+    },
+    {
+      "t_ms": 1820,
+      "text": " ="
+    },
+    {
+      "t_ms": 1826,
+      "text": " Coin"
+    },
+    {
+      "t_ms": 1832,
+      "text": "P"
+    },
+    {
+      "t_ms": 1837,
+      "text": "ile"
+    },
+    {
+      "t_ms": 1843,
+      "text": "(state"
+    },
+    {
+      "t_ms": 1855,
+      "text": ".gold"
+    },
+    {
+      "t_ms": 1864,
+      "text": ","
+    },
+    {
+      "t_ms": 1870,
+      "text": " \""
+    },
+    {
+      "t_ms": 1876,
+      "text": "lo"
+    },
+    {
+      "t_ms": 1882,
+      "text": "ot"
+    },
+    {
+      "t_ms": 1888,
+      "text": "_spot"
+    },
+    {
+      "t_ms": 1894,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1904,
+      "text": "say"
+    },
+    {
+      "t_ms": 1912,
+      "text": " ="
+    },
+    {
+      "t_ms": 1918,
+      "text": " Say"
+    },
+    {
+      "t_ms": 1925,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1931,
+      "text": "Story"
+    },
+    {
+      "t_ms": 1937,
+      "text": "t"
+    },
+    {
+      "t_ms": 1943,
+      "text": "eller"
+    },
+    {
+      "t_ms": 1949,
+      "text": "\","
+    },
+    {
+      "t_ms": 1955,
+      "text": " \""
+    },
+    {
+      "t_ms": 1962,
+      "text": "The"
+    },
+    {
+      "t_ms": 1968,
+      "text": " fallen"
+    },
+    {
+      "t_ms": 1975,
+      "text": " w"
+    },
+    {
+      "t_ms": 1982,
+      "text": "arden"
+    },
+    {
+      "t_ms": 1989,
+      "text": " leaves"
+    },
+    {
+      "t_ms": 1995,
+      "text": " a"
+    },
+    {
+      "t_ms": 2002,
+      "text": " relic"
+    },
+    {
+      "t_ms": 2009,
+      "text": " and"
+    },
+    {
+      "t_ms": 2016,
+      "text": " a"
+    },
+    {
+      "t_ms": 2023,
+      "text": " purse"
+    },
+    {
+      "t_ms": 2030,
+      "text": " of"
+    },
+    {
+      "t_ms": 2037,
+      "text": " coins"
+    },
+    {
+      "t_ms": 2044,
+      "text": ".\","
+    },
+    {
+      "t_ms": 2050,
+      "text": " \""
+    },
+    {
+      "t_ms": 2058,
+      "text": "story"
+    },
+    {
+      "t_ms": 2064,
+      "text": "t"
+    },
+    {
+      "t_ms": 2071,
+      "text": "eller"
+    },
+    {
+      "t_ms": 2078,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-10T01:12:21",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "The target falls. Show one tangible loot scene now: an Item and CoinPile with a take_loot Mutation."
+}

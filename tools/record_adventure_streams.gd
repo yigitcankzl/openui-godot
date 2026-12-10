@@ -1,11 +1,12 @@
 extends SceneTree
 ## Records one genuine five-turn adventure plus two off-script requests. The GM
 ## writes raw chunks and timing; this driver never edits the resulting .ouirec files.
+## `-- free="A moss dragon guards the bridge."` records only that request (one call).
 
 const OPENING := "First answer only: offer Old Keep, River Road, and Mire Cave as three pickable destinations. I will choose Old Keep. Then make a clear two-roll skeleton ambush, physical loot, and a quest note. Keep each answer to one scene and use state, travel, attack, take_loot, and accept_quest."
 const FREE_REQUESTS := [
 	"A merchant on the bridge sells poisoned wine.",
-	"A moss dragon guards a glass bridge with two dice for an escape.",
+	"A moss dragon guards the bridge.",
 ]
 
 var scene: AdventureScene
@@ -35,6 +36,17 @@ func _run() -> void:
 		scene.view.statement_completed.connect(_maybe_capture_badge)
 	scene.gm.model_turn_finished.connect(func(_number: int, _program: String) -> void: turns += 1)
 	scene.gm.failed.connect(func(message: String) -> void: failure = message)
+	# `-- free=<request>` (repeatable) records only those off-script requests, one call each.
+	var only_free: Array[String] = []
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("free="): only_free.append(arg.substr(5))
+	if not only_free.is_empty():
+		for request in only_free:
+			if not scene.gm.free_prompt(request): _finish(1); return
+			if not await _wait_turn(turns + 1): _finish(1); return
+		print("record adventure streams: OK (%d off-script, %d calls)" % [only_free.size(), turns])
+		quit(0)
+		return
 	scene.gm.begin(OPENING)
 	if not await _wait_turn(1): _finish(1); return
 	if not _activate_named("ChoiceCard", "old keep"): _finish(1); return

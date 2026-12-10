@@ -1,0 +1,619 @@
+{
+  "chunks": [
+    {
+      "t_ms": 516,
+      "text": "root"
+    },
+    {
+      "t_ms": 523,
+      "text": " ="
+    },
+    {
+      "t_ms": 529,
+      "text": " Area"
+    },
+    {
+      "t_ms": 537,
+      "text": "(["
+    },
+    {
+      "t_ms": 544,
+      "text": "focus"
+    },
+    {
+      "t_ms": 550,
+      "text": ","
+    },
+    {
+      "t_ms": 557,
+      "text": " dragon"
+    },
+    {
+      "t_ms": 564,
+      "text": ","
+    },
+    {
+      "t_ms": 572,
+      "text": " dice"
+    },
+    {
+      "t_ms": 578,
+      "text": ","
+    },
+    {
+      "t_ms": 585,
+      "text": " say"
+    },
+    {
+      "t_ms": 592,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 600,
+      "text": "focus"
+    },
+    {
+      "t_ms": 606,
+      "text": " ="
+    },
+    {
+      "t_ms": 613,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 620,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 627,
+      "text": "(\""
+    },
+    {
+      "t_ms": 634,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 641,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 648,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 656,
+      "text": "state"
+    },
+    {
+      "t_ms": 661,
+      "text": " ="
+    },
+    {
+      "t_ms": 669,
+      "text": " Query"
+    },
+    {
+      "t_ms": 676,
+      "text": "(\""
+    },
+    {
+      "t_ms": 683,
+      "text": "state"
+    },
+    {
+      "t_ms": 690,
+      "text": "\","
+    },
+    {
+      "t_ms": 696,
+      "text": " {},"
+    },
+    {
+      "t_ms": 703,
+      "text": " {"
+    },
+    {
+      "t_ms": 710,
+      "text": "en"
+    },
+    {
+      "t_ms": 718,
+      "text": "emies"
+    },
+    {
+      "t_ms": 724,
+      "text": ":"
+    },
+    {
+      "t_ms": 731,
+      "text": " []"
+    },
+    {
+      "t_ms": 738,
+      "text": "})\n"
+    },
+    {
+      "t_ms": 746,
+      "text": "strike"
+    },
+    {
+      "t_ms": 752,
+      "text": " ="
+    },
+    {
+      "t_ms": 759,
+      "text": " Mutation"
+    },
+    {
+      "t_ms": 766,
+      "text": "(\""
+    },
+    {
+      "t_ms": 772,
+      "text": "attack"
+    },
+    {
+      "t_ms": 779,
+      "text": "\","
+    },
+    {
+      "t_ms": 787,
+      "text": " {"
+    },
+    {
+      "t_ms": 794,
+      "text": "target"
+    },
+    {
+      "t_ms": 800,
+      "text": ":"
+    },
+    {
+      "t_ms": 807,
+      "text": " \""
+    },
+    {
+      "t_ms": 814,
+      "text": "s"
+    },
+    {
+      "t_ms": 821,
+      "text": "keleton"
+    },
+    {
+      "t_ms": 828,
+      "text": "_b"
+    },
+    {
+      "t_ms": 835,
+      "text": "\"})\n"
+    },
+    {
+      "t_ms": 844,
+      "text": "strike"
+    },
+    {
+      "t_ms": 846,
+      "text": "Action"
+    },
+    {
+      "t_ms": 849,
+      "text": " ="
+    },
+    {
+      "t_ms": 854,
+      "text": " Action"
+    },
+    {
+      "t_ms": 857,
+      "text": "(["
+    },
+    {
+      "t_ms": 863,
+      "text": "@"
+    },
+    {
+      "t_ms": 870,
+      "text": "Run"
+    },
+    {
+      "t_ms": 877,
+      "text": "(st"
+    },
+    {
+      "t_ms": 883,
+      "text": "rike"
+    },
+    {
+      "t_ms": 891,
+      "text": "),"
+    },
+    {
+      "t_ms": 898,
+      "text": " @"
+    },
+    {
+      "t_ms": 905,
+      "text": "Run"
+    },
+    {
+      "t_ms": 911,
+      "text": "(state"
+    },
+    {
+      "t_ms": 918,
+      "text": "),"
+    },
+    {
+      "t_ms": 926,
+      "text": " @"
+    },
+    {
+      "t_ms": 933,
+      "text": "To"
+    },
+    {
+      "t_ms": 939,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 946,
+      "text": "(\""
+    },
+    {
+      "t_ms": 953,
+      "text": "I"
+    },
+    {
+      "t_ms": 960,
+      "text": " strike"
+    },
+    {
+      "t_ms": 967,
+      "text": " the"
+    },
+    {
+      "t_ms": 974,
+      "text": " Re"
+    },
+    {
+      "t_ms": 981,
+      "text": "eds"
+    },
+    {
+      "t_ms": 988,
+      "text": " St"
+    },
+    {
+      "t_ms": 994,
+      "text": "alker"
+    },
+    {
+      "t_ms": 1174,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 1181,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 1191,
+      "text": "dragon"
+    },
+    {
+      "t_ms": 1196,
+      "text": " ="
+    },
+    {
+      "t_ms": 1202,
+      "text": " Enemy"
+    },
+    {
+      "t_ms": 1220,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1227,
+      "text": "M"
+    },
+    {
+      "t_ms": 1233,
+      "text": "oss"
+    },
+    {
+      "t_ms": 1239,
+      "text": " Dragon"
+    },
+    {
+      "t_ms": 1246,
+      "text": "\","
+    },
+    {
+      "t_ms": 1252,
+      "text": " \""
+    },
+    {
+      "t_ms": 1258,
+      "text": "s"
+    },
+    {
+      "t_ms": 1264,
+      "text": "keleton"
+    },
+    {
+      "t_ms": 1271,
+      "text": "_war"
+    },
+    {
+      "t_ms": 1277,
+      "text": "rior"
+    },
+    {
+      "t_ms": 1282,
+      "text": "\","
+    },
+    {
+      "t_ms": 1289,
+      "text": " "
+    },
+    {
+      "t_ms": 1296,
+      "text": "1"
+    },
+    {
+      "t_ms": 1303,
+      "text": "2"
+    },
+    {
+      "t_ms": 1309,
+      "text": ","
+    },
+    {
+      "t_ms": 1316,
+      "text": " "
+    },
+    {
+      "t_ms": 1324,
+      "text": "1"
+    },
+    {
+      "t_ms": 1330,
+      "text": "2"
+    },
+    {
+      "t_ms": 1337,
+      "text": ","
+    },
+    {
+      "t_ms": 1347,
+      "text": " strike"
+    },
+    {
+      "t_ms": 1353,
+      "text": "Action"
+    },
+    {
+      "t_ms": 1358,
+      "text": ","
+    },
+    {
+      "t_ms": 1365,
+      "text": " \""
+    },
+    {
+      "t_ms": 1372,
+      "text": "enemy"
+    },
+    {
+      "t_ms": 1379,
+      "text": "_floor"
+    },
+    {
+      "t_ms": 1388,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1404,
+      "text": "dice"
+    },
+    {
+      "t_ms": 1415,
+      "text": " ="
+    },
+    {
+      "t_ms": 1423,
+      "text": " Dice"
+    },
+    {
+      "t_ms": 1433,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1464,
+      "text": "d"
+    },
+    {
+      "t_ms": 1473,
+      "text": "2"
+    },
+    {
+      "t_ms": 1486,
+      "text": "0"
+    },
+    {
+      "t_ms": 1495,
+      "text": "\","
+    },
+    {
+      "t_ms": 1501,
+      "text": " "
+    },
+    {
+      "t_ms": 1509,
+      "text": "1"
+    },
+    {
+      "t_ms": 1517,
+      "text": ","
+    },
+    {
+      "t_ms": 1524,
+      "text": " strike"
+    },
+    {
+      "t_ms": 1531,
+      "text": "Action"
+    },
+    {
+      "t_ms": 1538,
+      "text": ","
+    },
+    {
+      "t_ms": 1544,
+      "text": " "
+    },
+    {
+      "t_ms": 1551,
+      "text": "1"
+    },
+    {
+      "t_ms": 1558,
+      "text": "9"
+    },
+    {
+      "t_ms": 1564,
+      "text": ","
+    },
+    {
+      "t_ms": 1572,
+      "text": " \""
+    },
+    {
+      "t_ms": 1579,
+      "text": "dice"
+    },
+    {
+      "t_ms": 1586,
+      "text": "_tr"
+    },
+    {
+      "t_ms": 1594,
+      "text": "ay"
+    },
+    {
+      "t_ms": 1601,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1611,
+      "text": "say"
+    },
+    {
+      "t_ms": 1620,
+      "text": " ="
+    },
+    {
+      "t_ms": 1626,
+      "text": " Say"
+    },
+    {
+      "t_ms": 1634,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1641,
+      "text": "Story"
+    },
+    {
+      "t_ms": 1648,
+      "text": "t"
+    },
+    {
+      "t_ms": 1655,
+      "text": "eller"
+    },
+    {
+      "t_ms": 1663,
+      "text": "\","
+    },
+    {
+      "t_ms": 1671,
+      "text": " \""
+    },
+    {
+      "t_ms": 1678,
+      "text": "The"
+    },
+    {
+      "t_ms": 1685,
+      "text": " moss"
+    },
+    {
+      "t_ms": 1693,
+      "text": " dragon"
+    },
+    {
+      "t_ms": 1700,
+      "text": " blocks"
+    },
+    {
+      "t_ms": 1707,
+      "text": " the"
+    },
+    {
+      "t_ms": 1714,
+      "text": " bridge"
+    },
+    {
+      "t_ms": 1722,
+      "text": ","
+    },
+    {
+      "t_ms": 1729,
+      "text": " vines"
+    },
+    {
+      "t_ms": 1736,
+      "text": " trembling"
+    },
+    {
+      "t_ms": 1743,
+      "text": " with"
+    },
+    {
+      "t_ms": 1752,
+      "text": " its"
+    },
+    {
+      "t_ms": 1760,
+      "text": " breath"
+    },
+    {
+      "t_ms": 1768,
+      "text": ".\","
+    },
+    {
+      "t_ms": 1783,
+      "text": " \""
+    },
+    {
+      "t_ms": 1790,
+      "text": "story"
+    },
+    {
+      "t_ms": 1798,
+      "text": "t"
+    },
+    {
+      "t_ms": 1805,
+      "text": "eller"
+    },
+    {
+      "t_ms": 1813,
+      "text": "\")"
+    }
+  ],
+  "date": "2026-12-10T01:12:26",
+  "model": "qwen3-next-80b-instruct",
+  "prompt": "A moss dragon guards the bridge."
+}

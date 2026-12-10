@@ -321,7 +321,10 @@ func _closest_recording(message: String) -> String:
 	var wanted := _words(message)
 	var best := ""
 	var best_score := 0
-	for file in _recording_files():
+	# files are timestamped: sorted, a tie goes to the newest recording
+	var files := _recording_files()
+	files.sort()
+	for file in files:
 		var path := LIVE_RECORDINGS + file
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if not parsed is Dictionary: continue
@@ -329,7 +332,7 @@ func _closest_recording(message: String) -> String:
 		var score := 0
 		for word in wanted:
 			if have.has(word): score += 1
-		if score > best_score:
+		if score > 0 and score >= best_score:
 			best_score = score
 			best = path
 	return best
