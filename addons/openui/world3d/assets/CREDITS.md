@@ -11,6 +11,7 @@ The bundled dungeon theme uses only CC0 assets already shipped with this reposit
 
 - Pirata One (display) by Rodrigo Fuenzalida and Spectral (UI/body) by Production Type — SIL Open Font License 1.1, from the Google Fonts repository; license texts in `themes/dungeon/fonts/OFL-*.txt`.
 - `themes/dungeon/props/coin*.gltf.glb` — coin and coin-stack models from KayKit Dungeon Remastered 1.0 by Kay Lousberg, CC0 1.0 (same license as `kaykit_dungeon/LICENSE.txt`).
+- `themes/dungeon/props/dressing/` (the game-master's tavern corner): `candle_triple`, `skull_candle`, `lantern_hanging`, `lantern_standing`, `bench`, `candle_melted`, `candle_thin` from KayKit Halloween Bits 1.0 by Kay Lousberg, and `shelf_small_candles`, `banner_patternA_red` from KayKit Dungeon Remastered 1.0, all CC0 1.0 (license in `props/dressing/LICENSE.txt`). The books, scrolls, dice tower, dice bag, rug and the marker drawing on the battle mat are built in `dungeon_stage.gd` from Godot primitives and generated textures.
 - The reliquary (`props/relic.tscn`), great helm (`props/helmet.tscn`), coin-pile arrangement and the painted-miniature shader (`figure.gdshader`) were authored for this repository from Godot primitives; no third-party geometry.
 
 ## Theme sounds (`themes/<id>/sounds/`)
