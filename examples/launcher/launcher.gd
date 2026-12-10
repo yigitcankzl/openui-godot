@@ -1,19 +1,37 @@
 extends Control
-## Title screen: three big buttons, one per demo. Keys 1-3 or arrows + Enter work too.
+## Title screen in the paper theme's language: printed cards on a dark desk under one lamp.
+## The themed adventure leads; the shop and the 2D panels are smaller cards beside it.
+## Keys 1-3, arrows + Enter, or a click open a demo. Control-only, so it runs on the web
+## export (Compatibility renderer) as it does on desktop.
 
-const FONT := preload("res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf")
-const FONT_SC := preload("res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf")
-const INK := Color("2b2117")
-const PARCHMENT := Color("e7d5ae")
-const GOLD := Color("ffd36a")
+const DISPLAY := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
+const ITALIC := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
+const BODY := preload("res://addons/openui/world3d/themes/paper/fonts/Karla.ttf")
+const TITLE_STRIP := preload("res://addons/openui/world3d/themes/paper/cutouts/hud_title.png")
+
+const DESK := Color("201d19")
+const LAMP := Color("4a3d2c")
+const PAPER := Color("f2e8d5")
+const PAPER_HOT := Color("fbf4e6")
+const INK := Color("1b1a17")
+const INK_SOFT := Color("4d473e")
+const MUTED := Color("a39782")
+const VERMILION := Color("d9381e")
+
+const THEMES := [
+	{"name": "Paper pop-up book", "image": "res://examples/launcher/thumbs/paper.jpg"},
+	{"name": "Sci-fi holo-table", "image": "res://examples/launcher/thumbs/scifi.jpg"},
+	{"name": "Candlelit dungeon", "image": "res://examples/launcher/thumbs/dungeon.jpg"},
+]
 
 const DEMOS := [
-	{"title": "The Storyteller's Table", "blurb": "An AI game master. Each answer becomes a game moment: the map unrolls, skeletons rise, dice roll, loot drops.",
-		"tag": "Real 3D game objects", "scene": "res://examples/adventure/adventure.tscn"},
-	{"title": "Brom's Shop", "blurb": "Walk the tavern. The shopkeeper's wares appear as items on the counter, with price tags and coin piles.",
-		"tag": "3D shop and quest board", "scene": "res://examples/tavern_3d/tavern.tscn"},
-	{"title": "Panels & 2D", "blurb": "The classic OpenUI view: ask for a screen, watch native Control nodes stream in.",
-		"tag": "Control panels", "scene": "res://examples/live_2d/main.tscn"},
+	{"title": "The Storyteller's Table", "subtitle": "One OpenUI program, three themes",
+		"blurb": "An AI game master streams each scene as OpenUI Lang and the table builds it from real 3D parts: cards stand up, skeletons rise, dice roll. Press Y while you play and the same program is redrawn in another theme.",
+		"scene": "res://examples/adventure/adventure.tscn"},
+	{"title": "Brom's Shop", "blurb": "Walk the tavern. The shopkeeper's answer becomes wares on the counter, price tags and a quest board.",
+		"scene": "res://examples/tavern_3d/tavern.tscn"},
+	{"title": "Panels & 2D", "blurb": "The classic OpenUI view: ask for a screen and watch native Control nodes stream in.",
+		"scene": "res://examples/live_2d/main.tscn"},
 ]
 
 var _buttons: Array[Button] = []
@@ -21,101 +39,311 @@ var _buttons: Array[Button] = []
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color("1d150e")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var glow := TextureRect.new()
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color("5a3c1c"), Color("1d150e00")])
-	var tex := GradientTexture2D.new()
-	tex.gradient = gradient
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.45)
-	tex.fill_to = Vector2(1.0, 0.45)
-	glow.texture = tex
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(glow)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_build_desk()
+	var page := MarginContainer.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right"]: page.add_theme_constant_override("margin_" + side, 64)
+	page.add_theme_constant_override("margin_top", 40)
+	page.add_theme_constant_override("margin_bottom", 30)
+	add_child(page)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	column.custom_minimum_size = Vector2(760, 0)
-	center.add_child(column)
-
-	column.add_child(_label("OpenUI for Godot", FONT_SC, 54, GOLD))
-	column.add_child(_label("A model streams its UI. Godot builds it from real nodes.", FONT, 22, Color("d9c7a0")))
-	column.add_child(Control.new())
-	for i in DEMOS.size():
-		var button := _demo_button(i)
-		column.add_child(button)
-		_buttons.append(button)
-	column.add_child(_label("1 / 2 / 3 or arrows + Enter    Esc inside a demo returns here    Replay mode needs no API key", FONT, 16, Color("9a7b50")))
+	column.add_theme_constant_override("separation", 22)
+	page.add_child(column)
+	column.add_child(_masthead())
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 28)
+	column.add_child(row)
+	var hero := _hero_card()
+	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero.size_flags_stretch_ratio = 1.75
+	row.add_child(hero)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 20)
+	row.add_child(side)
+	side.add_child(_label("Also on the desk", ITALIC, 22, MUTED))
+	for i in range(1, DEMOS.size()): side.add_child(_small_card(i))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(spacer)
+	side.add_child(_label("Recorded model answers replay offline, so no API key is needed. Esc inside a demo comes back here.", BODY, 15, MUTED, true))
+	for i in _buttons.size():
+		var button := _buttons[i]
+		button.focus_neighbor_top = _buttons[(i - 1 + _buttons.size()) % _buttons.size()].get_path()
+		button.focus_neighbor_bottom = _buttons[(i + 1) % _buttons.size()].get_path()
+		button.focus_neighbor_right = _buttons[1 if i == 0 else i].get_path()
+		button.focus_neighbor_left = _buttons[0].get_path()
 	_buttons[0].grab_focus()
 
 
-func _label(text: String, font: Font, size: int, color: Color) -> Label:
+## A dark desk with one warm lamp pool, the way the paper theme lights its book.
+func _build_desk() -> void:
+	var desk := ColorRect.new()
+	desk.color = DESK
+	desk.set_anchors_preset(Control.PRESET_FULL_RECT)
+	desk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(desk)
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([LAMP, Color(DESK, 0.0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.36, 0.42)
+	texture.fill_to = Vector2(1.05, 0.9)
+	var lamp := TextureRect.new()
+	lamp.texture = texture
+	lamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lamp.stretch_mode = TextureRect.STRETCH_SCALE
+	lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lamp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(lamp)
+
+
+## The torn title strip from the game's HUD, and one line on what the project does.
+func _masthead() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 30)
+	var strip := Label.new()
+	strip.text = "OpenUI for Godot"
+	strip.add_theme_font_override("font", DISPLAY)
+	strip.add_theme_font_size_override("font_size", 38)
+	strip.add_theme_color_override("font_color", INK)
+	var box := StyleBoxTexture.new()
+	box.texture = TITLE_STRIP
+	box.modulate_color = PAPER
+	box.texture_margin_left = 28
+	box.texture_margin_top = 20
+	box.texture_margin_right = 28
+	box.texture_margin_bottom = 28
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]: box.set_expand_margin(side, 14)
+	box.content_margin_left = 16
+	box.content_margin_right = 18
+	box.content_margin_top = 0
+	box.content_margin_bottom = 8
+	strip.add_theme_stylebox_override("normal", box)
+	row.add_child(strip)
+	var line := _label("A model streams OpenUI Lang. Godot builds it from real nodes, as it arrives.", BODY, 19, Color(PAPER, 0.82))
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(line)
+	return row
+
+
+## The adventure: the big printed card, with the same opening shot in all three themes.
+func _hero_card() -> PanelContainer:
+	var demo: Dictionary = DEMOS[0]
+	var button := _card(0)
+	var column := _card_column(button, 30, 26)
+	column.add_theme_constant_override("separation", 6)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 14)
+	var title := _label(demo.title, DISPLAY, 46, INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_keycap("1", 20))
+	column.add_child(head)
+	column.add_child(_label(demo.subtitle, ITALIC, 25, VERMILION))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap)
+	var shots := HBoxContainer.new()
+	shots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shots.add_theme_constant_override("separation", 14)
+	for entry in THEMES: shots.add_child(_snapshot(entry))
+	column.add_child(shots)
+	var gap_slip := Control.new()
+	gap_slip.custom_minimum_size = Vector2(0, 4)
+	gap_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap_slip)
+	column.add_child(_program_slip())
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 8)
+	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap2)
+	column.add_child(_label(demo.blurb, BODY, 18, INK_SOFT, true))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(spacer)
+	var actions := HBoxContainer.new()
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	actions.add_theme_constant_override("separation", 18)
+	var play := _label("Play the adventure", BODY, 19, PAPER)
+	var stamp := StyleBoxFlat.new()
+	stamp.bg_color = VERMILION
+	stamp.content_margin_left = 18
+	stamp.content_margin_right = 18
+	stamp.content_margin_top = 7
+	stamp.content_margin_bottom = 9
+	play.add_theme_stylebox_override("normal", stamp)
+	actions.add_child(play)
+	actions.add_child(_hint_pair("Y", "switch theme"))
+	actions.add_child(_hint_pair("T", "ask the storyteller"))
+	column.add_child(actions)
+	return button
+
+
+## The three lines of the recorded answer that every snapshot above draws.
+func _program_slip() -> Control:
+	var slip := PanelContainer.new()
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("e9dcc2")
+	box.border_color = Color(INK, 0.85)
+	box.border_width_left = 3
+	box.content_margin_left = 14
+	box.content_margin_right = 10
+	box.content_margin_top = 6
+	box.content_margin_bottom = 7
+	slip.add_theme_stylebox_override("panel", box)
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.fit_content = true
+	text.scroll_active = false
+	text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_theme_font_override("normal_font", BODY)
+	text.add_theme_font_size_override("normal_font_size", 15)
+	text.add_theme_color_override("default_color", INK_SOFT)
+	var lines := PackedStringArray()
+	for card in [["keep", "Old Keep", "Crumbled stones under a gray sky."], ["road", "River Road", "A muddy path beside a slow current."], ["cave", "Mire Cave", "A damp mouth in the cliffside."]]:
+		lines.append("%s = [color=#%s]ChoiceCard[/color](\"%s\", \"%s\", …)" % [card[0], VERMILION.to_html(false), card[1], card[2]])
+	text.text = "\n".join(lines)
+	slip.add_child(text)
+	return slip
+
+
+func _snapshot(entry: Dictionary) -> Control:
+	var frame := VBoxContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.add_theme_constant_override("separation", 6)
+	var mount := PanelContainer.new()
+	mount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edge := StyleBoxFlat.new()
+	edge.bg_color = INK
+	edge.set_content_margin_all(2)
+	mount.add_theme_stylebox_override("panel", edge)
+	var picture := TextureRect.new()
+	picture.texture = load(str(entry.image)) as Texture2D
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.custom_minimum_size = Vector2(0, 102)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mount.add_child(picture)
+	frame.add_child(mount)
+	frame.add_child(_label(str(entry.name), BODY, 15, INK_SOFT))
+	return frame
+
+
+## The shop and the 2D panels: smaller cards with the same paper and key.
+func _small_card(index: int) -> PanelContainer:
+	var demo: Dictionary = DEMOS[index]
+	var button := _card(index)
+	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var column := _card_column(button, 22, 16)
+	column.add_theme_constant_override("separation", 4)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := _label(demo.title, DISPLAY, 28, INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_keycap(str(index + 1), 16))
+	column.add_child(head)
+	column.add_child(_label(demo.blurb, BODY, 16, INK_SOFT, true))
+	return button
+
+
+## A printed card: the paper sheet sizes itself to its content; a flat Button over the whole
+## sheet takes the click, the focus and the keys.
+func _card(index: int) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "Card%d" % (index + 1)
+	var button := Button.new()
+	button.name = "Demo%d" % (index + 1)
+	button.flat = true
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.pressed.connect(_open.bind(index))
+	for signal_name in ["focus_entered", "focus_exited", "mouse_entered", "mouse_exited"]:
+		button.connect(signal_name, _restyle_card.bind(card, button))
+	card.set_meta("button", button)
+	_buttons.append(button)
+	_restyle_card(card, button)
+	return card
+
+
+func _restyle_card(card: PanelContainer, button: Button) -> void:
+	var hot := button.has_focus() or button.is_hovered()
+	var box := StyleBoxFlat.new()
+	box.bg_color = PAPER_HOT if hot else PAPER
+	# a printed card casts a hard offset shadow on the desk, like the paper theme's sheets
+	box.shadow_color = Color(0, 0, 0, 0.5)
+	box.shadow_size = 1
+	box.shadow_offset = Vector2(7, 8) if hot else Vector2(5, 6)
+	# the chosen card gets a vermilion rule
+	box.border_color = VERMILION if hot else Color(INK, 0.0)
+	box.set_border_width_all(2 if hot else 0)
+	card.add_theme_stylebox_override("panel", box)
+
+
+func _card_column(card: PanelContainer, side_margin: int, top_margin: int) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, side_margin)
+	margin.add_theme_constant_override("margin_top", top_margin)
+	margin.add_theme_constant_override("margin_bottom", top_margin)
+	card.add_child(margin)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(column)
+	# the button goes on top of the content so it gets every click on the card
+	card.add_child(card.get_meta("button"))
+	return column
+
+
+func _keycap(key: String, size: int) -> Label:
+	var cap := _label(key, BODY, size, VERMILION)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(VERMILION, 0.0)
+	box.border_color = VERMILION
+	box.set_border_width_all(2)
+	box.content_margin_left = 9
+	box.content_margin_right = 9
+	box.content_margin_top = 1
+	box.content_margin_bottom = 3
+	cap.add_theme_stylebox_override("normal", box)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return cap
+
+
+func _hint_pair(key: String, text: String) -> Control:
+	var pair := HBoxContainer.new()
+	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pair.add_theme_constant_override("separation", 7)
+	pair.add_child(_keycap(key, 15))
+	var words := _label(text, BODY, 16, INK_SOFT)
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.size_flags_vertical = Control.SIZE_FILL
+	pair.add_child(words)
+	return pair
+
+
+func _label(text: String, font: Font, size: int, color: Color, wrap := false) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	return label
-
-
-func _demo_button(index: int) -> Button:
-	var demo: Dictionary = DEMOS[index]
-	var button := Button.new()
-	button.custom_minimum_size = Vector2(0, 124)
-	button.focus_mode = Control.FOCUS_ALL
-	button.text = ""
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state in ["normal", "hover", "pressed", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = PARCHMENT if state != "hover" and state != "focus" else Color("f3e4be")
-		box.set_corner_radius_all(6)
-		box.set_border_width_all(3 if state == "focus" or state == "hover" else 1)
-		box.border_color = GOLD if state == "focus" or state == "hover" else Color("9a7b50")
-		box.content_margin_left = 24
-		box.content_margin_right = 24
-		box.shadow_color = Color(0, 0, 0, 0.45)
-		box.shadow_size = 8
-		button.add_theme_stylebox_override(state, box)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, 24)
-	for side in ["top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 10)
-	button.add_child(margin)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	margin.add_child(box)
-	var head := HBoxContainer.new()
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _label("%d  %s" % [index + 1, demo.title], FONT_SC, 30, INK)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	head.add_child(title)
-	var tag := _label(demo.tag, FONT, 17, Color("8f3d32"))
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.autowrap_mode = TextServer.AUTOWRAP_OFF
-	head.add_child(tag)
-	box.add_child(head)
-	var blurb := _label(demo.blurb, FONT, 19, Color("4a3a28"))
-	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(blurb)
-	button.pressed.connect(_open.bind(index))
-	return button
 
 
 func _open(index: int) -> void:

@@ -238,8 +238,10 @@ static func scene_part_rects(world_view: Node, camera: Camera3D) -> Dictionary:
 	var nodes: Variant = world_view.get("_nodes")
 	if not nodes is Dictionary: return out
 	for key in nodes:
+		# a replaced scene's parts are freed while they fold away; casting a freed object errors
+		if not is_instance_valid(nodes[key]): continue
 		var part := nodes[key] as Node3D
-		if part == null or not is_instance_valid(part): continue
+		if part == null: continue
 		if FRAME_TYPES.has(str(part.get_meta("openui_type", ""))): continue
 		var rect := part_screen_rect(part, camera)
 		if rect.size.x > 0.0 and rect.size.y > 0.0: out[str(key)] = rect
