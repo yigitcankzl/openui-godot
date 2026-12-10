@@ -1,38 +1,85 @@
 # Web build
 
-The tavern runs in the browser: Godot 4.7 Web export, Compatibility renderer (WebGL 2), single-threaded, so no
-`SharedArrayBuffer` and no special headers. Any static host works.
+The launcher and all three demos run in the browser: Godot 4.7 Web export, Compatibility renderer (WebGL 2),
+single-threaded, so no `SharedArrayBuffer` and no special headers. Any static host works. The build holds no key:
+with no proxy configured it replays recorded model answers through the same streaming parser and renderer.
+Setting `window.OPENUI_WEB_PROXY` to a proxy URL (see the Worker section below) switches to live answers.
 
-## Two answer modes
-
-| Mode | When | Chip in the corner |
-|------|------|--------------------|
-| Offline demo answers | `window.OPENUI_WEB_PROXY` is empty (default) | `offline demo answers` |
-| Live | `window.OPENUI_WEB_PROXY` points at the proxy | `live answers` |
-
-Offline mode replays the recorded model output in `examples/tavern_3d/recordings/` through the same streaming
-parser and renderer; the recording is chosen by keyword score against what the player typed. No network is used.
-The first-load card also states which mode is active.
-
-## Export
+## Build
 
 ```bash
 source tools/env.sh
+$GODOT --headless --path . --import                 # once per clone
+mkdir -p export/web && touch export/.gdignore       # keeps the editor from importing the build output
 $GODOT --headless --path . --export-release "Web" export/web/index.html
-cd export/web && python3 -m http.server 8765    # http://localhost:8765
 ```
 
-The preset (`export_presets.cfg`, "Web") uses the custom shell `web/shell.html` (loading screen with a progress
-bar and a start-up error notice) and excludes tests, tools, docs, other examples and the unused `.gltf` copies of
-the material sets. Output: `index.html`, `index.js`, `index.wasm`, `index.pck` plus icons.
+Export templates must be installed for 4.7 (`tools/env.sh` keeps Godot's data under `.home/`, so they live in
+`.home/data/godot/export_templates/4.7.stable/`). Output: `index.html`, `index.js`, `index.wasm`, `index.pck`,
+two audio worklets and icons. `export/` is gitignored.
 
-Browser test (headless Chromium via Playwright, software GL, so FPS numbers are not representative):
+The preset (`export_presets.cfg`, "Web") uses the custom shell `web/shell.html` (loading bar, start-up error notice,
+`window.OPENUI_BOOT` timings). `include_filter` adds the non-resource files the demos read at run time
+(`*.oui`, `*.ouirec`, `*.txt`). `exclude_filter` drops tests, tools, docs, the integration/gallery/editor examples,
+the editor plugin, `.env`, the Poly Haven sets no web scene uses (treasure chest, kite shield, chandelier, barrels,
+stool, round table, medieval wood) and the `assets/kaykit_skeletons/*.glb` copies (the world parts load the
+addon's bundled copies through the asset registry).
+
+## Serve and test locally
 
 ```bash
-export PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright
-PLAYWRIGHT_DIR=/path/to/node_modules timeout 450 node tools/web_test.mjs /tmp/web-shots
-MOCK_PROXY=1 ...   # same walk-through against a local SSE mock, exercises the live path
+python3 -m http.server 8765 --bind 127.0.0.1 --directory export/web    # http://127.0.0.1:8765
+PLAYWRIGHT_DIR=/path/to/node_modules node tools/web_test.mjs /tmp/web-shots 8765
 ```
+
+`tools/web_test.mjs` drives one muted headless Chromium (real GPU through ANGLE/EGL; `GPU=swiftshader` for
+software GL) through the launcher, the adventure (recorded opening, a free prompt that replays a recorded live
+answer, `Y` three times, right-click on a part for the inspector), Brom's shop and Panels & 2D (the sales
+recording), writes ten screenshots and prints engine-ready/first-frame times and any console errors.
+`MOCK_PROXY=1` serves a recorded adventure answer from a local SSE endpoint and points `OPENUI_WEB_PROXY` at it,
+which exercises the live (proxy) path instead of replay.
+
+## Sizes and load time (2026-12-11)
+
+| File | Raw | gzip -9 |
+|------|-----|---------|
+| `index.wasm` | 39.5 MB | 10.1 MB |
+| `index.pck` | 33.7 MB | 32.1 MB (textures and meshes are already compressed) |
+| `index.js` | 0.28 MB | 0.07 MB |
+
+About 73.6 MB on disk and about 42 MB over the wire with gzip. Before the exclude list was tightened the pck was
+74.2 MB (the unused Poly Haven sets alone were 33 MB). The wasm is the stock 4.7 release template; the remaining pck
+weight is the skinned KayKit skeletons and characters (about 10 MB) and the 1k Poly Haven textures the shop uses
+(stored lossless, about 11 MB: `.import` files are not tracked here, so moving them to lossy WebP or VRAM
+compression is a manual import change).
+
+Local load (127.0.0.1, headless Chromium on the machine's GPU): engine ready and first frame drawn 3.5-4.6 s after
+the page script starts. On a real connection the download dominates.
+
+## What works
+
+| State | Result |
+|-------|--------|
+| Launcher | Renders with the paper fonts and theme thumbnails; keys 1-3 open the demos, Esc twice comes back. |
+| Adventure opening | The recorded live opening (qwen3-next-80b-instruct) streams; chip `REPLAY · <model> · <date>`. |
+| Free prompt (T) | Replays the closest recorded live answer at its recorded chunk timing, same chip. |
+| `Y` theme cycle | Paper → sci-fi → dungeon → paper, the program carried across. |
+| Part inspector | Right-click (or Tab) on a part opens it with the statement, properties and model picker. |
+| Brom's shop | Intro card says `offline demo answers`; the room and NPCs render. |
+| Panels & 2D | Blacksmith recording on open; typing "sales" streams the KPI cards, bar chart and table. |
+
+No console errors or failed requests during the walk-through, and no key prompt.
+
+## Known differences from desktop Forward+
+
+- **Paper theme grade.** Compatibility blends each shadowed light into an 8-bit buffer before tonemapping, so the
+  lamp-lit page clipped to white and AgX turned it flat grey. Under Compatibility only, the paper stage switches
+  to a linear tonemap with an in-shader exposure of 0.18 and saturation 0.78
+  (`paper_stage.gd`, `_compat_grade`). The page reads cream again; it is a little brighter and the page line art
+  a little darker than in Forward+. Forward+ output is unchanged (pixel-identical opening shot).
+- No SSAO/SSIL, volumetric fog or depth-of-field blur in Compatibility: contact shadows under cards and props are
+  softer, the dungeon card art is slightly darker, and sci-fi glass panels have less fill.
+- Browsers start audio only after the first click or key press (autoplay policy).
 
 ## Host on GitHub Pages
 
@@ -89,21 +136,6 @@ If the proxy fails, the board shows the error; reload and clear `OPENUI_WEB_PROX
 
 ## Browser notes
 
-- Mouse look needs pointer lock, which browsers only grant after a click: the first-load card's click does it.
-  Esc releases the mouse (browser behaviour); click again to resume. H shows the controls card again.
-- The game ignores one oversized relative mouse movement right after pointer lock engages (a Chromium quirk).
-- Audio is not used. Fonts are Godot's built-in.
-
-## Measurements (local, 2026-12-09)
-
-| File | Raw | gzip -9 |
-|------|-----|---------|
-| `index.wasm` | 39.5 MB | 10.1 MB |
-| `index.pck` | 45.3 MB | 44.9 MB (textures are already compressed) |
-| `index.js` | 0.28 MB | 0.07 MB |
-
-Excluding the unused material-set `.gltf` copies cut the pck from 54.8 MB to 45.3 MB. Further cuts need the 1k
-textures re-imported as VRAM-compressed (import files are not tracked in this repo, so it is a manual editor step).
-Local engine start (loader to first frame) was 4-9 s in headless Chromium on a loaded machine; on a real connection
-the download dominates (about 55 MB over the wire). Headless Chromium has no GPU, so FPS is not representative
-(0.6-13 fps with SwiftShader depending on resolution and machine load).
+- Mouse look needs pointer lock, which browsers only grant after a click. Esc releases the mouse (browser
+  behaviour); a second Esc returns to the launcher.
+- The tavern ignores one oversized relative mouse movement right after pointer lock engages (a Chromium quirk).

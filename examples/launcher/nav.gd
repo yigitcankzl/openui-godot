@@ -5,10 +5,15 @@ extends Node
 const LAUNCHER := "res://examples/launcher/launcher.tscn"
 
 var _was_captured := false
+var _web_first_frame := OS.has_feature("web")
 
 
 func _process(_delta: float) -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	# Web: tell the page shell when the first frame is drawn (load-time measurement).
+	if _web_first_frame and Engine.get_frames_drawn() > 0:
+		_web_first_frame = false
+		JavaScriptBridge.eval("window.OPENUI_BOOT && (window.OPENUI_BOOT.first_frame = performance.now())", true)
 
 
 func _input(event: InputEvent) -> void:
