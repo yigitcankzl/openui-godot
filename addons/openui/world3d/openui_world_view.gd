@@ -28,6 +28,10 @@ const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd"
 
 const THEME_FLIP_TIME := 0.6
 const THEME_FLIP_STAGGER := 0.24
+## Fold and scan switches take every part out of the outgoing look within this share of its own
+## turn delay, so nothing of the old world is left standing on the new stage; the new look still
+## lands one part after another.
+const THEME_LEAVE_RIPPLE := 0.25
 
 var last_result: Dictionary = {}
 var reconciled_count := 0
@@ -234,6 +238,8 @@ func set_theme(next: Variant, animate := true) -> bool:
 	if resolved == null: return false
 	var previous := theme
 	theme = resolved
+	# Y continues from whichever theme is showing, however it got there.
+	if _theme_paths.has(theme.id): _theme_index = _theme_paths.find(theme.id)
 	var animated := animate and is_inside_tree() and not Engine.is_editor_hint() and previous != resolved
 	var fold := animated and (theme.part_transition == "fold" or (previous != null and previous.part_transition == "fold"))
 	var scan := animated and not fold and (theme.part_transition == "scan" or (previous != null and previous.part_transition == "scan"))
@@ -307,6 +313,9 @@ func _parts_in_screen_order() -> Array[Node3D]:
 func _stop_part_transition(part: Node3D) -> void:
 	var running: Variant = part.get_meta("openui_flip_tween") if part.has_meta("openui_flip_tween") else null
 	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
+	if part.has_meta("openui_flip_hidden"):
+		part.visible = true
+		part.remove_meta("openui_flip_hidden")
 	if part.has_meta("openui_flip_home"):
 		var home: Array = part.get_meta("openui_flip_home")
 		part.rotation = home[0]
@@ -369,9 +378,10 @@ func _fold_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
 	_stop_part_transition(part)
 	var down := THEME_FLIP_TIME * 0.42
 	var up := THEME_FLIP_TIME * 0.58
+	var leave := delay * THEME_LEAVE_RIPPLE
 	var tween := part.create_tween()
 	part.set_meta("openui_flip_tween", tween)
-	tween.tween_interval(delay)
+	tween.tween_interval(leave)
 	tween.tween_callback(func() -> void:
 		if not is_instance_valid(part): return
 		var home := _capture_flip_home(part)
@@ -381,7 +391,9 @@ func _fold_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
 		var motion := part.create_tween()
 		part.set_meta("openui_flip_tween", motion)
 		motion.tween_property(part, "scale", part.scale * Vector3(1.04, 0.03, 1.04), down).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_wait_hidden(part, motion, delay - leave)
 		motion.tween_callback(func() -> void:
+			_show_after_wait(part)
 			_reskin_part(part)
 			_theme_burst(part, true)
 			part.scale = home_scale if theme.part_transition == "fold" else home_scale * Vector3(1.0, 0.03, 1.0))
@@ -398,9 +410,10 @@ func _scan_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
 	_stop_part_transition(part)
 	var down := THEME_FLIP_TIME * 0.4
 	var up := THEME_FLIP_TIME * 0.6
+	var leave := delay * THEME_LEAVE_RIPPLE
 	var tween := part.create_tween()
 	part.set_meta("openui_flip_tween", tween)
-	tween.tween_interval(delay)
+	tween.tween_interval(leave)
 	tween.tween_callback(func() -> void:
 		if not is_instance_valid(part): return
 		var home := _capture_flip_home(part)
@@ -411,13 +424,30 @@ func _scan_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
 		part.set_meta("openui_flip_tween", motion)
 		motion.tween_property(part, "scale", part.scale * Vector3(1.12, 0.04, 1.12), down * 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 		motion.tween_property(part, "scale", part.scale * Vector3(0.02, 0.02, 0.02), down * 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+		_wait_hidden(part, motion, delay - leave)
 		motion.tween_callback(func() -> void:
+			_show_after_wait(part)
 			_reskin_part(part)
 			_theme_burst(part, true)
 			part.scale = home_scale * Vector3(1.0, 0.02, 1.0))
 		motion.tween_property(part, "scale", home_scale * Vector3(1.0, 1.06, 1.0), up * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 		motion.tween_property(part, "scale", home_scale, up * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		motion.tween_callback(_end_part_transition.bind(part)))
+
+
+## A part that has left the outgoing look waits out of sight until its turn to land.
+func _wait_hidden(part: Node3D, motion: Tween, seconds: float) -> void:
+	if seconds <= 0.0: return
+	motion.tween_callback(func() -> void:
+		part.set_meta("openui_flip_hidden", true)
+		part.visible = false)
+	motion.tween_interval(seconds)
+
+
+func _show_after_wait(part: Node3D) -> void:
+	if not part.has_meta("openui_flip_hidden"): return
+	part.remove_meta("openui_flip_hidden")
+	part.visible = true
 
 
 ## A small ring of motes in the incoming theme's accent marks where a part is changing.
