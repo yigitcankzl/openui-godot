@@ -87,6 +87,15 @@ var _stream_layer: CanvasLayer
 ## it pulled back when the scene was too wide for the space left.
 var _room_px := 0.0
 var _room_zoom := 1.0
+## The first choice frames the choices, not the whole empty table (see _opening_pose), and a
+## one-line hint says what to do. Both end with the first move.
+var opening_active := false
+var _hint_layer: CanvasLayer
+var _hint: PanelContainer
+var _hint_labels: Array[Label] = []
+var _hint_keys: Array[PanelContainer] = []
+var _waiting: PanelContainer
+var _waiting_label: Label
 
 
 func _ready() -> void:
@@ -146,12 +155,19 @@ func _ready() -> void:
 	sounds.attach(view)
 	state.changed.connect(_refresh_hud)
 	_refresh_hud()
-	if auto_begin: gm.begin()
+	_build_opening_hint()
+	if auto_begin:
+		opening_active = true
+		gm.client.chunk.connect(_on_first_chunk)
+		gm.begin()
 	_edit_overlay = WorldEditOverlay.new()
 	add_child(_edit_overlay)
 	_edit_overlay.setup(self)
 	view.theme_changed.connect(_apply_world_theme)
 	_apply_world_theme(view.current_theme())
+	_hint_layer.visible = opening_active
+	# glide toward where the choices will stand while the storyteller is still writing
+	if opening_active: focus_on("card_row", {"glide": 2.6})
 
 
 func _process(delta: float) -> void:
@@ -164,6 +180,7 @@ func _process(delta: float) -> void:
 	var room_pose := {"target": cam_target, "dist": cam_dist * _room_zoom, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}
 	PreviewStage.frame(camera, room_pose.target, room_pose.dist, cam_pitch + _look_pitch, cam_yaw + _look_yaw, cam_fov)
 	_make_room(delta)
+	if opening_active: _place_hint()
 	if hand != null: hand.global_position = camera.project_position(Vector2(120.0, 96.0), 1.1)
 	if _candle != null:
 		_candle.light_energy = _candle_base * (1.0 + 0.1 * sin(_time * 9.0) + 0.06 * sin(_time * 23.0 + 1.3))
@@ -183,7 +200,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look_pitch = clampf(_look_pitch - event.relative.y * 0.1, -12.0, 14.0)
 
 
-func _on_model_turn_started(_number: int, _message: String) -> void:
+func _on_model_turn_started(number: int, _message: String) -> void:
+	if number > 1: _end_opening()
 	_turn_started_ms = Time.get_ticks_msec()
 	_first_object_shown = false
 	if gm.replay == null: ModeChip.set_text(_mode_chip, "LIVE · %s · waiting for first object" % gm.session.model_name())
@@ -214,6 +232,10 @@ static func program_source_text(kind: String, metadata: Dictionary = {}) -> Stri
 
 
 func _on_statement_completed(id: String) -> void:
+	# a map in the opening program widens the opening frame to hold it beside the cards
+	var landed := view.statement_node(id)
+	if opening_active and landed != null and str(landed.get_meta("openui_type", "")) == "MapTable":
+		focus_on(_focus_target if not _focus_target.is_empty() else "card_row", {"glide": 0.9})
 	if gm.replay != null or _first_object_shown or _turn_started_ms <= 0: return
 	var part := view.statement_node(id)
 	if part == null or ["Area", "CameraFocus", "Say"].has(str(part.get_meta("openui_type", ""))): return
@@ -330,6 +352,7 @@ func focus_on(target: String, props: Dictionary = {}) -> void:
 		pose.target = anchor.global_position
 		pose.dist = 2.2
 	if not themed is Dictionary: pose.dist = float(pose.dist) * clampf(float(props.get("zoom", 1.0)), 0.5, 2.0)
+	if opening_active and target in ["card_row", "table"]: pose = _opening_pose(pose)
 	if _focus_tween != null and _focus_tween.is_valid(): _focus_tween.kill()
 	if _board_light != null:
 		create_tween().tween_property(_board_light, "light_energy", 3.2 if target == "board" else 0.0, 1.0)
@@ -667,6 +690,7 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 		var chip_label := _mode_chip.get_child(0) as Label
 		_style_label(chip_label, theme.bold_font(), 12, Color(theme.color("muted"), 0.95), shadow)
 	if _xray != null: _xray.header_font = theme.bold_font()
+	_style_opening_hint(theme)
 	_swap_stream_view(theme)
 	_refresh_hud()
 	_speaker_label.text = theme.speaker_text(_speaker_name)
@@ -737,3 +761,190 @@ func _make_room(delta: float) -> void:
 	_room_px = lerpf(_room_px, want, 1.0 - exp(-7.0 * delta))
 	var world_per_px := 2.0 * cam_dist * _room_zoom * tan(deg_to_rad(cam_fov) * 0.5) / maxf(viewport.y, 1.0)
 	camera.h_offset = -_room_px * world_per_px
+
+
+# ------------------------------------------------------------------ the opening
+
+## Fits the choices into the part of the view the stream strip leaves free: the card row (laid
+## out by OpenUIWorldView._layout_row, so its width is known before a card lands) and the map
+## when the program has one. Keeps the base pose's angle; only target and distance change.
+func _opening_pose(base: Dictionary) -> Dictionary:
+	var points: Array[Vector3] = []
+	var cards := view._anchors.get("card_row") as Node3D
+	if cards != null:
+		var count := maxi(3, view.find_children("ChoiceCard_*", "Node3D", true, false).size())
+		var card_scale := cards.global_basis.get_scale().x
+		var half := (0.55 * (count - 1) * 0.5 + 0.23 * card_scale + 0.04)
+		var tall := 0.74 * card_scale
+		var right := cards.global_basis.orthonormalized().x
+		for side in [-1.0, 1.0]:
+			points.append(cards.global_position + right * half * side)
+			points.append(cards.global_position + right * half * side + Vector3(0, tall, 0))
+	for node in view.find_children("MapTable_*", "Node3D", true, false):
+		var map := node as Node3D
+		var size := Vector2(1.3, 0.9) * map.global_basis.get_scale().x * 0.5
+		for corner in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+			points.append(map.global_position + map.global_basis.orthonormalized() * Vector3(corner.x * size.x, 0.0, corner.z * size.y))
+	if points.is_empty(): return base
+	var pose := base.duplicate()
+	var center := Vector3.ZERO
+	for point in points: center += point
+	pose.target = center / points.size()
+	var viewport := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var strip := stream_view.strip_rect().end.x + 28.0 if stream_view != null else 330.0
+	# free box in NDC: right of the stream strip, under the HUD title, over the subtitle
+	var width := 2.0 * (viewport.x - strip - 24.0) / viewport.x
+	var top := 1.0 - 2.0 * 96.0 / viewport.y
+	var bottom := -1.0 + 2.0 * 150.0 / viewport.y
+	var basis := Basis.from_euler(Vector3(-deg_to_rad(float(pose.pitch)), deg_to_rad(float(pose.yaw)), 0.0))
+	var tan_half := tan(deg_to_rad(float(pose.fov)) * 0.5)
+	var aspect := viewport.x / maxf(viewport.y, 1.0)
+	var dist := 6.0
+	for _pass in 2:
+		var low := 0.6
+		var high := 6.0
+		for _step in 24:
+			dist = (low + high) * 0.5
+			var box := _ndc_box(points, pose.target, basis, dist, tan_half, aspect)
+			if box.size.x <= width and box.size.y <= top - bottom: high = dist
+			else: low = dist
+		dist = high
+		# slide the target along the camera's up axis so the content sits in the free band
+		var fitted := _ndc_box(points, pose.target, basis, dist, tan_half, aspect)
+		var shift := (fitted.get_center().y - (top + bottom) * 0.5) * dist * tan_half
+		pose.target = pose.target + basis.y * shift
+	pose.dist = dist
+	return pose
+
+
+static func _ndc_box(points: Array[Vector3], target: Vector3, basis: Basis, dist: float, tan_half: float, aspect: float) -> Rect2:
+	var eye := target + basis * Vector3(0, 0, dist)
+	var box := Rect2()
+	for i in points.size():
+		var q := basis.inverse() * (points[i] - eye)
+		var depth := maxf(-q.z, 0.05)
+		var p := Vector2(q.x / (depth * tan_half * aspect), q.y / (depth * tan_half))
+		box = Rect2(p, Vector2.ZERO) if i == 0 else box.expand(p)
+	return box
+
+
+## "Pick a road · Y switch theme · T ask the storyteller", top centre, in the theme's colours.
+## A centred line also covers the second before the first answer chunk arrives.
+func _build_opening_hint() -> void:
+	_hint_layer = CanvasLayer.new()
+	_hint_layer.name = "OpeningHint"
+	_hint_layer.layer = 5
+	add_child(_hint_layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_meta("openui_theme_skip", true)
+	_hint_layer.add_child(root)
+	_hint = PanelContainer.new()
+	_hint.name = "Hint"
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.anchor_left = 0.5
+	_hint.anchor_right = 0.5
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.offset_top = 22.0
+	root.add_child(_hint)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_child(row)
+	for entry in [["", "Pick a road"], ["Y", "switch theme"], ["T", "ask the storyteller"]]:
+		if row.get_child_count() > 0: row.add_child(_hint_label("·"))
+		if not str(entry[0]).is_empty():
+			var key := PanelContainer.new()
+			key.add_child(_hint_label(entry[0]))
+			row.add_child(key)
+			_hint_keys.append(key)
+		row.add_child(_hint_label(entry[1]))
+	_waiting = PanelContainer.new()
+	_waiting.name = "Waiting"
+	_waiting.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waiting.set_anchors_preset(Control.PRESET_CENTER)
+	_waiting.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_waiting.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_waiting_label = Label.new()
+	_waiting_label.text = "The storyteller is writing the first scene…"
+	_waiting.add_child(_waiting_label)
+	root.add_child(_waiting)
+
+
+## Centred in the gap between the HUD title and the theme chip, whatever width each theme gives them.
+func _place_hint() -> void:
+	if _hint == null or not _hint.is_visible_in_tree(): return
+	var left := _hud_title.get_global_rect().end.x + 30.0
+	var right := get_viewport().get_visible_rect().size.x - 300.0
+	var chip := view.get_node_or_null("OpenUIWorldThemePicker/ThemePicker") as Control
+	if chip != null: right = chip.get_global_rect().position.x - 30.0
+	var width := _hint.size.x
+	_hint.offset_left = clampf((left + right - width) * 0.5, left, maxf(left, right - width)) - get_viewport().get_visible_rect().size.x * 0.5
+	_hint.offset_right = _hint.offset_left + width
+
+
+func _hint_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_labels.append(label)
+	return label
+
+
+func _style_opening_hint(theme: OpenUIWorldTheme) -> void:
+	if _hint == null: return
+	var ink := theme.overlay_ink()
+	var accent := theme.color("accent")
+	var corner := int(theme.style("Inspector", "corner", 4))
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = theme.hud_panel()
+	panel.border_color = Color(theme.color("hud_border", accent), 0.85) if theme.palette.has("hud_border") else Color(accent, 0.55)
+	panel.set_border_width_all(1)
+	panel.set_corner_radius_all(corner)
+	panel.corner_detail = 1 if theme.style("Inspector", "chamfer", 0) else 8
+	if panel.corner_detail == 1: panel.set_corner_radius_all(8)
+	panel.content_margin_left = 16
+	panel.content_margin_right = 16
+	panel.content_margin_top = 6
+	panel.content_margin_bottom = 7
+	panel.shadow_color = Color(0, 0, 0, 0.35)
+	panel.shadow_size = 6
+	_hint.add_theme_stylebox_override("panel", panel)
+	for label in _hint_labels:
+		var key := label.get_parent() is PanelContainer
+		_style_label(label, theme.bold_font() if key else theme.font(), 16, accent if key or label.text == "·" else ink, Color(0, 0, 0, 0))
+	for key in _hint_keys:
+		var cap := StyleBoxFlat.new()
+		cap.bg_color = Color(accent, 0.12)
+		cap.border_color = accent
+		cap.set_border_width_all(1)
+		cap.set_corner_radius_all(mini(corner, 3))
+		cap.content_margin_left = 6
+		cap.content_margin_right = 6
+		cap.content_margin_top = 0
+		cap.content_margin_bottom = 1
+		key.add_theme_stylebox_override("panel", cap)
+	var card := panel.duplicate() as StyleBoxFlat
+	card.content_margin_left = 26
+	card.content_margin_right = 26
+	card.content_margin_top = 10
+	card.content_margin_bottom = 12
+	_waiting.add_theme_stylebox_override("panel", card)
+	_style_label(_waiting_label, theme.font(true), 28, ink, Color(0, 0, 0, 0))
+
+
+func _on_first_chunk(_text: String) -> void:
+	if gm.client.chunk.is_connected(_on_first_chunk): gm.client.chunk.disconnect(_on_first_chunk)
+	if _waiting != null: create_tween().tween_property(_waiting, "modulate:a", 0.0, 0.35)
+
+
+## The first move (a card, a free prompt) ends the opening: the hint folds away and the
+## story's own CameraFocus framing takes over again.
+func _end_opening() -> void:
+	if not opening_active: return
+	opening_active = false
+	if gm.client.chunk.is_connected(_on_first_chunk): gm.client.chunk.disconnect(_on_first_chunk)
+	var fade := create_tween()
+	fade.tween_property(_hint_layer.get_child(0), "modulate:a", 0.0, 0.4)
+	fade.tween_callback(func() -> void: _hint_layer.visible = false)
