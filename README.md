@@ -104,7 +104,7 @@ Notes on the benchmark: the p95 is dominated by updates that finish a long state
 
 ## Honest notes
 
-- **Offline replay is recorded, keyword-matched output.** With no key, Brom's Shop and Panels & 2D pick a recording by keyword score against what you type. The Storyteller's Table prefers untouched `.ouirec` captures with the live chunk timing and shows a `REPLAY · recorded … from …` badge; press `T` and it plays the closest recorded request or says that a live model is needed. It exercises the real streaming parser and renderer, but it is not a model improvising. Web builds always replay unless a proxy is configured.
+- **Offline replay is recorded, keyword-matched output.** With no key, Brom's Shop and Panels & 2D pick a recording by keyword score against what you type. The Storyteller's Table prefers untouched `.ouirec` captures with the live chunk timing and shows a `REPLAY · <model> · <date>` badge (bundled hand-written `.oui` beats show `PREVIEW · hand-authored program`); press `T` and it plays the closest recorded request or says that a live model is needed. It exercises the real streaming parser and renderer, but it is not a model improvising. Web builds always replay unless a proxy is configured.
 - **Live mode needs an OpenAI-compatible chat-completions endpoint with streaming.** The live path is evaluated (above) but quality depends on the model; strict-clean was 76%, not 100%.
 - 4 Intelligent UI components and 4 functions are partial (they need a TeX/ICU/tessellation engine or deeper host integration).
 - Software GL (headless, llvmpipe, browser SwiftShader) is slow; the screenshots were captured there.
