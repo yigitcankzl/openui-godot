@@ -21,6 +21,10 @@ for _ in 1 2; do xdotool key KP_8; sleep 0.3; done   # orbit up
 xdotool click 1; sleep 0.2          # focus the 3D viewport
 xdotool key f; sleep 1               # frame selected scene
 for _ in 1 3; do xdotool click 4; sleep 0.2; done # closer editor dolly steps
+# Scene dock: scroll to the root, fold the scenery and re-select the enemy so the part tree reads at a glance.
+for _ in $(seq 40); do xdotool mousemove 100 200 click 4; sleep 0.05; done
+xdotool mousemove 65 121 click 1; sleep 0.3; xdotool key Left; sleep 0.3
+xdotool mousemove 85 155 click 1; sleep 0.5
 xdotool mousemove 800 701; sleep 2
 ffmpeg -v error -y -draw_mouse 0 -f x11grab -video_size 1280x720 -i :98 -frames:v 1 docs/shots/bake-world-editor.png
 kill "$GPID"; sleep 2; kill "$XPID"
