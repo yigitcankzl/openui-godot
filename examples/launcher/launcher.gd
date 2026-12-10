@@ -26,7 +26,7 @@ const THEMES := [
 
 const DEMOS := [
 	{"title": "The Storyteller's Table", "subtitle": "One OpenUI program, three themes",
-		"blurb": "An AI game master streams each scene as OpenUI Lang and the table builds it from real 3D parts: cards stand up, skeletons rise, dice roll. Press Y while you play and the same program is redrawn in another theme.",
+		"blurb": "An AI game master streams each scene as OpenUI Lang and the table builds it from real 3D parts: cards stand up, skeletons rise, dice roll.",
 		"scene": "res://examples/adventure/adventure.tscn"},
 	{"title": "Brom's Shop", "blurb": "Walk the tavern. The shopkeeper's answer becomes wares on the counter, price tags and a quest board.",
 		"scene": "res://examples/tavern_3d/tavern.tscn"},
@@ -43,11 +43,11 @@ func _ready() -> void:
 	var page := MarginContainer.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]: page.add_theme_constant_override("margin_" + side, 64)
-	page.add_theme_constant_override("margin_top", 40)
-	page.add_theme_constant_override("margin_bottom", 30)
+	page.add_theme_constant_override("margin_top", 28)
+	page.add_theme_constant_override("margin_bottom", 20)
 	add_child(page)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 22)
+	column.add_theme_constant_override("separation", 16)
 	page.add_child(column)
 	column.add_child(_masthead())
 	var row := HBoxContainer.new()
@@ -134,7 +134,7 @@ func _masthead() -> Control:
 func _hero_card() -> PanelContainer:
 	var demo: Dictionary = DEMOS[0]
 	var button := _card(0)
-	var column := _card_column(button, 30, 26)
+	var column := _card_column(button, 30, 20)
 	column.add_theme_constant_override("separation", 6)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,7 +146,7 @@ func _hero_card() -> PanelContainer:
 	column.add_child(head)
 	column.add_child(_label(demo.subtitle, ITALIC, 25, VERMILION))
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 10)
+	gap.custom_minimum_size = Vector2(0, 6)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(gap)
 	var shots := HBoxContainer.new()
@@ -155,12 +155,12 @@ func _hero_card() -> PanelContainer:
 	for entry in THEMES: shots.add_child(_snapshot(entry))
 	column.add_child(shots)
 	var gap_slip := Control.new()
-	gap_slip.custom_minimum_size = Vector2(0, 4)
+	gap_slip.custom_minimum_size = Vector2(0, 2)
 	gap_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(gap_slip)
 	column.add_child(_program_slip())
 	var gap2 := Control.new()
-	gap2.custom_minimum_size = Vector2(0, 8)
+	gap2.custom_minimum_size = Vector2(0, 4)
 	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(gap2)
 	column.add_child(_label(demo.blurb, BODY, 18, INK_SOFT, true))
@@ -231,7 +231,7 @@ func _snapshot(entry: Dictionary) -> Control:
 	picture.texture = load(str(entry.image)) as Texture2D
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	picture.custom_minimum_size = Vector2(0, 102)
+	picture.custom_minimum_size = Vector2(0, 96)
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mount.add_child(picture)
 	frame.add_child(mount)
