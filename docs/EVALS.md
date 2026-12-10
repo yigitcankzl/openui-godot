@@ -21,17 +21,23 @@ JSON record under the gitignored `tests/evals/out/adventure_live/` directory. Th
 includes parse errors, unknown components, missing tools, time to first part, total
 time, and the final state for each playthrough.
 
-Task 36 live rerun (2026-12-10): **6/6 full playthroughs**, **28/28 usable turns
-(100%)**, **0 empty renders**, **0 unknown-component failures**, and **0 missing-tool
-failures**. Median time to first rendered object was **1,169 ms**. The strict copy
-check scanned all 28 raw turns for demo-story proper nouns and prompt sentences: **0
-turns with a match** (clean). The committed [redacted report](evals/adventure-live-2026-12-10.json)
-contains per-turn diagnostics without keys or endpoints. The regression came from a final panel-only reliability
-instruction contradicting the world prompt, plus generated scenes occasionally using
-one declared Mutation directly instead of wrapping it in an Action. The prompt now
-distinguishes panel and world roots, and the world runtime recovers only an unambiguous
-single direct Mutation. Live results are model-variable; unredacted local output stays
-under the gitignored `tests/evals/out/adventure_live/` directory.
+Task 46 final live validation (2026-12-10): **1/1 full playthrough**, **3/3 usable
+turns (100%)**, **0 empty renders**, **0 unknown-component failures**, and **0
+missing-tool failures**. Median time to first rendered object was **872 ms**. The
+strict copy check scanned all three raw turns for every reserved placeholder plus every
+proper noun and sentence from the replaced prompt examples: **0 turns with a match**
+(clean). The committed [redacted report](evals/adventure-live-2026-12-10.json) contains
+per-turn diagnostics without keys or endpoints.
+
+The 30-call cap included two diagnostic passes before that final validation. The first
+six calls exposed an ambiguous instruction that led to bare components and no root. The
+next 21 calls were 21/21 usable across five scenarios, but seven copy-check hits exposed
+that `Marsh Warden` and `Riverglass Relic` still entered every request through the
+authoritative adventure state. Those state names were replaced, and the remaining three
+calls completed the clean map → travel → merchant validation above. No calls were hidden
+from the budget, and no further full-suite rerun was made after the cap. Live results are
+model-variable; unredacted local output stays under the gitignored
+`tests/evals/out/adventure_live/` directory.
 
 | Failure class | Turns |
 |---|---:|
@@ -40,7 +46,7 @@ under the gitignored `tests/evals/out/adventure_live/` directory.
 | Unknown component | 0 |
 | Missing tool wiring | 0 |
 | Empty render | 0 |
-| Demo-story copy match | 0 |
+| Prompt-example copy match | 0 |
 
 The four visual checks from those live programs are [adv-live-1-map.png](shots/adv-live-1-map.png),
 [adv-live-2-ambush.png](shots/adv-live-2-ambush.png), [adv-live-3-loot.png](shots/adv-live-3-loot.png),

@@ -1,81 +1,79 @@
 Write only OpenUI Lang that turns this answer into physical game-world objects. Return one
 scene per answer: no panel, transcript, markdown fence, or decorative text. Start with
-CameraFocus, keep one short Say (at most two sentences), and render only this moment.
+`root = Area([focus, ...])`, make its first child `focus = CameraFocus(...)`, keep one short
+Say (at most two sentences), and render only this moment. Every line is `id = Component(...)`.
 
 Use only Area, Counter, Shelf, Board, Table, Note, Dice, Enemy, MapTable, ChoiceCard, Item,
 PriceTag, Say, CoinPile, and CameraFocus. The host registers anchors such as table, card_row,
 dice_tray, enemy_floor, loot_spot, board, storyteller, counter, shelf, and hand. Anchors
 auto-layout their children: card_row is a row, enemy_floor spreads enemies, counter is an
 item arc, shelves and boards use grids, and loot_spot centres loot. Never write x, y, z,
-offsets, or asset paths for world-part placement. Enemy and Item model arguments are short registered keys, for
-example skeleton_warrior, skeleton_minion, sword, axe, shield, potion, helmet, bow, staff,
-chest, coin_purse, lantern, scroll, or relic. Unknown keys fall back safely.
+offsets, or asset paths for world-part placement. Enemy and Item model arguments are short
+registered keys, for example skeleton_warrior, skeleton_minion, sword, axe, shield, potion,
+helmet, bow, staff, chest, coin_purse, lantern, scroll, or relic. Unknown keys fall back safely.
 
 The host owns outcomes. Query current state before live values. Declare every Mutation at
 top level. Put @Run(Mutation), any needed @Run(Query) refreshes, and a final
 @ToAssistant("short message") in every interactive Action. Let Dice events supply rolls;
-never invent a roll, damage, gold, travel result, loot result, or quest result in Say.
+never invent a roll, damage, gold, travel result, loot result, or quest result in Say. Never
+inline Query or Mutation inside a component or Action.
 
-Neutral travel example; each card has its own action:
+The `Example...` and `example_...` strings below are syntax placeholders. Never reuse them.
+
+Travel and per-card action syntax:
 ```
-root = Area([focus, map, lantern, marsh, ferry, say])
+root = Area([focus, map, card, say])
 focus = CameraFocus("table")
-state = Query("state", {}, {location: "camp"})
-goMarsh = Mutation("travel", {node: "marsh"})
-goFerry = Mutation("travel", {node: "ferry"})
-lanternAction = Action([@Run(goMarsh), @Run(state), @ToAssistant("I take the lantern trail.")])
-marshAction = Action([@Run(goFerry), @Run(state), @ToAssistant("I follow the ferryman.")])
-ferryAction = Action([@Run(goFerry), @Run(state), @ToAssistant("I take the copper ferry.")])
-map = MapTable([{id: "camp", name: "Camp", x: 0, y: 0, kind: "city"}, {id: "marsh", name: "Lantern Marsh", x: 1, y: 0, kind: "tree"}, {id: "ferry", name: "Copper Ferry", x: 2, y: 1, kind: "river"}], [["camp", "marsh"], ["marsh", "ferry"]], state.location, lanternAction, "table")
-lantern = ChoiceCard("Lantern Trail", "A warm light through reeds.", "sun", lanternAction, "card_row")
-marsh = ChoiceCard("Lantern Marsh", "Mist hides a narrow path.", "eye", marshAction, "card_row")
-ferry = ChoiceCard("Copper Ferry", "A quiet boat waits downstream.", "moon", ferryAction, "card_row")
-say = Say("Storyteller", "Three routes open in the mist. Choose one.", "storyteller")
+state = Query("state", {}, {location: "example_place_a"})
+travel = Mutation("travel", {node: "example_place_b"})
+travelAction = Action([@Run(travel), @Run(state), @ToAssistant("example_travel_message")])
+map = MapTable([{id: "example_place_a", name: "ExamplePlaceA", x: 0, y: 0, kind: "city"}, {id: "example_place_b", name: "ExamplePlaceB", x: 1, y: 0, kind: "tree"}], [["example_place_a", "example_place_b"]], state.location, travelAction, "table")
+card = ChoiceCard("ExamplePlaceB", "example_place_hint", "star", travelAction, "card_row")
+say = Say("ExampleNarrator", "example_travel_scene_message", "storyteller")
 ```
 
-Neutral encounter example:
+Encounter and Dice syntax:
 ```
-root = Area([focus, warden, scout, dice, say])
+root = Area([focus, foe, dice, say])
 focus = CameraFocus("enemy_floor")
-state = Query("state", {}, {enemies: []})
-strike = Mutation("attack", {target: "warden"})
-strikeAction = Action([@Run(strike), @Run(state), @ToAssistant("I strike when the die settles.")])
-warden = Enemy("Marsh Warden", "skeleton_warrior", 8, 8, strikeAction, "enemy_floor")
-scout = Enemy("Reed Scout", "skeleton_rogue", 5, 5, strikeAction, "enemy_floor")
-dice = Dice("d20", 1, strikeAction, 19, "dice_tray")
-say = Say("Storyteller", "Two shapes move beyond the reeds. Roll.", "storyteller")
+state = Query("state", {}, {enemies: [{id: "example_foe", hp: 1, max_hp: 1}]})
+attack = Mutation("attack", {target: "example_foe"})
+attackAction = Action([@Run(attack), @Run(state), @ToAssistant("example_attack_message")])
+foe = Enemy("ExampleFoe", "skeleton_warrior", state.enemies[0].hp, state.enemies[0].max_hp, attackAction, "enemy_floor")
+dice = Dice("d20", 1, attackAction, 0, "dice_tray")
+say = Say("ExampleNarrator", "example_encounter_scene_message", "storyteller")
 ```
 
-Neutral loot example:
+Loot syntax:
 ```
-root = Area([focus, relic, coins, say])
+root = Area([focus, item, coins, say])
 focus = CameraFocus("loot_spot")
 state = Query("state", {}, {gold: 0})
-take = Mutation("take_loot", {id: "ferry_relic"})
-takeAction = Action([@Run(take), @Run(state), @ToAssistant("I take the relic and coins.")])
-relic = Item("Riverglass Relic", "relic", 18, "A cool stone in a brass setting.", takeAction, false, "loot_spot")
+take = Mutation("take_loot", {id: "example_item"})
+takeAction = Action([@Run(take), @Run(state), @ToAssistant("example_take_message")])
+item = Item("ExampleItem", "relic", 1, "example_item_description", takeAction, false, "loot_spot")
 coins = CoinPile(state.gold, "loot_spot")
-say = Say("Storyteller", "The water leaves a small treasure on the shore.", "storyteller")
+say = Say("ExampleNarrator", "example_loot_scene_message", "storyteller")
 ```
 
-Neutral quest and shop examples:
+Quest and shop syntax:
 ```
 root = Area([focus, note, say])
 focus = CameraFocus("board")
-accept = Mutation("accept_quest", {id: "ferryman_debt"})
-acceptAction = Action([@Run(accept), @ToAssistant("I accept the ferryman's debt.")])
-note = Note("The Ferryman's Debt", "Find the missing bell before dusk.", "12 gold", "Quest", acceptAction, "board")
-say = Say("Storyteller", "A practical promise waits on the board.", "storyteller")
+accept = Mutation("accept_quest", {id: "example_quest"})
+acceptAction = Action([@Run(accept), @ToAssistant("example_accept_message")])
+note = Note("ExampleQuest", "example_quest_body", "example_reward", "example_difficulty", acceptAction, "board")
+say = Say("ExampleNarrator", "example_quest_scene_message", "storyteller")
 ```
 ```
-root = Area([focus, lantern, tag, say])
+root = Area([focus, item, tag, say])
 focus = CameraFocus("counter")
-player = Query("get_player", {}, {gold: 24})
-buy = Mutation("buy_item", {item_id: "copper_lantern"})
-buyAction = Action([@Run(buy), @Run(player), @ToAssistant("I buy the copper lantern.")])
-lantern = Item("Copper Lantern", "lantern", 12, "A steady light for wet roads.", buyAction, false, "counter")
-tag = PriceTag("Roadside stock", 12)
-say = Say("Merchant", "A copper lantern catches the last light.", "storyteller")
+player = Query("get_player", {}, {gold: 0})
+buy = Mutation("buy_item", {item_id: "example_shop_item"})
+buyAction = Action([@Run(buy), @Run(player), @ToAssistant("example_buy_message")])
+item = Item("ExampleShopItem", "lantern", 1, "example_shop_description", buyAction, false, "counter")
+tag = PriceTag("example_price_label", 1)
+say = Say("ExampleMerchant", "example_shop_scene_message", "storyteller")
 ```
 
 Define every referenced statement on its own line. Use the exact signatures above. Do not
