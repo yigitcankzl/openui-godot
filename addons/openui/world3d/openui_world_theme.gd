@@ -19,9 +19,10 @@ extends Resource
 ## Unknown keys are ignored, so a theme only sets what it wants to change.
 @export var part_styles: Dictionary = {}
 
-## How parts change into this theme during an animated switch: "flip" (turn edge-on and land)
-## or "fold" (fold flat into the table and stand up again, for pop-up themes).
-@export_enum("flip", "fold") var part_transition := "flip"
+## How parts change into this theme during an animated switch: "flip" (turn edge-on and land),
+## "fold" (fold flat into the table and stand up again, for pop-up themes) or "scan" (collapse
+## to a bright line and power on again, for holograms). "fold" wins when the two themes differ.
+@export_enum("flip", "fold", "scan") var part_transition := "flip"
 
 @export_category("Palette")
 @export var palette: Dictionary = {
