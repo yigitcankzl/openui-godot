@@ -5,6 +5,9 @@ var program := ""
 var chunk_size := 24
 var timed_chunks: Array = []
 var timing_scale := 1.0
+## Timed recordings normally replay on the wall clock. Frame-locked captures (Movie Maker,
+## --fixed-fps shots) set this so chunk timing follows game time instead.
+var game_clock := false
 
 var _active := false
 var _responded := false
@@ -13,6 +16,8 @@ var _offset := 0
 var _last_ms := 0
 var _started_ms := 0
 var _chunk_index := 0
+var _game_ms := 0.0
+var _game_frame := -1
 
 
 func load_recording(recording: Dictionary) -> void:
@@ -34,6 +39,8 @@ func start(_url: String, _headers: PackedStringArray, _body: PackedByteArray) ->
 	_last_ms = Time.get_ticks_msec()
 	_started_ms = _last_ms
 	_chunk_index = 0
+	_game_ms = 0.0
+	_game_frame = Engine.get_process_frames()
 
 
 func poll() -> void:
@@ -47,7 +54,7 @@ func poll() -> void:
 		data.emit("data: {\"choices\":[{\"delta\":{\"reasoning\":\"private reasoning\"}}]}\n\n".to_utf8_buffer())
 		return
 	if not timed_chunks.is_empty() and _chunk_index < timed_chunks.size():
-		var elapsed := Time.get_ticks_msec() - _started_ms
+		var elapsed := _elapsed_ms()
 		while _chunk_index < timed_chunks.size():
 			var chunk: Variant = timed_chunks[_chunk_index]
 			if not chunk is Dictionary or elapsed < int(float(chunk.get("t_ms", 0)) * timing_scale): break
@@ -81,3 +88,13 @@ func _emit_text(text: String) -> void:
 	if text.is_empty(): return
 	var event := {"choices": [{"delta": {"reasoning": "", "content": text}}]}
 	data.emit(("data: " + JSON.stringify(event) + "\n\n").to_utf8_buffer())
+
+
+func _elapsed_ms() -> int:
+	if not game_clock: return Time.get_ticks_msec() - _started_ms
+	var frame := Engine.get_process_frames()
+	if frame != _game_frame:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null: _game_ms += tree.root.get_process_delta_time() * 1000.0 * (frame - _game_frame)
+		_game_frame = frame
+	return int(_game_ms)
