@@ -22,7 +22,7 @@ The first implementation is [dungeon/theme.tres](../addons/openui/world3d/themes
 
 The API is intentionally open to host-registered parts. A custom part can expose `set_world_theme(theme)` to consume the same resource; otherwise the renderer still applies the palette fonts to its labels.
 
-The `paper` pop-up-book theme below was built this way (a folder plus one script); a sci-fi low-poly theme can follow the same route. No new model-facing vocabulary is required.
+The `paper` pop-up-book and `scifi` holo-table themes below were built this way (a folder plus a few scripts). No new model-facing vocabulary is required.
 
 ## Optional theme fields (all additive)
 
@@ -35,8 +35,10 @@ The `paper` pop-up-book theme below was built this way (a folder plus one script
 | `make_ui_theme(size)` | A Godot `Theme` (panels, buttons, line edits) built from the palette. |
 | `overlay_ink()` | Readable HUD text colour over the 3D view: `palette.hud_ink`, else whichever of `ink`/`surface` contrasts more with `bg`. |
 | `hud_panel()` | Background of HUD chips (the theme picker) over the 3D view: `palette.hud_panel`, else `bg` at 82 %. Border: `palette.hud_border`. |
-| `part_transition` | `"flip"` (default) or `"fold"`: how parts change into or out of this theme during an animated switch. |
+| `part_transition` | `"flip"` (default), `"fold"` or `"scan"`: how parts change into or out of this theme during an animated switch. |
 | `release_node(part)` | Called by the view when a part leaves the theme (animated or not), before the next theme dresses it. A theme that adds its own nodes to parts takes them off here; the base does nothing. |
+| `OpenUIWorldTheme.set_render_layers(mesh, mask)` | The safe way for a skin to hide a part's own meshes (mask 0) and give them back. Setting `layers` directly while a light lights the mesh leaves a stale light pair in Godot 4.7, which crashes the next switch. |
+| `thumbnail_subject(type, key)` (optional method) | A `Node3D` the part inspector renders as the model thumbnail. Without it the inspector instances `PackedScene` visuals, wraps `Mesh` visuals in a mesh instance and shows `Texture2D` visuals as they are. |
 
 Palette keys the adventure table reads: `table`, `mat`, `mat_line`, `trim` (plus the base `bg`, `surface`, `ink`, `muted`, `outline`, `accent`, `danger`, `success`).
 
@@ -51,12 +53,12 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 
 ### Shared UI `part_styles` keys (any theme)
 
-- `Inspector` (the part inspector panel): colours `panel`, `ink`, `muted`, `rule`, `code`, `string`, `button`, `thumb`, `track`, `knob`, `on_accent`, `danger_ink`, `pressed_ink`, `shadow`; `corner` (radius), `shadow_size`, `shadow_offset` (Vector2), `ruled` (ink rule all round instead of the accent spine). Defaults reproduce the dark dungeon panel. Texture2D model visuals are shown as their own thumbnails.
+- `Inspector` (the part inspector panel): colours `panel`, `ink`, `muted`, `rule`, `code`, `string`, `button`, `thumb`, `track`, `knob`, `on_accent`, `danger_ink`, `pressed_ink`, `shadow`; `corner` (radius), `chamfer` (pixels: cut the top-left and bottom-right corners at 45 degrees instead), `shadow_size`, `shadow_offset` (Vector2), `ruled` (a rule all round instead of the accent spine) and `rule_width`. Defaults reproduce the dark dungeon panel. Texture2D model visuals are shown as their own thumbnails.
 - `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`.
 
 ## Switching
 
-`view.set_theme(id_or_resource, animate := true)` flips parts one after another in screen order: each turns edge-on, is reskinned while hidden, and lands in the new look with a burst of the new accent, while the environment, fog and lights cross-fade. When either theme has `part_transition = "fold"`, each part instead folds flat into the table (the outgoing theme's `release_node()` animates its own pieces down meanwhile), is reskinned while flat, and stands up in the new look. A host that re-places its anchors in `theme_changed` (the paper stage moves them onto a book) is respected: every part keeps its old size until its own turn, then lands at the new one. Containers, tags and camera cues reskin without a flip. `theme_transition_length()` tells a host how long it takes, and `apply_theme_rig = false` (or a host-owned `WorldEnvironment`) keeps the host's own light. `theme_changed(theme)` lets a host restyle its HUD.
+`view.set_theme(id_or_resource, animate := true)` flips parts one after another in screen order: each turns edge-on, is reskinned while hidden, and lands in the new look with a burst of the new accent, while the environment, fog and lights cross-fade. When either theme has `part_transition = "fold"`, each part instead folds flat into the table (the outgoing theme's `release_node()` animates its own pieces down meanwhile), is reskinned while flat, and stands up in the new look. Otherwise, when either theme has `"scan"`, each part collapses to a bright line and a dot like a CRT turning off (again with `release_node()` animating the outgoing pieces), is reskinned, and powers on as a line that opens to full height. A host that re-places its anchors in `theme_changed` (the paper stage moves them onto a book) is respected: every part keeps its old size until its own turn, then lands at the new one. Containers, tags and camera cues reskin without a flip. `theme_transition_length()` tells a host how long it takes, and `apply_theme_rig = false` (or a host-owned `WorldEnvironment`) keeps the host's own light. `theme_changed(theme)` lets a host restyle its HUD.
 
 ## Display modes
 
@@ -97,12 +99,19 @@ Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillo
 
 [scifi/theme.tres](../addons/openui/world3d/themes/scifi/theme.tres) is the third bundled theme. It uses the same mechanism as paper: `scifi_theme.gd` extends `OpenUIWorldTheme`, gives each generated part a `ScifiSkin` child, and offers the same optional `dress_stage` / `undress_stage` / `camera_pose` hooks. Its `part_visuals` are `ArrayMesh` resources (hologram figures for `Enemy`, multi-surface low-poly wares for `Item`), so the vocabulary keys stay the same and a contributor can swap one `.res` file.
 
-Colour has one grammar: cyan is the table's own data, ice white is lettering, and the single warm colour, amber, means hostile or warning (enemy projections, HP segments, a hard brief, the console's hazard strip). Type is Chakra Petch for names and narration, JetBrains Mono for readouts.
+Colour has one grammar: cyan is the table's own data, ice white is lettering, and the single warm colour, amber, means hostile or warning (enemy projections, HP segments, threat level, a hard brief, the console's hazard strip). Type is Chakra Petch Bold for names and titles (`display_font`, also `ui_font_bold`), JetBrains Mono for readouts (`ui_font`), and Chakra Petch Regular for prose on cards and briefs.
 
-- Enemies are additive holograms (faceted fresnel shell, world-space scanlines, a materialize line that climbs from the projector) over an amber emitter, with a squared name plate: name, class, segmented HP and a numeric readout. A hit tears the projection sideways for a few frames; a death glitches it out, collapses it to a scan line like a CRT turning off, strikes the name and reports `SIGNAL LOST`.
+- Enemies are additive holograms (faceted fresnel shell, world-space scanlines, a materialize line that climbs from the projector) over an emitter, with a squared name plate: name, class, a notched `LV` chip, segmented HP and a numeric readout. A `tint` recolours the projection. A hit tears the projection sideways for a few frames; a death glitches it out, collapses it to a scan line like a CRT turning off, strikes the name and reports `SIGNAL LOST`.
 - An unknown model key (`moss_dragon`) is projected as a standee that says `NO MATCH IN DATABASE` and carries the requested name. The plate says `HOSTILE · UNVERIFIED`.
-- Wares are solid low-poly objects turning slowly over a projector pad, with a holo plate showing the name and the price in credits. Unknown item keys become a supply crate labelled `UNCATALOGUED`.
-- The map is a sector chart on the glass with holographic landmarks, lit dashed routes and a white chevron for the player. Choice cards, notes (a `BRIEF`, amber when the risk is hard), price tags and `Say` lines are chamfered holo readouts that print in top to bottom. Credits are hex chips. The die stays physical, in gunmetal with lit numerals; the result punches in as a large number over its landing zone.
-- `dress_stage` hides the host's room and stands a chamfered holo-table on a dark command deck (Kenney Space Kit consoles in the fog), moves the anchors onto the glass, and restyles 2D chrome as squared glass readouts. `undress_stage` reverts it, and a direct switch between paper and sci-fi hands the hidden state over in both directions.
+- Wares are solid low-poly objects turning slowly over a projector pad, with a holo plate showing the name, the price in credits and the rarity. Unknown item keys become a supply crate labelled `UNCATALOGUED`.
+- The map is a sector chart on the glass with holographic landmarks, lit dashed routes and a white chevron for the player; its `SECTOR CHART` legend and node / route count run along the near edge, where no landmark can stand in front of them. Choice cards, notes (a `BRIEF`, amber when the risk is hard), price tags and `Say` lines are chamfered holo readouts that print in top to bottom. Credits are hex chips. The die stays physical, in gunmetal with lit numerals; `ROLL · D20` is lit on the glass at the tray's near edge and the result punches in as a large number over its landing zone.
+- `part_transition = "scan"`; `release_node()` scans the projection out (animated) or takes it off in the same call (a direct switch), then gives the part its meshes back.
+- `dress_stage` hides the host's room and stands a chamfered holo-table on a dark command deck (Kenney Space Kit consoles in a ring, each with a lit screen and its own cyan spill light), moves the anchors onto the glass, and restyles 2D chrome as squared glass readouts (the HUD title in capitals; the inspector, theme picker and stream x-ray style themselves). `undress_stage` reverts it.
 
-Models and wares are rebaked with `$GODOT --headless --path . -s tools/scifi_art/bake_scifi_models.gd`; 2D art with `python3 tools/scifi_art/gen_scifi_art.py`. Shots: `tools/shoot_theme_scifi.gd`.
+Shared API it fills: palette (`accent` cyan, `danger` amber, `ink` ice, `hud_ink` / `hud_panel` / `hud_border` for glass chips, `table` / `mat` / `mat_line` / `trim` for hosts that keep their own table), `make_ui_theme()` (near-black glass panes with a cyan rule and cut corners, fields as dark wells with a lit underline, buttons that fill cyan when lit), `thumbnail_subject()` (the inspector's model thumbnails are the same holograms and wares, lit with alpha), and `part_styles`:
+
+- `Enemy`: `height`, `plate_width`; `Item`: `plate_width`; `ChoiceCard` / `Note`: `size` (Vector2); `MapTable`: `label_size`, `title_size`; `Dice`: `body`, `numerals`, `label_size`.
+- `Stage` (read by the stage hook): `deck`, `hull`, `key_color`, `key_energy`, `glow_energy`, `rim_color`, `screen_energy`.
+- `Inspector` (cyan on dark glass, `chamfer` 18, 1 px rule) and `Prompt` (the buy prompt on a dark glass strip with a cyan rule).
+
+Models and wares are rebaked with `$GODOT --headless --path . -s tools/scifi_art/bake_scifi_models.gd`; 2D art with `python3 tools/scifi_art/gen_scifi_art.py`. Shots: `tools/shoot_theme_scifi.gd` (`-- map ambush dead loot shop edit switch`; review-only frames: `deck`, `chrome`).
