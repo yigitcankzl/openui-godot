@@ -4,10 +4,10 @@ extends Control
 ## Keys 1-3, arrows + Enter, or a click open a demo. Control-only, so it runs on the web
 ## export (Compatibility renderer) as it does on desktop.
 
-const DISPLAY := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
-const ITALIC := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
-const BODY := preload("res://addons/openui/world3d/themes/paper/fonts/Karla.ttf")
-const TITLE_STRIP := preload("res://addons/openui/world3d/themes/paper/cutouts/hud_title.png")
+const DISPLAY := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
+const ITALIC := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
+const BODY := preload("res://addons/openui_world/themes/paper/fonts/Karla.ttf")
+const TITLE_STRIP := preload("res://addons/openui_world/themes/paper/cutouts/hud_title.png")
 
 const DESK := Color("201d19")
 const LAMP := Color("4a3d2c")

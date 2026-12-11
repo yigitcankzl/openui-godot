@@ -17,7 +17,7 @@ signal ask_requested(statement_id: String, request: String)
 
 const PANEL_WIDTH := 384.0
 const THUMB := 46
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 ## Human labels and widgets per part type: [param, label, kind, extra...].
 ## kind: text | multiline | int (min, max, step) | choice (options) | toggle.
 const FIELDS := {

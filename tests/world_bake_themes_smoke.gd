@@ -1,7 +1,7 @@
 extends SceneTree
 
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
-const WORLD_VIEW := preload("res://addons/openui/world3d/openui_world_view.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
+const WORLD_VIEW := preload("res://addons/openui_world/openui_world_view.gd")
 const SHOWCASE := preload("res://tools/shoot_themes.gd")
 const CASES := [
 	{"name": "shop", "recording": "res://examples/tavern_3d/recordings/brom_world_weapons.oui"},

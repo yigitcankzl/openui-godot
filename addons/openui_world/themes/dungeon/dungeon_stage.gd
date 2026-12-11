@@ -10,11 +10,11 @@ extends Node3D
 ## Everything is StandardMaterial3D and unshadowed omni lights, so it looks the same under
 ## the Compatibility renderer (the web build).
 
-const DIR := "res://addons/openui/world3d/themes/dungeon/props/dressing/"
-const KAYKIT := "res://addons/openui/world3d/assets/kaykit_dungeon/"
-const ITEMS := "res://addons/openui/world3d/assets/kaykit_adventurers/items/"
-const PROPS := "res://addons/openui/world3d/themes/dungeon/props/"
-const MAP_ART := "res://addons/openui/world3d/themes/paper/cutouts/map_sheet.png"
+const DIR := "res://addons/openui_world/themes/dungeon/props/dressing/"
+const KAYKIT := "res://addons/openui_world/assets/kaykit_dungeon/"
+const ITEMS := "res://addons/openui_world/assets/kaykit_adventurers/items/"
+const PROPS := "res://addons/openui_world/themes/dungeon/props/"
+const MAP_ART := "res://addons/openui_world/themes/paper/cutouts/map_sheet.png"
 ## The host table (examples/adventure): top, rail top, centre z and half extents.
 const TOP := 0.62
 const RAIL := 0.675

@@ -1,7 +1,7 @@
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
-const ChoiceCardPart := preload("res://addons/openui/world3d/parts/choice_card.gd")
+const ChoiceCardPart := preload("res://addons/openui_world/parts/choice_card.gd")
 
 var _cards: Array[Node3D] = []
 

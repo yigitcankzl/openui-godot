@@ -6,7 +6,7 @@ shader_type spatial;
 // front-most surface instead of every overlapping layer.
 render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, specular_disabled;
 
-#include "res://addons/openui/world3d/themes/scifi/shaders/holo_common.gdshaderinc"
+#include "res://addons/openui_world/themes/scifi/shaders/holo_common.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(0.247, 0.878, 0.91, 1.0);
 uniform vec4 edge_tint : source_color = vec4(0.86, 0.97, 1.0, 1.0);

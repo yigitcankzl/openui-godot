@@ -5,8 +5,8 @@ extends Node3D
 ## onto the pages, and its 2D chrome becomes ink on paper strips. undress() reverts all
 ## of it, so a live theme switch is lossless.
 
-const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
-const DRESSING := preload("res://addons/openui/world3d/themes/paper/paper_dressing.gd")
+const KIT := preload("res://addons/openui_world/themes/paper/paper_kit.gd")
+const DRESSING := preload("res://addons/openui_world/themes/paper/paper_dressing.gd")
 const BOOK_SIZE := Vector2(2.6, 1.62)
 const DESK_Y := 0.62
 const BOOK_TOP := 0.705

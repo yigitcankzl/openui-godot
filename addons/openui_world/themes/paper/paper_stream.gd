@@ -4,7 +4,7 @@ extends OpenUIStreamView
 ## nib writes the statement being parsed; each finished part gets a vermilion seal with its
 ## number, and the same number is circled in ink on the table where the part just folded up.
 
-const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
+const KIT := preload("res://addons/openui_world/themes/paper/paper_kit.gd")
 
 var _edge_top := PackedFloat32Array()
 var _edge_bottom := PackedFloat32Array()

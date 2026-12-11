@@ -3,13 +3,13 @@ extends RefCounted
 ## Shared builders for the paper theme: cutout sheets on hinges, lettering, materials.
 ## Everything is created in code so a theme switch never touches a .tscn.
 
-const DIR := "res://addons/openui/world3d/themes/paper/"
-const CUTOUT_SHADER := preload("res://addons/openui/world3d/themes/paper/shaders/paper_cutout.gdshader")
-const GRAIN := preload("res://addons/openui/world3d/themes/paper/textures/paper_grain.png")
-const GRAIN_NORMAL := preload("res://addons/openui/world3d/themes/paper/textures/paper_normal.png")
-const FONT_DISPLAY := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
-const FONT_ITALIC := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
-const FONT_BODY := preload("res://addons/openui/world3d/themes/paper/fonts/Karla.ttf")
+const DIR := "res://addons/openui_world/themes/paper/"
+const CUTOUT_SHADER := preload("res://addons/openui_world/themes/paper/shaders/paper_cutout.gdshader")
+const GRAIN := preload("res://addons/openui_world/themes/paper/textures/paper_grain.png")
+const GRAIN_NORMAL := preload("res://addons/openui_world/themes/paper/textures/paper_normal.png")
+const FONT_DISPLAY := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
+const FONT_ITALIC := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
+const FONT_BODY := preload("res://addons/openui_world/themes/paper/fonts/Karla.ttf")
 
 const PAPER := Color("f2e8d5")
 const SHADOW_PAPER := Color("d8cbb0")

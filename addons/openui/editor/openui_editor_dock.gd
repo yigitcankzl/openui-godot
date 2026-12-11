@@ -4,7 +4,9 @@ extends VBoxContainer
 
 const RECORDING := "res://addons/openui/editor/recordings/tune_enemies.oui"
 const SCENE_BAKER := preload("res://addons/openui/editor/openui_scene_baker.gd")
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+## The "World scene" mode needs the optional addons/openui_world addon; without it the dock is panel-only.
+const WORLD_VIEW_PATH := "res://addons/openui_world/openui_world_view.gd"
+const WORLD_BAKER_PATH := "res://addons/openui_world/openui_world_baker.gd"
 const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
 const PERSONA := """## Role: Godot editor tool panels
 You build small tool panels that live in the Godot editor's side dock (about 380 px wide, dark theme). The user selects nodes in the scene and asks for a panel to tune them. Be compact: one Title, then one Card per selected node, no chat prose.
@@ -39,7 +41,7 @@ var _busy := false
 var _mode := OptionButton.new()
 var _panel_nodes: Array[Control] = []
 var _world_mode := VBoxContainer.new()
-var _world_view := OpenUIWorldView.new()
+var _world_view  # OpenUIWorldView when addons/openui_world is installed, else null
 var _world_client := OpenUILLMClient.new()
 var _world_session := OpenUISession.new()
 var _world_replay: OpenUIReplayTransport
@@ -78,7 +80,10 @@ func _ready() -> void:
 	brand.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	header.add_child(brand)
 	_mode.add_item("Panel tools")
-	_mode.add_item("World scene")
+	if ResourceLoader.exists(WORLD_VIEW_PATH):
+		_world_view = (load(WORLD_VIEW_PATH) as GDScript).new()
+		_mode.add_item("World scene")
+	_mode.visible = _world_view != null
 	_mode.item_selected.connect(_on_mode_selected)
 	header.add_child(_mode)
 	var spacer := Control.new()
@@ -126,7 +131,7 @@ func _ready() -> void:
 	_world_mode.visible = false
 	_world_mode.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_world_mode)
-	_setup_world_preview()
+	if _world_view != null: _setup_world_preview()
 	var world_row := HBoxContainer.new()
 	_world_prompt.placeholder_text = "Describe a world scene (shop, ambush, map travel...)"
 	_world_prompt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -177,6 +182,14 @@ func _ready() -> void:
 		client.set_transport(replay)
 		_set_status("replay")
 
+	if _world_view != null: _setup_world_session()
+	_apply_editor_colors()
+	_load_previews_when_imported()
+	if EditorInterface.get_editor_settings() != null:
+		EditorInterface.get_editor_settings().settings_changed.connect(_apply_editor_colors)
+
+
+func _setup_world_session() -> void:
 	_world_client.name = "WorldClient"
 	add_child(_world_client)
 	_world_session.name = "WorldSession"
@@ -195,10 +208,6 @@ func _ready() -> void:
 		_world_client.configuration = {"api_base": "http://replay", "api_key": "replay", "model": "recorded-world"}
 		_world_client.set_transport(_world_replay)
 		_set_world_status("replay")
-	_apply_editor_colors()
-	_load_previews_when_imported()
-	if EditorInterface.get_editor_settings() != null:
-		EditorInterface.get_editor_settings().settings_changed.connect(_apply_editor_colors)
 
 
 func _load_previews_when_imported() -> void:
@@ -211,7 +220,7 @@ func _load_previews_when_imported() -> void:
 	if filesystem != null and filesystem.filesystem_changed.is_connected(_load_previews_when_imported):
 		filesystem.filesystem_changed.disconnect(_load_previews_when_imported)
 	view.set_program(_welcome())
-	_world_view.set_program(_world_welcome())
+	if _world_view != null: _world_view.set_program(_world_welcome())
 	_on_mode_selected(0)
 
 
@@ -326,7 +335,7 @@ func _bake_selected(path: String) -> void:
 
 func ask_world(prompt: String) -> bool:
 	var text := prompt.strip_edges()
-	if text.is_empty() or _world_busy:
+	if text.is_empty() or _world_busy or _world_view == null:
 		return false
 	_world_prompt.clear()
 	if _world_replay != null:
@@ -456,11 +465,11 @@ func _pick_world_recording(prompt: String) -> String:
 
 
 func _bake_world_pressed() -> void:
-	if _world_view.rendered_node_count() <= 0:
+	if _world_view == null or _world_view.rendered_node_count() <= 0:
 		_set_world_status("nothing to bake", true)
 		return
 	var name_seed := _world_prompt.text if not _world_prompt.text.strip_edges().is_empty() else "world_scene"
-	var result := WORLD_BAKER.save_view(_world_view, _scene_name(name_seed), _world_context)
+	var result: Dictionary = load(WORLD_BAKER_PATH).save_view(_world_view, _scene_name(name_seed), _world_context)
 	if result.status != "ok":
 		_set_world_status("bake failed · %s" % result.status, true)
 		return

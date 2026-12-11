@@ -3,7 +3,7 @@ class_name OpenUIWorldBaker
 extends RefCounted
 
 const DUPLICATE_FLAGS := Node.DUPLICATE_SIGNALS | Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS
-const PARTS_DIR := "res://addons/openui/world3d/parts/"
+const PARTS_DIR := "res://addons/openui_world/parts/"
 const ACTION_DOC := "Wire this action in your own gameplay code by reading the openui_action metadata."
 
 
@@ -275,7 +275,7 @@ static func _replace_runtime_resources(node: Node, theme_id: String) -> void:
 		var value: Variant = node.get_meta(key)
 		if value is Resource:
 			var script := (value as Resource).get_script() as Script
-			if script != null and script.resource_path.begins_with("res://addons/openui/"):
+			if script != null and script.resource_path.begins_with("res://addons/openui"):
 				node.set_meta(key, str(value.get("id")) if value.get("id") != null else theme_id)
 	for child in node.get_children():
 		_replace_runtime_resources(child, theme_id)

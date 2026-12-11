@@ -1,7 +1,7 @@
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
-const MapTablePart := preload("res://addons/openui/world3d/parts/map_table.gd")
+const MapTablePart := preload("res://addons/openui_world/parts/map_table.gd")
 
 var _map_table: Node3D
 var _nodes := [

@@ -1,6 +1,6 @@
 extends SceneTree
 
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 const EPSILON := 0.05
 const CASES := [
 	{"name": "adventure_ambush", "recording": "res://examples/adventure/recordings/beat-2.oui"},

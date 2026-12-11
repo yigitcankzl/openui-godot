@@ -5,8 +5,8 @@ extends Node3D
 ## glass, and its 2D chrome becomes squared glass readouts. undress() reverts all of it, so
 ## a live theme switch is lossless.
 
-const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
-const DRESSING := preload("res://addons/openui/world3d/themes/scifi/scifi_dressing.gd")
+const KIT := preload("res://addons/openui_world/themes/scifi/scifi_kit.gd")
+const DRESSING := preload("res://addons/openui_world/themes/scifi/scifi_dressing.gd")
 const TABLE_CENTER := Vector3(0.0, 0.0, 0.42)
 const TABLE_TOP := 0.74
 const GLASS := Vector2(2.62, 1.66)   # the lit projection area

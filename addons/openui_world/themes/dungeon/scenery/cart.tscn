@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/barrel_small.gltf.glb" id="1_4bai8"]
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/box_large.gltf.glb" id="2_c5y62"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/barrel_small.gltf.glb" id="1_4bai8"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/box_large.gltf.glb" id="2_c5y62"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2elfd"]
 albedo_color = Color(0.5411765, 0.3529412, 0.23529412, 1)

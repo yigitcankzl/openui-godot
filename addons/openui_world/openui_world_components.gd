@@ -2,9 +2,9 @@
 class_name OpenUIWorldComponents
 extends RefCounted
 
-const PARTS := "res://addons/openui/world3d/parts/"
-const WORLD_ASSETS := preload("res://addons/openui/world3d/openui_world_assets.gd")
-const WORLD_PART_EXTENSIONS := preload("res://addons/openui/world3d/openui_world_part_extensions.gd")
+const PARTS := "res://addons/openui_world/parts/"
+const WORLD_ASSETS := preload("res://addons/openui_world/openui_world_assets.gd")
+const WORLD_PART_EXTENSIONS := preload("res://addons/openui_world/openui_world_part_extensions.gd")
 const ITEMS := "res://assets/kaykit_adventurers/items/"
 const DUNGEON := "res://assets/kaykit_dungeon/"
 const CHARACTERS := "res://assets/kaykit_adventurers/characters/"
@@ -787,7 +787,7 @@ class PriceTagPart extends WorldPart:
 
 	func _paper_material() -> ShaderMaterial:
 		if _tag_shader == null:
-			var note: GDScript = load("res://addons/openui/world3d/parts/note.gd")
+			var note: GDScript = load("res://addons/openui_world/parts/note.gd")
 			var code: String = str(note.get("PAPER_SHADER"))
 			# Same parchment look as the quest note; drop the note's ink rules and folds.
 			code = code.replace("col *= 1.0 - crease_h - crease_v;", "")

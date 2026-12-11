@@ -27,7 +27,7 @@ func _run() -> void:
 
 
 func _test_note() -> void:
-	var note: Node = load("res://addons/openui/world3d/parts/note.gd").new()
+	var note: Node = load("res://addons/openui_world/parts/note.gd").new()
 	root.add_child(note)
 	note.configure({
 		"title": "Market Debt",
@@ -49,7 +49,7 @@ func _test_note() -> void:
 
 
 func _test_choice_card() -> void:
-	var card: Node = load("res://addons/openui/world3d/parts/choice_card.gd").new()
+	var card: Node = load("res://addons/openui_world/parts/choice_card.gd").new()
 	root.add_child(card)
 	card.configure({
 		"label": "Enter the crypt",
@@ -69,7 +69,7 @@ func _test_choice_card() -> void:
 
 
 func _test_enemy() -> void:
-	var enemy: Node = load("res://addons/openui/world3d/parts/enemy.gd").new()
+	var enemy: Node = load("res://addons/openui_world/parts/enemy.gd").new()
 	root.add_child(enemy)
 	enemy.configure({
 		"name": "Feral Mage",
@@ -96,7 +96,7 @@ func _test_enemy() -> void:
 
 
 func _test_map_table() -> void:
-	var table: Node = load("res://addons/openui/world3d/parts/map_table.gd").new()
+	var table: Node = load("res://addons/openui_world/parts/map_table.gd").new()
 	root.add_child(table)
 	var nodes := [
 		{"id": "a", "name": "Start", "x": 0.0, "y": 0.0, "kind": "city"},
@@ -138,7 +138,7 @@ func _test_dice() -> void:
 
 
 func _roll_with_seed(seed: int) -> Dictionary:
-	var dice: Node = load("res://addons/openui/world3d/parts/dice.gd").new()
+	var dice: Node = load("res://addons/openui_world/parts/dice.gd").new()
 	root.add_child(dice)
 	dice.configure({
 		"sides": "d6",

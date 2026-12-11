@@ -1,6 +1,6 @@
 extends SceneTree
 
-const BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 
 var _failure := ""
 

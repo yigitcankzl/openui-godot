@@ -7,10 +7,10 @@ extends SceneTree
 ## a keep-out; the inspector edits its key through a thumbnail
 ## grid; and a bake keeps readable Prop_<id> nodes.
 
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
-const INSPECTOR := preload("res://addons/openui/world3d/openui_part_inspector.gd")
-const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
-const LAYOUT := preload("res://addons/openui/world3d/openui_scenery_layout.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
+const INSPECTOR := preload("res://addons/openui_world/openui_part_inspector.gd")
+const PROP := preload("res://addons/openui_world/parts/prop.gd")
+const LAYOUT := preload("res://addons/openui_world/openui_scenery_layout.gd")
 const PROGRAM := """root = Area([bridge, river, tree, fog, bailiff, cutter])
 bridge = Prop("bridge", "Toll Bridge", "scenery")
 river = Prop("river")
@@ -98,13 +98,13 @@ func _check_vocabulary() -> void:
 	for key in PROP.KEYS:
 		_check(prompt.contains(key), "prompt does not list scenery key %s" % key)
 	for theme_id in ["dungeon", "paper", "scifi"]:
-		var theme := load("res://addons/openui/world3d/themes/%s/theme.tres" % theme_id) as OpenUIWorldTheme
+		var theme := load("res://addons/openui_world/themes/%s/theme.tres" % theme_id) as OpenUIWorldTheme
 		var keys := theme.visual_keys("Prop")
 		for key in PROP.KEYS:
 			if theme_id == "scifi" and key == "river": continue  # drawn by the skin
 			_check(keys.has(key), "%s theme has no Prop visual for %s" % [theme_id, key])
 		_check(not theme.fallback_name("Prop").is_empty(), "%s theme has no Prop fallback" % theme_id)
-	var ember := load("res://addons/openui/world3d/themes/ember/theme.tres") as OpenUIWorldTheme
+	var ember := load("res://addons/openui_world/themes/ember/theme.tres") as OpenUIWorldTheme
 	_check(str(ember.part_fallbacks.get("Prop", "")) == "dungeon", "ember should borrow the dungeon scenery")
 
 

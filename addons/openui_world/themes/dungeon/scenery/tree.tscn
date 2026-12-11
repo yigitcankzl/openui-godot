@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/halloween/tree_dead_large.gltf" id="1_fd4do"]
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/rubble_half.gltf.glb" id="2_fasx2"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/halloween/tree_dead_large.gltf" id="1_fd4do"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/rubble_half.gltf.glb" id="2_fasx2"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iaued"]
 albedo_color = Color(0.22745098, 0.1882353, 0.15686275, 1)

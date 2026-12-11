@@ -6,8 +6,8 @@ extends Node3D
 ## the same props, and folds it up when the part's statement completes. When the part is
 ## switched to another theme it folds itself down, gives the part its meshes back and leaves.
 
-const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
-const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
+const KIT := preload("res://addons/openui_world/themes/paper/paper_kit.gd")
+const PROP := preload("res://addons/openui_world/parts/prop.gd")
 const HIDDEN_META := "paper_hidden_layers"
 ## Read by OpenUISceneryLayout.footprint (see _declare_footprint).
 const FOOTPRINT_META := "openui_footprint"

@@ -115,7 +115,7 @@ func _build_cue() -> void:
 	letter.text = "Y"
 	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	letter.add_theme_font_override("font", load("res://addons/openui/world3d/themes/paper/fonts/Karla.ttf") as Font)
+	letter.add_theme_font_override("font", load("res://addons/openui_world/themes/paper/fonts/Karla.ttf") as Font)
 	letter.add_theme_font_size_override("font_size", 40)
 	letter.add_theme_color_override("font_color", Color("17171a"))
 	_key.add_child(letter)
@@ -123,7 +123,7 @@ func _build_cue() -> void:
 	var caption := Label.new()
 	caption.text = "Same OpenUI Lang · new theme"
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption.add_theme_font_override("font", load("res://addons/openui/world3d/themes/paper/fonts/Karla.ttf") as Font)
+	caption.add_theme_font_override("font", load("res://addons/openui_world/themes/paper/fonts/Karla.ttf") as Font)
 	caption.add_theme_font_size_override("font_size", 38)
 	caption.add_theme_color_override("font_color", Color.WHITE)
 	row.add_child(caption)

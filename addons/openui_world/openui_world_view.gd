@@ -13,10 +13,10 @@ signal part_edited(statement_id: String, statement: String, changes: Dictionary)
 
 const WORLD_SPEC := "res://addons/openui/library/world.spec.json"
 const WORLD_PROMPT := "res://addons/openui/library/world.prompt.txt"
-const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
-const WORLD_THEME_SCRIPT := preload("res://addons/openui/world3d/openui_world_theme.gd")
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
-const SCENERY_LAYOUT := preload("res://addons/openui/world3d/openui_scenery_layout.gd")
+const WORLD_ASSET_BUNDLE := preload("res://addons/openui_world/openui_world_asset_bundle.gd")
+const WORLD_THEME_SCRIPT := preload("res://addons/openui_world/openui_world_theme.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
+const SCENERY_LAYOUT := preload("res://addons/openui_world/openui_scenery_layout.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
@@ -232,7 +232,7 @@ func statement_node(statement_id: String) -> Node3D:
 
 
 ## Re-skins the mounted scene in place. No program parse or state reset happens here.
-## A theme can be a Resource or a theme id found below world3d/themes/.
+## A theme can be a Resource or a theme id found below addons/openui_world/themes/.
 ## With animate, parts flip edge-on one after another (left to right on screen), swap
 ## their look while hidden, and land in the new theme; light and fog cross-fade underneath.
 ## When either theme sets part_transition = "fold", parts fold flat into the table and
@@ -1237,7 +1237,7 @@ func _resolve_theme(value: Variant) -> OpenUIWorldTheme:
 	if value is OpenUIWorldTheme: return value as OpenUIWorldTheme
 	var id := str(value).strip_edges().to_lower()
 	if id.is_empty(): return null
-	var path := "res://addons/openui/world3d/themes/%s/theme.tres" % id
+	var path := "res://addons/openui_world/themes/%s/theme.tres" % id
 	return load(path) as OpenUIWorldTheme if ResourceLoader.exists(path) else null
 
 
@@ -1318,15 +1318,15 @@ func _set_theme_picker() -> void:
 	_update_theme_picker()
 
 
-## Theme ids found as folders below world3d/themes/ (each holding a theme.tres), sorted.
+## Theme ids found as folders below addons/openui_world/themes/ (each holding a theme.tres), sorted.
 func available_themes() -> Array[String]:
 	var out: Array[String] = []
-	var dir := DirAccess.open("res://addons/openui/world3d/themes")
+	var dir := DirAccess.open("res://addons/openui_world/themes")
 	if dir != null:
 		dir.list_dir_begin()
 		var entry := dir.get_next()
 		while not entry.is_empty():
-			if dir.current_is_dir() and ResourceLoader.exists("res://addons/openui/world3d/themes/%s/theme.tres" % entry):
+			if dir.current_is_dir() and ResourceLoader.exists("res://addons/openui_world/themes/%s/theme.tres" % entry):
 				out.append(entry.to_lower())
 			entry = dir.get_next()
 		dir.list_dir_end()

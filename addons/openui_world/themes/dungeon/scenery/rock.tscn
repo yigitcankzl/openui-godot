@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/rubble_half.gltf.glb" id="1_s64vq"]
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/rubble_large.gltf.glb" id="2_ymjjx"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/rubble_half.gltf.glb" id="1_s64vq"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/rubble_large.gltf.glb" id="2_ymjjx"]
 
 [node name="Rock" type="Node3D" unique_id=1967159196]
 

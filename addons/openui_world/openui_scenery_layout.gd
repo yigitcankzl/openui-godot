@@ -27,7 +27,7 @@ extends RefCounted
 ##   - a part whose look grows or folds into place (a pop-up cut-out lying flat at first) can
 ##     declare its finished footprint as an `openui_footprint` meta (AABB in the part's space).
 
-const PROP_SCRIPT := preload("res://addons/openui/world3d/parts/prop.gd")
+const PROP_SCRIPT := preload("res://addons/openui_world/parts/prop.gd")
 ## How strongly each kind of piece avoids standing in front of the action (toward the reader),
 ## where it would hide parts from the camera.
 const FRONT_COST := {"tall": 8.0, "mid": 4.0, "low": 1.2}

@@ -12,10 +12,10 @@ extends RefCounted
 ## built in code from the paper cutout shader and StandardMaterial3D, so it renders the same
 ## under Forward+ and Compatibility.
 
-const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
-const FIBRE := preload("res://addons/openui/world3d/themes/paper/textures/paper_fibre.jpg")
-const FIBRE_NORMAL := preload("res://addons/openui/world3d/themes/paper/textures/paper_fibre_normal.jpg")
-const KRAFT := preload("res://addons/openui/world3d/themes/paper/textures/kraft.jpg")
+const KIT := preload("res://addons/openui_world/themes/paper/paper_kit.gd")
+const FIBRE := preload("res://addons/openui_world/themes/paper/textures/paper_fibre.jpg")
+const FIBRE_NORMAL := preload("res://addons/openui_world/themes/paper/textures/paper_fibre_normal.jpg")
+const KRAFT := preload("res://addons/openui_world/themes/paper/textures/kraft.jpg")
 const GILT := Color("b48f4e")
 
 static var _page_edges: ImageTexture

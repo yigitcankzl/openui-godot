@@ -9,13 +9,13 @@ extends Node3D
 ## Colour grammar: cyan = the table's own data, ice white = lettering, amber = hostile or
 ## warning. Solid models are reserved for things you can pick up (wares, credits, the die).
 
-const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
-const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
-const MODELS := preload("res://addons/openui/world3d/themes/scifi/scifi_models.gd")
+const KIT := preload("res://addons/openui_world/themes/scifi/scifi_kit.gd")
+const PROP := preload("res://addons/openui_world/parts/prop.gd")
+const MODELS := preload("res://addons/openui_world/themes/scifi/scifi_models.gd")
 const HIDDEN_META := "scifi_hidden_layers"
 const HIDDEN_LIGHT_META := "scifi_hidden_cull"
 const GROUP := "scifi_skin"
-const CHANNEL_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/channel.gdshader")
+const CHANNEL_SHADER := preload("res://addons/openui_world/themes/scifi/shaders/channel.gdshader")
 const SHAPES_KNOWN := ["river"]  # flat scenery the skin draws itself (no baked mesh)
 ## Shared with the other skins: a die visual's own transform before a theme scaled it.
 const DIE_BASE_META := "openui_die_base"

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/halloween/arch.gltf" id="1_daby2"]
-[ext_resource type="Shader" path="res://addons/openui/world3d/themes/dungeon/scenery/portal.gdshader" id="2_i1odx"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/halloween/arch.gltf" id="1_daby2"]
+[ext_resource type="Shader" path="res://addons/openui_world/themes/dungeon/scenery/portal.gdshader" id="2_i1odx"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vsr0e"]
 albedo_color = Color(0.40392157, 0.4392157, 0.48235294, 1)

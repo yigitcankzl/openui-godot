@@ -4,7 +4,7 @@ shader_type spatial;
 // surface. Same reveal and glitch as the lit pass (holo_common.gdshaderinc).
 render_mode unshaded, blend_add, depth_draw_always, cull_back, shadows_disabled, specular_disabled;
 
-#include "res://addons/openui/world3d/themes/scifi/shaders/holo_common.gdshaderinc"
+#include "res://addons/openui_world/themes/scifi/shaders/holo_common.gdshaderinc"
 
 void fragment() {
 	if (reveal_height() > reveal_cut()) discard;

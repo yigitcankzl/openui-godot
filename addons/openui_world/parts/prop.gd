@@ -41,8 +41,8 @@ const SHAPES := {
 	"river": {"h": 0.0, "r": 0.4, "kind": "flat", "length": 5.6, "width": 0.7},
 }
 const UNKNOWN_SHAPE := {"h": 1.0, "r": 0.4, "kind": "mid"}
-const DEFAULT_THEME := "res://addons/openui/world3d/themes/dungeon/theme.tres"
-const THEME_DIR := "res://addons/openui/world3d/themes/%s/theme.tres"
+const DEFAULT_THEME := "res://addons/openui_world/themes/dungeon/theme.tres"
+const THEME_DIR := "res://addons/openui_world/themes/%s/theme.tres"
 
 @export_enum("bridge", "tree", "pine", "rock", "tower", "gate", "wall_ruin", "house", "tent", "campfire", "statue", "well", "crystal", "portal", "cart", "barrel", "crate", "banner", "signpost", "river") var key: String = "tree":
 	set(value):

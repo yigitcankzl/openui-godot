@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Gun_Sniper.gltf" id="1_p18de"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Gun_Sniper.gltf" id="1_p18de"]
 
 [node name="Item_bow" type="Node3D" unique_id=1994884630]
 metadata/source = "Gun_Sniper.gltf"

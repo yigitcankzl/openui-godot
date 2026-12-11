@@ -1,7 +1,7 @@
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
-const DicePart := preload("res://addons/openui/world3d/parts/dice.gd")
+const DicePart := preload("res://addons/openui_world/parts/dice.gd")
 
 var _trays: Array[Node3D] = []
 

@@ -5,7 +5,7 @@ extends OpenUIStreamView
 ## carries a lit edge and a block cursor; each finished part is locked on where it scans in:
 ## corner brackets close on it (amber for hostiles) and its number tags the lock.
 
-const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
+const KIT := preload("res://addons/openui_world/themes/scifi/scifi_kit.gd")
 const CHAMFER := 14.0
 
 var _bar_y := 0.0

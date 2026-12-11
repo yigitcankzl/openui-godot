@@ -3,7 +3,7 @@ class_name OpenUIWorldTheme
 extends Resource
 
 ## A world theme is data, not renderer code. Put one theme.tres and its assets in
-## addons/openui/world3d/themes/<id>/; a host can also construct this Resource at runtime.
+## addons/openui_world/themes/<id>/; a host can also construct this Resource at runtime.
 ## `part_visuals` is indexed by OpenUI part type and then by the model vocabulary key.
 ## A missing key intentionally returns null: callers must show the themed generic fallback.
 
@@ -63,7 +63,7 @@ extends Resource
 ## hp (HUD label), speaker ({speaker}), speaker_case ("upper", "lower" or "none").
 @export var lexicon: Dictionary = {}
 
-const WINDOW_FRAME := preload("res://addons/openui/world3d/openui_window_frame.gd")
+const WINDOW_FRAME := preload("res://addons/openui_world/openui_window_frame.gd")
 
 const LEXICON_DEFAULTS := {
 	"title": "",

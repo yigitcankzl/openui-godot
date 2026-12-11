@@ -12,9 +12,9 @@ extends OpenUIWorldTheme
 ##   thumbnail_subject(type, key) - the part inspector's model thumbnail (a lit hologram)
 ## Hosts that never call the stage hooks still get holographic parts.
 
-const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
-const SKIN := preload("res://addons/openui/world3d/themes/scifi/scifi_skin.gd")
-const STAGE := preload("res://addons/openui/world3d/themes/scifi/scifi_stage.gd")
+const KIT := preload("res://addons/openui_world/themes/scifi/scifi_kit.gd")
+const SKIN := preload("res://addons/openui_world/themes/scifi/scifi_skin.gd")
+const STAGE := preload("res://addons/openui_world/themes/scifi/scifi_stage.gd")
 const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag", "Say", "CoinPile", "Dice", "Prop"]
 const SILENT := ["Area", "Counter", "Shelf", "Board", "Table", "CameraFocus"]
 
@@ -212,7 +212,7 @@ func camera_pose(target: String) -> Dictionary:
 
 ## In-game Windows (shops, quest logs, character sheets) in this world's look: scifi_window.gd.
 func make_window_frame() -> Control:
-	var script: Variant = style("Window", "script", preload("res://addons/openui/world3d/themes/scifi/scifi_window.gd"))
+	var script: Variant = style("Window", "script", preload("res://addons/openui_world/themes/scifi/scifi_window.gd"))
 	var frame: Object = (script as Script).new()
 	frame.call("setup", self)
 	return frame as Control

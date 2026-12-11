@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/rubble_large.gltf.glb" id="1_i711w"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/rubble_large.gltf.glb" id="1_i711w"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iaued"]
 albedo_color = Color(0.22745098, 0.1882353, 0.15686275, 1)

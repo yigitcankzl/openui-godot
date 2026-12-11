@@ -1,7 +1,7 @@
 class_name OpenUIWorldAssetBundle
 extends RefCounted
 
-const BUNDLE_ROOT := "res://addons/openui/world3d/assets"
+const BUNDLE_ROOT := "res://addons/openui_world/assets"
 const LEGACY_ROOT := "res://assets"
 const SENTINELS := [
 	"fonts/im_fell_english/IMFellEnglish-Regular.ttf",

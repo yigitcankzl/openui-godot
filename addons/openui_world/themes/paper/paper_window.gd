@@ -6,10 +6,10 @@ extends OpenUIWindowFrame
 ## accent (the kicker, Buy, the price coins); everything else is ink. Cards are ruled boxes on the
 ## sheet, buttons are printed stamps and badges are inked rubber stamps.
 
-const FIBRE := preload("res://addons/openui/world3d/themes/paper/textures/paper_fibre.jpg")
-const FONT_BODY := preload("res://addons/openui/world3d/themes/paper/fonts/Karla.ttf")
-const FONT_DISPLAY := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
-const FONT_ITALIC := preload("res://addons/openui/world3d/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
+const FIBRE := preload("res://addons/openui_world/themes/paper/textures/paper_fibre.jpg")
+const FONT_BODY := preload("res://addons/openui_world/themes/paper/fonts/Karla.ttf")
+const FONT_DISPLAY := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
+const FONT_ITALIC := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
 
 const PAPER := Color("f6efdf")
 const CARD := Color("efe5cf")

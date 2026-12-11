@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/crates_stacked.gltf.glb" id="1_4ydtn"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/crates_stacked.gltf.glb" id="1_4ydtn"]
 
 [node name="Crate" type="Node3D" unique_id=1973867916]
 

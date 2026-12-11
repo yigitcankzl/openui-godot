@@ -1,7 +1,7 @@
 [gd_scene format=4]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Crystal.glb" id="1_eckse"]
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/scifi/models/Crystal_Atlas.png" id="2_271p5"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Crystal.glb" id="1_eckse"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/themes/scifi/models/Crystal_Atlas.png" id="2_271p5"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pjfxw"]
 resource_name = "Atlas"

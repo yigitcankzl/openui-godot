@@ -4,15 +4,15 @@ extends RefCounted
 ## faceted low-poly meshes built from primitives, and the materialize / glitch tweens.
 ## Everything is created in code so a theme switch never touches a .tscn.
 
-const HOLO_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo.gdshader")
-const HOLO_DEPTH_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo_depth.gdshader")
-const PANEL_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo_panel.gdshader")
-const GRID_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo_grid.gdshader")
-const BEAM_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/beam.gdshader")
-const FONT_DISPLAY := preload("res://addons/openui/world3d/themes/scifi/fonts/ChakraPetch-Bold.ttf")
-const FONT_TEXT := preload("res://addons/openui/world3d/themes/scifi/fonts/ChakraPetch-Regular.ttf")
-const FONT_MONO := preload("res://addons/openui/world3d/themes/scifi/fonts/JetBrainsMono.ttf")
-const TEX_DIR := "res://addons/openui/world3d/themes/scifi/textures/"
+const HOLO_SHADER := preload("res://addons/openui_world/themes/scifi/shaders/holo.gdshader")
+const HOLO_DEPTH_SHADER := preload("res://addons/openui_world/themes/scifi/shaders/holo_depth.gdshader")
+const PANEL_SHADER := preload("res://addons/openui_world/themes/scifi/shaders/holo_panel.gdshader")
+const GRID_SHADER := preload("res://addons/openui_world/themes/scifi/shaders/holo_grid.gdshader")
+const BEAM_SHADER := preload("res://addons/openui_world/themes/scifi/shaders/beam.gdshader")
+const FONT_DISPLAY := preload("res://addons/openui_world/themes/scifi/fonts/ChakraPetch-Bold.ttf")
+const FONT_TEXT := preload("res://addons/openui_world/themes/scifi/fonts/ChakraPetch-Regular.ttf")
+const FONT_MONO := preload("res://addons/openui_world/themes/scifi/fonts/JetBrainsMono.ttf")
+const TEX_DIR := "res://addons/openui_world/themes/scifi/textures/"
 
 const VOID := Color("05080f")
 const DEEP := Color("0b1020")

@@ -6,9 +6,9 @@ extends OpenUIWindowFrame
 ## names, JetBrains Mono for the kicker. Cyan is the table's own data; amber stays the one warm
 ## colour (warnings). Cards are small chamfered wells, buttons fill cyan when lit.
 
-const FONT_DISPLAY := preload("res://addons/openui/world3d/themes/scifi/fonts/ChakraPetch-Bold.ttf")
-const FONT_TEXT := preload("res://addons/openui/world3d/themes/scifi/fonts/ChakraPetch-Regular.ttf")
-const FONT_MONO := preload("res://addons/openui/world3d/themes/scifi/fonts/JetBrainsMono.ttf")
+const FONT_DISPLAY := preload("res://addons/openui_world/themes/scifi/fonts/ChakraPetch-Bold.ttf")
+const FONT_TEXT := preload("res://addons/openui_world/themes/scifi/fonts/ChakraPetch-Regular.ttf")
+const FONT_MONO := preload("res://addons/openui_world/themes/scifi/fonts/JetBrainsMono.ttf")
 
 const GLASS := Color(0.01, 0.025, 0.055, 0.95)
 const CYAN := Color("3fe0e8")

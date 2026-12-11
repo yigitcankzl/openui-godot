@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_Ammo_Small.gltf" id="1_4ai3g"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Prop_Ammo_Small.gltf" id="1_4ai3g"]
 
 [node name="Item_coin_purse" type="Node3D" unique_id=1445024924]
 metadata/source = "Prop_Ammo_Small.gltf"

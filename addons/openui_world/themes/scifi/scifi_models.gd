@@ -4,7 +4,7 @@ extends RefCounted
 ## figures and the wares themselves are CC0 models (props/enemy_<key>.tscn, props/item_<key>.tscn,
 ## listed in theme.tres); the map landmarks are baked CC0 models too (props/land_<kind>.res).
 
-const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
+const KIT := preload("res://addons/openui_world/themes/scifi/scifi_kit.gd")
 
 
 # ------------------------------------------------------------------ hostile figures
@@ -42,7 +42,7 @@ static func landmark_kind(map_kind: String) -> String:
 ## A CC0 model baked small (props/land_<kind>.res, tools/scifi_art/bake_scifi_props.gd); the
 ## faceted primitives below stand in only when that file is missing.
 static func landmark(kind: String) -> ArrayMesh:
-	var baked := "res://addons/openui/world3d/themes/scifi/props/land_%s.res" % kind
+	var baked := "res://addons/openui_world/themes/scifi/props/land_%s.res" % kind
 	if ResourceLoader.exists(baked): return load(baked) as ArrayMesh
 	return KIT.cached("land_" + kind, func() -> ArrayMesh: return _landmark(kind))
 

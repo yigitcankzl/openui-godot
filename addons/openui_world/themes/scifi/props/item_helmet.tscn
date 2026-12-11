@@ -1,10 +1,10 @@
 [gd_scene format=4]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Enemy_EyeDrone.gltf" id="1_w4qn1"]
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/scifi/models/T_Enemies_BaseColor_png.jpg" id="2_ul0y3"]
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/scifi/models/T_Enemies_Emissive.jpg" id="3_0iq2s"]
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/scifi/models/T_Enemies_ORM.jpg" id="4_l03xi"]
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/scifi/models/T_Enemies_Normal.jpg" id="5_j4j1e"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Enemy_EyeDrone.gltf" id="1_w4qn1"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/themes/scifi/models/T_Enemies_BaseColor_png.jpg" id="2_ul0y3"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/themes/scifi/models/T_Enemies_Emissive.jpg" id="3_0iq2s"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/themes/scifi/models/T_Enemies_ORM.jpg" id="4_l03xi"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/themes/scifi/models/T_Enemies_Normal.jpg" id="5_j4j1e"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8pbcq"]
 resource_name = "MI_Enemies"

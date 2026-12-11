@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_HealthPack_Tube.gltf" id="1_wmqcv"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Prop_HealthPack_Tube.gltf" id="1_wmqcv"]
 
 [node name="Item_potion" type="Node3D" unique_id=1145359175]
 metadata/source = "Prop_HealthPack_Tube.gltf"

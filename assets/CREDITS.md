@@ -16,4 +16,4 @@ All files under `polyhaven/` are from [Poly Haven](https://polyhaven.com), licen
 
 ## World themes
 
-The world themes under `addons/openui/world3d/themes/` keep their own credits in `addons/openui/world3d/assets/CREDITS.md`. The dungeon theme adds Pirata One and Spectral (SIL OFL 1.1, Google Fonts repository) and four KayKit Dungeon Remastered coin models (CC0 1.0).
+The world themes under `addons/openui_world/themes/` keep their own credits in `addons/openui_world/assets/CREDITS.md`. The dungeon theme adds Pirata One and Spectral (SIL OFL 1.1, Google Fonts repository) and four KayKit Dungeon Remastered coin models (CC0 1.0).

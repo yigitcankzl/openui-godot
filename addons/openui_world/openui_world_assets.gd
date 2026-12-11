@@ -4,7 +4,7 @@ extends RefCounted
 ## The model-facing world vocabulary. Values are PackedScenes, not paths in the
 ## language sent to a model. A host can replace or extend this table with
 ## register_asset().
-const WORLD_ASSET_BUNDLE := preload("res://addons/openui/world3d/openui_world_asset_bundle.gd")
+const WORLD_ASSET_BUNDLE := preload("res://addons/openui_world/openui_world_asset_bundle.gd")
 
 const DEFAULT_RELATIVE := {
 	"skeleton_warrior": "kaykit_skeletons/Skeleton_Warrior.glb",

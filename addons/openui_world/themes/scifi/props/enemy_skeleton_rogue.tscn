@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Enemy_QuadShell.gltf" id="1_fsix5"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Enemy_QuadShell.gltf" id="1_fsix5"]
 
 [node name="Enemy_skeleton_rogue" type="Node3D" unique_id=1258166784]
 metadata/idle = "Idle"

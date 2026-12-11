@@ -1,7 +1,7 @@
 [gd_scene format=4]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/PickupJar.glb" id="1_7fe27"]
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/themes/scifi/models/PickupJar_Atlas.png" id="2_fvm7r"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/PickupJar.glb" id="1_7fe27"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/themes/scifi/models/PickupJar_Atlas.png" id="2_fvm7r"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vxsdv"]
 resource_name = "Atlas"

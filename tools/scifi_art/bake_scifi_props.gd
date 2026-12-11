@@ -11,8 +11,8 @@ extends SceneTree
 ## here; a rigged model is posed in its idle clip first. Run from the repo root:
 ##   $GODOT --headless --path . -s tools/scifi_art/bake_scifi_props.gd -- [staging=/path/to/asset-staging]
 
-const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
-const OUT := "res://addons/openui/world3d/themes/scifi/props/"
+const PROP := preload("res://addons/openui_world/parts/prop.gd")
+const OUT := "res://addons/openui_world/themes/scifi/props/"
 const PP := "quaternius/poly-pizza-scifi/"
 const ESS := "quaternius/sci-fi-essentials-kit/glTF/"
 const MEGA := "quaternius/modular-sci-fi-megakit/Modular SciFi MegaKit[Standard]/glTF/"
@@ -22,7 +22,7 @@ const KEN := "scifi/kenney-space-kit/Models/"
 
 ## key -> [model under asset-staging, yaw degrees, fit ("size" = height and footprint, "span" = length)]
 const SOURCES := {
-	"bridge": ["res://addons/openui/world3d/themes/dungeon/scenery/bridge.tscn", 0.0, "keep"],
+	"bridge": ["res://addons/openui_world/themes/dungeon/scenery/bridge.tscn", 0.0, "keep"],
 	"tree": [PP + "Tree_Blob__QHYRrAnKzW.glb", 0.0, "size"],
 	"pine": [PP + "Tree_Spiral__poFJzEWCk8.glb", 0.0, "size"],
 	"rock": [PP + "Rock_Large__li0YBlBEMz.glb", 30.0, "size"],
@@ -50,7 +50,7 @@ const LANDMARKS := {
 	"flora": [PP + "Tree_Lava__tj2fePl8Eu.glb", 0.0, "size", {"h": 0.26, "r": 0.09}],
 	"bunker": [PP + "Dome_Building__UyH95ZAeJ2.glb", 20.0, "size", {"h": 0.15, "r": 0.075}],
 	"city": [PP + "Structure__oUkHO0kbQt.glb", -20.0, "size", {"h": 0.3, "r": 0.09}],
-	"bridge": ["res://addons/openui/world3d/themes/dungeon/scenery/bridge.tscn", 0.0, "span", {"h": 0.14, "length": 0.3, "width": 0.08}],
+	"bridge": ["res://addons/openui_world/themes/dungeon/scenery/bridge.tscn", 0.0, "span", {"h": 0.14, "length": 0.3, "width": 0.08}],
 	"ridge": [PP + "Rock_Large__R2UjZAX3By.glb", 0.0, "size", {"h": 0.26, "r": 0.09}],
 	"beacon": [PP + "Roof_Radar__Fbdg52kqJ6.glb", 0.0, "size", {"h": 0.28, "r": 0.06}],
 }

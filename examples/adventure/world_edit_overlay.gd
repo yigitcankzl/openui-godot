@@ -4,7 +4,7 @@ extends CanvasLayer
 ## Hosts the addon's OpenUIPartInspector in the adventure: Tab or right-click inspects the part
 ## in focus. The "Ask the model" line patches the statement live, or replays a recorded patch.
 
-const PartInspector := preload("res://addons/openui/world3d/openui_part_inspector.gd")
+const PartInspector := preload("res://addons/openui_world/openui_part_inspector.gd")
 const PATCH_REPLIES := [
 	{"match": ["ashbone", "strong", "stronger", "harder", "buff", "tough", "tougher"], "file": "res://examples/adventure/recordings/edit_patch_ashbone.oui"},
 	{"match": ["golden", "sword", "relic", "gold"], "file": "res://examples/adventure/recordings/edit_patch_golden_sword.oui"},

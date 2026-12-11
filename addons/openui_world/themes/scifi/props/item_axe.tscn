@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Gun_Rifle.gltf" id="1_3opuu"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Gun_Rifle.gltf" id="1_3opuu"]
 
 [node name="Item_axe" type="Node3D" unique_id=1657741964]
 metadata/source = "Gun_Rifle.gltf"

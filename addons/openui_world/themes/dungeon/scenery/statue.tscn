@@ -1,6 +1,6 @@
 [gd_scene format=4]
 
-[ext_resource type="Texture2D" path="res://addons/openui/world3d/assets/kaykit_adventurers/characters/Barbarian_barbarian_texture.png" id="1_ui12l"]
+[ext_resource type="Texture2D" path="res://addons/openui_world/assets/kaykit_adventurers/characters/Barbarian_barbarian_texture.png" id="1_ui12l"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iaued"]
 albedo_color = Color(0.22745098, 0.1882353, 0.15686275, 1)

@@ -4,7 +4,7 @@ extends SceneTree
 ## field edits keep bound arguments, hand placement (move/turn/size) lands in a # comment,
 ## duplicate/delete work, rarity tints the plinth and overlay_ink stays readable.
 
-const INSPECTOR := preload("res://addons/openui/world3d/openui_part_inspector.gd")
+const INSPECTOR := preload("res://addons/openui_world/openui_part_inspector.gd")
 
 var _failure := ""
 

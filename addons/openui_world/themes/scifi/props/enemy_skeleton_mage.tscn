@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Alien_Scolitex.gltf" id="1_1dmpr"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Alien_Scolitex.gltf" id="1_1dmpr"]
 
 [node name="Enemy_skeleton_mage" type="Node3D" unique_id=448243655]
 metadata/idle = "Alien_Idle"

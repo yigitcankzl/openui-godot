@@ -8,9 +8,9 @@ extends SceneTree
 ## adventure already owns (gold spent, item owned, button relabelled, the 3D ware lifted).
 
 const FRAMES := {
-	"dungeon": "res://addons/openui/world3d/themes/dungeon/dungeon_window.gd",
-	"paper": "res://addons/openui/world3d/themes/paper/paper_window.gd",
-	"scifi": "res://addons/openui/world3d/themes/scifi/scifi_window.gd",
+	"dungeon": "res://addons/openui_world/themes/dungeon/dungeon_window.gd",
+	"paper": "res://addons/openui_world/themes/paper/paper_window.gd",
+	"scifi": "res://addons/openui_world/themes/scifi/scifi_window.gd",
 }
 
 var _failure := ""

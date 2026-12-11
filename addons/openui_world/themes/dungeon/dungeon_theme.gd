@@ -11,7 +11,7 @@ extends OpenUIWorldTheme
 ##                          keep the host's own poses (returns null)
 ## Hosts that never call the hooks still get the plain dungeon table.
 
-const STAGE := preload("res://addons/openui/world3d/themes/dungeon/dungeon_stage.gd")
+const STAGE := preload("res://addons/openui_world/themes/dungeon/dungeon_stage.gd")
 
 ## Closer than the host's free camera, so the miniatures fill most of the frame.
 const POSES := {
@@ -44,7 +44,7 @@ func camera_pose(target: String) -> Variant:
 
 ## In-game Windows (shops, quest logs, character sheets) in this world's look: dungeon_window.gd.
 func make_window_frame() -> Control:
-	var script: Variant = style("Window", "script", preload("res://addons/openui/world3d/themes/dungeon/dungeon_window.gd"))
+	var script: Variant = style("Window", "script", preload("res://addons/openui_world/themes/dungeon/dungeon_window.gd"))
 	var frame: Object = (script as Script).new()
 	frame.call("setup", self)
 	return frame as Control

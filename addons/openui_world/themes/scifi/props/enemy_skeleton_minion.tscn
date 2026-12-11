@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Enemy_EyeDrone.gltf" id="1_1du8b"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Enemy_EyeDrone.gltf" id="1_1du8b"]
 
 [node name="Enemy_skeleton_minion" type="Node3D" unique_id=633131050]
 metadata/idle = "Idle"

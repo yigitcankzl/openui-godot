@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_Mine.gltf" id="1_kbj5h"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Prop_Mine.gltf" id="1_kbj5h"]
 
 [node name="Item_shield" type="Node3D" unique_id=1838729989]
 metadata/source = "Prop_Mine.gltf"

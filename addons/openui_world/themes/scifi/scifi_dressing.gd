@@ -14,7 +14,7 @@ extends RefCounted
 ## Holograms use the theme's own holo/beam/panel shaders (they already branch for
 ## Compatibility); everything else is StandardMaterial3D.
 
-const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
+const KIT := preload("res://addons/openui_world/themes/scifi/scifi_kit.gd")
 const READOUT_GROUP := "scifi_rim_readout"
 
 
@@ -258,7 +258,7 @@ const BAY := [
 	["Prop_Shelves_WideTall", Vector3(3.3, 0, -0.6), -90.0, 0.62],
 	["Column_Pipes", Vector3(1.75, 0, -3.65), 0.0, 0.55],
 ]
-const MODELS_DIR := "res://addons/openui/world3d/themes/scifi/models/"
+const MODELS_DIR := "res://addons/openui_world/themes/scifi/models/"
 
 
 static func _bay(set: Node3D, theme: Resource, c: Vector3) -> void:

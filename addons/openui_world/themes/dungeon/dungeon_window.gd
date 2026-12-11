@@ -6,9 +6,9 @@ extends OpenUIWindowFrame
 ## like the stream scroll, the rest in Spectral. Cards are ruled boxes on the page, buttons are
 ## red wax, badges are inked stamps.
 
-const FONT_DISPLAY := preload("res://addons/openui/world3d/themes/dungeon/fonts/PirataOne-Regular.ttf")
-const FONT_BODY := preload("res://addons/openui/world3d/themes/dungeon/fonts/Spectral-Regular.ttf")
-const FONT_BOLD := preload("res://addons/openui/world3d/themes/dungeon/fonts/Spectral-Bold.ttf")
+const FONT_DISPLAY := preload("res://addons/openui_world/themes/dungeon/fonts/PirataOne-Regular.ttf")
+const FONT_BODY := preload("res://addons/openui_world/themes/dungeon/fonts/Spectral-Regular.ttf")
+const FONT_BOLD := preload("res://addons/openui_world/themes/dungeon/fonts/Spectral-Bold.ttf")
 
 const LEATHER := Color(0.2, 0.12, 0.075)
 const LEATHER_LIGHT := Color(0.33, 0.2, 0.12)

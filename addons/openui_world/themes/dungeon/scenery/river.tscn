@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Shader" path="res://addons/openui/world3d/themes/dungeon/scenery/water.gdshader" id="1_g1tuy"]
+[ext_resource type="Shader" path="res://addons/openui_world/themes/dungeon/scenery/water.gdshader" id="1_g1tuy"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_2muxp"]
 render_priority = 0

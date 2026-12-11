@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_Crate.gltf" id="1_chtnp"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Prop_Crate.gltf" id="1_chtnp"]
 
 [node name="Item_crate" type="Node3D" unique_id=1117213427]
 metadata/source = "Prop_Crate.gltf"
