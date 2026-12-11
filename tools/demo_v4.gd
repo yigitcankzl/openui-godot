@@ -48,6 +48,7 @@ var live_chunks: Array[Dictionary] = []
 var live_saved := ""
 var first_object_shown := false
 var model_name := ""
+var first_chunk_marked := false
 
 
 ## Wraps the HTTP transport: every event is held until the game clock reaches the wall-clock
@@ -153,6 +154,10 @@ func _main() -> void:
 	else:
 		scene.gm.replay.game_clock = true
 	_build_overlay()
+	scene.gm.client.chunk.connect(func(_text: String) -> void:
+		if not first_chunk_marked:
+			first_chunk_marked = true
+			_mark("first_chunk"))
 	_mark("start")
 	await _wait(0.6)
 
@@ -163,10 +168,12 @@ func _main() -> void:
 	_hide_caption()
 	var input: LineEdit = scene._prompt_input
 	input.text = ""
+	_mark("typing")
 	for i in prompt.length():
 		input.text = prompt.substr(0, i + 1)
 		input.caret_column = input.text.length()
 		await process_frame
+	_mark("typed")
 	await _wait(0.3)
 	var ask_button: Button = scene._prompt_buttons[1]
 	await _click_control(ask_button)
