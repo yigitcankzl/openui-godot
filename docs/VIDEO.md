@@ -1,8 +1,10 @@
 # Demo video
 
-`video/demo-v9.mp4` (63 s, 1920x1080 30 fps, H.264 crf 16 + AAC 192k) and `video/x-clip-v9.mp4` (12 s) are the current cut, made by `tools/record_demo_v9.sh`, `tools/demo_v9.gd` and `tools/make_v9_cards.py`. Every game shot in v9 is rendered natively at 1920x1080 from replays (Godot Movie Maker, 2D UI at 1.5x); nothing is upscaled from 720p and nothing is cropped and pushed in. There are no burned-in captions: the voice-over and the YouTube subtitles carry the words. No model is called: the live part is the committed v7 recording replayed with its recorded arrival times. `video/` is gitignored; the tools are the source of truth.
+`video/demo-v10.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10.mp4` (12 s) are the current cut, made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film: a warm paper background with a faint grid, one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
 
 ```bash
+tools/record_demo_v10.sh                         # v10: footage, Remotion install (npm, outside the repo), render, music, mix
+STEPS="render mix" tools/record_demo_v10.sh      # re-render the motion over the existing footage in $WORK
 tools/record_demo_v9.sh                          # v9: every step but vo; no network, no key
 VO_DIR=<folder with vo2/> STEPS=vo tools/record_demo_v9.sh   # drop the voice-over in (vo2/<key>.wav: openai.fm + level.sh)
 SKIP_SETUP=1 SYNC=1 RES=1920x1080 LEAD=1.2 SHOTS=0 OUT=<dir> tools/record_integration_clips.sh <game>   # one game clip at 1080p
@@ -13,6 +15,41 @@ tools/record_demo_v6.sh                          # v6 (paper opening, 72 s)
 tools/record_demo_v5.sh                          # v5: re-cut of video/demo-v4.mp4 plus new shots
 tools/record_demo_v4.sh live                     # v4: one real model call
 ```
+
+## demo-v10 shot list
+
+Type is Geist and Geist Mono (OFL, from the `geist` npm package). The mascot is a d20 drawn for the film. Small mono labels under the cards name what each card shows and say when it is a replay; the game footage keeps its own chips.
+
+| Time | Shot | Source |
+|---|---|---|
+| 0:00-0:02.2 | "A model answers in text." resolves word by word next to the d20, then blurs out. | composition |
+| 0:02-0:06.1 | A floating pill: the v7 request is typed into it with a block cursor; the pill grows a line; Enter presses it. | composition; the text is `PROMPT_V7` from `tools/demo_v7.gd` |
+| 0:06.1-0:17.3 | The pill grows into the game window and the dungeon builds as the recorded live answer streams in, under a slow push-in (1300 → 1640 px wide). Label: "replay of a live answer · qwen3-next-80b-instruct · 1.8×". | take (`demo_v9.gd part=main7 source=replay`: the committed v7 `.ouirec` at its recorded arrival times) from Ask + 0.15 s to 1.5 s after `stream_done`, at **1.8x** (the rate that fits the window; it is printed under the card) |
+| 0:17.3-0:26.0 | "Same answer. Any world." beside the card: `Y` switches dungeon → paper → sci-fi; the keycap presses in sync. | `part=worlds`, 1x, from `y_paper` - 1.5 s |
+| 0:26.0-0:33.0 | "Menus too.": `B` opens Brom's Stall, Buy (gold 120 → 60, Owned), `Y` to paper; B and Y keycaps. | `part=menus`, 1x, from `shop` - 0.6 s |
+| 0:33.0-0:49.0 | "Drops into your game.": Starter Kit City Builder (Build, -$60), Godot TPS demo (Rapid Coil, 30 → 45), Godot Open RPG (Ruby Wand, coins 20 → 17), 5.2 s each, swiping sideways with motion blur. Labels name each game and say "recorded replay". | `record_integration_clips.sh` at 1920x1080 (city with `UI_SCALE=1.5`), 1x, from 0.8 / 0.9 / 0.9 s |
+| 0:49.0-0:56.7 | "Every part is a Godot node.": the part inspector (minion → mage, Bake .tscn), then the baked scene in the Godot editor with a slow zoom towards the scene tree. | take from `model_swapped` - 1.6 s (4.3 s, 1x); editor capture 0.4-3.5 s |
+| 0:56.7-0:59.0 | "Text in. World out." | composition |
+| 0:59.0-1:03.3 | The d20 draws itself and fills, "OpenUI for Godot" with an underline, github.com/yigitcankzl/openui-godot, @openuidev. | composition |
+
+### What is sped up, cut or hand-authored
+
+- The scene build is shown at 1.8x (printed under the card); everything else is 1x.
+- Each beat uses one window of its source; the build stops 1.5 s after the last statement; the inspector card runs from 1.6 s before the model swap through Bake.
+- The menus are a hand-authored program (the game's PREVIEW chip is in frame).
+- Text, pill, keycaps, labels and the d20 are drawn by the composition; nothing is drawn over the game footage.
+
+### Motion
+
+Timings follow the reference film, measured frame by frame at 10-30 fps: words resolve from an 18 px blur in 11 frames, 3 frames apart, and leave last word first; cards enter on a spring (damping 13) with a 14 px blur; beats meet in a 6-8 frame cross-blur; game cards swipe 38% sideways under a 60 px horizontal blur (an SVG filter) in about 0.3 s; the grid drifts and breathes slower than the cards (parallax). Remotion renders the frames offline in headless Chromium (`--muted`); nothing is played on the speakers.
+
+### Sound
+
+Music only, as in the reference: `tools/make_music_bed.py ... warm` (C major, 92 BPM, generated), at -16 LUFS. A voice-over can be laid in later.
+
+### X clip (12 s)
+
+"A model answers in text." → the dungeon building at **3x** (label says 3×) → "Drops into your game." with the city builder from the streamed panel to Build and -$60 → the d20 logo.
 
 ## demo-v9 shot list
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Writes the demo video's quiet music bed as a 48 kHz stereo WAV (stdlib only).
 
-    python3 tools/make_music_bed.py out.wav [seconds]
+    python3 tools/make_music_bed.py out.wav [seconds] [warm]
 
 An original, generated loop (no third-party audio): a soft A minor - F - C - G pad with a
 plucked arpeggio and a simple feedback-delay room, at 84 BPM (one chord per bar). The
-recording script mixes it far under the game's own sounds.
+recording script mixes it far under the game's own sounds. `warm` (demo v10) plays a lighter
+C major loop instead: Cmaj7 - Am7 - Fmaj7 - G6 at 92 BPM.
 """
 import math
 import struct
@@ -21,9 +22,18 @@ CHORDS = [  # (bass, pad notes) in Hz
     (98.00, (196.00, 246.94, 293.66)),  # G
 ]
 ARP = (0, 1, 2, 1, 2, 1, 0, 1)  # eighth notes, indexes into the pad chord
+WARM_BAR = 60.0 / 92.0 * 4
+WARM_CHORDS = [
+    (130.81, (329.63, 392.00, 493.88)),  # Cmaj7
+    (110.00, (261.63, 329.63, 392.00)),  # Am7
+    (87.31, (220.00, 261.63, 329.63)),  # Fmaj7
+    (98.00, (246.94, 293.66, 329.63)),  # G6
+]
 
 
-def render(seconds: float) -> list:
+def render(seconds: float, warm: bool = False) -> list:
+    chords, bar = (WARM_CHORDS, WARM_BAR) if warm else (CHORDS, BAR)
+    bass_gain, arp_gain = (0.06, 0.04) if warm else (0.09, 0.05)
     n = int(seconds * RATE)
     left = [0.0] * n
     right = [0.0] * n
@@ -47,19 +57,19 @@ def render(seconds: float) -> list:
             left[i] += s * env * lg
             right[i] += s * env * rg
 
-    bars = int(math.ceil(seconds / BAR))
+    bars = int(math.ceil(seconds / bar))
     for b in range(bars):
-        bass, pad = CHORDS[b % len(CHORDS)]
-        t0 = b * BAR
+        bass, pad = chords[b % len(chords)]
+        t0 = b * bar
         # pad: slow swell that overlaps the next bar, so chords crossfade instead of dipping
         for j, f in enumerate(pad):
             for detune, pan in ((0.998, -0.5), (1.002, 0.5)):
-                add(t0, BAR, f * detune, 0.055, 1.1, 1.4, pan + (j - 1) * 0.15)
-        add(t0, BAR, bass, 0.09, 0.4, 1.0, 0.0, partials=((1, 1.0), (2, 0.25)))
+                add(t0, bar, f * detune, 0.055, 1.1, 1.4, pan + (j - 1) * 0.15)
+        add(t0, bar, bass, bass_gain, 0.4, 1.0, 0.0, partials=((1, 1.0), (2, 0.25)))
         # arpeggio: soft plucked bells an octave up
-        step = BAR / len(ARP)
+        step = bar / len(ARP)
         for k, idx in enumerate(ARP):
-            add(t0 + k * step, step * 0.9, pad[idx] * 2, 0.05, 0.006, 0.25, (k % 2) * 0.6 - 0.3,
+            add(t0 + k * step, step * 0.9, pad[idx] * 2, arp_gain, 0.006, 0.25, (k % 2) * 0.6 - 0.3,
                 decay=3.2, partials=((1, 1.0), (2, 0.12), (4, 0.03)))
 
     # a small room: two feedback delays per channel
@@ -84,7 +94,7 @@ def render(seconds: float) -> list:
 def main() -> None:
     out = sys.argv[1]
     seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 64.0
-    frames = render(seconds)
+    frames = render(seconds, warm=len(sys.argv) > 3 and sys.argv[3] == "warm")
     with wave.open(out, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)

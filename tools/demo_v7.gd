@@ -91,6 +91,9 @@ func _main7() -> void:
 		scene.view.statement_completed.connect(_on_live_statement)
 	else:
 		scene.gm.replay.game_clock = true
+		# the client's deadline is wall-clock; Movie Maker can run far slower than real time on a
+		# busy machine, and a replay must never be cut short by it
+		scene.gm.client.timeout_seconds = 600.0
 	_build_overlay()
 	scene.gm.client.chunk.connect(func(_text: String) -> void:
 		if not first_chunk_marked:
