@@ -10,6 +10,7 @@ extends Node3D
 ## warning. Solid models are reserved for things you can pick up (wares, credits, the die).
 
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
+const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
 const MODELS := preload("res://addons/openui/world3d/themes/scifi/scifi_models.gd")
 const HIDDEN_META := "scifi_hidden_layers"
 const HIDDEN_LIGHT_META := "scifi_hidden_cull"
@@ -672,7 +673,7 @@ func _build_prop(props: Dictionary) -> void:
 		_emitter_node = _emitter(_root, 0.26, terrain, 0.0)
 		top = 1.0
 		_unknown_standee(key, top, terrain)
-	var text := str(props.get("label", "")).strip_edges()
+	var text := PROP.label_words(str(props.get("label", "")))
 	if not text.is_empty():
 		var tag := KIT.label(text.to_upper(), 64, 0.0034, KIT.font(theme, true), KIT.ice(theme))
 		tag.name = "PlaceName"
