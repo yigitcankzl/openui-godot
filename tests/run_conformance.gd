@@ -23,6 +23,7 @@ func _initialize() -> void:
 				_run_interactions(area + "/" + case_name, directory)
 	print("L1 conformance: %d/%d" % [_passed, _total])
 	print("L2 conformance: %d/%d" % [_l2_passed, _l2_total])
+	print("official conformance: %d/%d (%d L1 + %d L2)" % [_passed + _l2_passed, _total + _l2_total, _passed, _l2_passed])
 	quit(0 if _passed == _total and _total == 59 and _l2_passed == _l2_total and _l2_total == 12 else 1)
 
 
