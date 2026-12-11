@@ -2,9 +2,12 @@
 extends EditorPlugin
 
 const EDITOR_DOCK := "res://addons/openui/editor/openui_editor_dock.gd"
+## Present only when the optional addons/openui_world addon (3D world view, themes) is installed.
+const WORLD_VIEW := "res://addons/openui_world/openui_world_view.gd"
 
 var _dock
 var _holder: EditorDock
+var _world_menu := false
 
 
 func _enter_tree() -> void:
@@ -28,7 +31,9 @@ func _install_dock_when_ready() -> void:
 	_holder.default_slot = EditorDock.DOCK_SLOT_RIGHT_UL
 	_holder.add_child(_dock)
 	add_dock(_holder)
-	add_tool_menu_item("OpenUI → Bake current world view", _bake_current_world_view)
+	if ResourceLoader.exists(WORLD_VIEW):
+		add_tool_menu_item("OpenUI → Bake current world view", _bake_current_world_view)
+		_world_menu = true
 	if OS.get_environment("OPENUI_EDITOR_DEMO") == "1": _demo()
 	if OS.get_environment("OPENUI_WORLD_EDIT_DEMO") == "1": _world_edit_demo()
 
@@ -38,7 +43,9 @@ func _exit_tree() -> void:
 	if filesystem != null and filesystem.filesystem_changed.is_connected(_install_dock_when_ready):
 		filesystem.filesystem_changed.disconnect(_install_dock_when_ready)
 	if _holder == null: return
-	remove_tool_menu_item("OpenUI → Bake current world view")
+	if _world_menu:
+		remove_tool_menu_item("OpenUI → Bake current world view")
+		_world_menu = false
 	remove_dock(_holder)
 	_holder.free()
 	_holder = null

@@ -130,7 +130,7 @@ func _ready() -> void:
 	_build_board()
 	_build_hud()
 	_build_subtitle()
-	var opening := "res://addons/openui/world3d/themes/%s/theme.tres" % start_theme
+	var opening := "res://addons/openui_world/themes/%s/theme.tres" % start_theme
 	if ResourceLoader.exists(opening): view.theme = load(opening) as OpenUIWorldTheme
 	add_child(view)
 	view.interaction_enabled = true

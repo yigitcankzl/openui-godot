@@ -23,8 +23,8 @@ extends SceneTree
 ## Prints "V4_MARK <name> <movie seconds>" lines that the shell script uses to cut.
 
 const PROMPT := "Two skeleton knights hold a glass bridge. Roll to strike."
-const PAPER_THEME := "res://addons/openui/world3d/themes/paper/theme.tres"
-const MONO := "res://addons/openui/world3d/themes/scifi/fonts/JetBrainsMono.ttf"
+const PAPER_THEME := "res://addons/openui_world/themes/paper/theme.tres"
+const MONO := "res://addons/openui_world/themes/scifi/fonts/JetBrainsMono.ttf"
 const FPS := 30.0
 
 var part := "main"

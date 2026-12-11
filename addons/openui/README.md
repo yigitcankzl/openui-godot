@@ -1,11 +1,12 @@
 # OpenUI Godot Addon
 
-OpenUI for Godot editor/runtime addon (`addons/openui`).
+OpenUI for Godot core addon (`addons/openui`): the streaming OpenUI Lang parser, `OpenUIView`, the component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, and the editor dock. It has no 3D assets and works on its own.
 
 ## Install
 
 1. Copy `addons/openui` into your Godot project.
 2. (Editor dock only) Enable **Project Settings -> Plugins -> OpenUI**.
+3. (Optional) For the 3D world view, world parts and the paper/sci-fi/dungeon/ember themes, also copy `addons/openui_world` (see its README). The dock's **World scene** mode appears once it is installed.
 
 ## Quick start
 

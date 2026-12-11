@@ -21,7 +21,7 @@ Nav="*res://examples/launcher/nav.gd"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/openui/plugin.cfg")
+enabled=PackedStringArray("res://addons/openui/plugin.cfg", "res://addons/openui_world/plugin.cfg")
 
 [rendering]
 

@@ -2,7 +2,7 @@
 """Turns model renders into the paper theme's pop-up cut-outs.
 
 Input: the three passes tools/paper_art/render_models.gd writes per figure (flat colour,
-view normal, linear depth). Output: addons/openui/world3d/themes/paper/cutouts/<name>.png,
+view normal, linear depth). Output: addons/openui_world/themes/paper/cutouts/<name>.png,
 an illustration printed in a small set of book inks on cream paper:
 
   * colour  - every pixel snaps to the nearest ink of a limited printed palette, then a mode
@@ -31,7 +31,7 @@ from scipy import ndimage
 from PIL import Image, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.environ.get("PAPER_OUT") or os.path.join(ROOT, "addons/openui/world3d/themes/paper/cutouts")
+OUT = os.environ.get("PAPER_OUT") or os.path.join(ROOT, "addons/openui_world/themes/paper/cutouts")
 
 # Printed inks. Warm, slightly dusty, like a lithographed picture book.
 PALETTE = [

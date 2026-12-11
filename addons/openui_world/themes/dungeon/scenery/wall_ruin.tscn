@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/wall_broken.gltf.glb" id="1_isfhn"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/rubble_half.gltf.glb" id="2_0xjbw"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/rubble_large.gltf.glb" id="3_a228w"]
+
+[node name="WallRuin" type="Node3D" unique_id=1436617811]
+
+[node name="Wall" type="Node3D" parent="." unique_id=1774296201 instance=ExtResource("1_isfhn")]
+transform = Transform3D(0.32, 0, 0, 0, 0.32, 0, 0, 0, 0.32, 0, 0, 0)
+
+[node name="Fallen" type="Node3D" parent="." unique_id=817775956 instance=ExtResource("2_0xjbw")]
+transform = Transform3D(0.070213035, 0, 0.049163695, 0, 0.08571429, 0, -0.049163695, 0, 0.070213035, 0.52, 5.191091e-10, 0.32)
+
+[node name="Scree" type="Node3D" parent="." unique_id=1738599724 instance=ExtResource("3_a228w")]
+transform = Transform3D(0.038680267, 0, -0.010364346, 0, 0.04004476, 0, 0.010364346, 0, 0.038680267, -0.42, 0, 0.3)

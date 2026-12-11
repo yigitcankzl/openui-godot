@@ -23,7 +23,7 @@ func _initialize() -> void:
 	if not closest.begins_with("res://") or not closest.ends_with(".ouirec"): failure += "res:// recording pick (%s); " % closest
 	gm.free()
 	# Paper theme under Compatibility: linear tonemap plus in-shader exposure instead of AgX on a clipped page.
-	var paper_stage := load("res://addons/openui/world3d/themes/paper/paper_stage.gd")
+	var paper_stage := load("res://addons/openui_world/themes/paper/paper_stage.gd")
 	var env := Environment.new()
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	paper_stage._compat_grade(env)

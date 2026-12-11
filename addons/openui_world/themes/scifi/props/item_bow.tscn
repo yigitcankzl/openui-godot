@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Gun_Sniper.gltf" id="1_p18de"]
+
+[node name="Item_bow" type="Node3D" unique_id=1994884630]
+metadata/source = "Gun_Sniper.gltf"
+
+[node name="Model" type="Node3D" parent="." unique_id=113388710 instance=ExtResource("1_p18de")]
+transform = Transform3D(0.41918322, 0, 0, 0, 0.41918322, 0, 0, 0, 0.41918322, 0.17523548, 0.05047817, -6.519258e-09)

@@ -5,7 +5,7 @@ extends SceneTree
 ## behind (ember, a data-only theme, gets none), dressing never stands between the camera and
 ## a gameplay anchor, and a bake keeps only the active theme's set as a script-free "Stage".
 
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 const AMBUSH := """
 root = Area([bailiff, cutter, die, voice])
 bailiff = Enemy("Drowned Bailiff", "skeleton_mage", 12, 16, "", "enemy_floor", 1, 3)

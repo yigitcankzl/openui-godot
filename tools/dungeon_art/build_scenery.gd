@@ -1,20 +1,20 @@
 extends SceneTree
 
 ## Builds the dungeon theme's scenery set: one PackedScene per Prop key, written to
-## addons/openui/world3d/themes/dungeon/scenery/<key>.tscn and listed in dungeon/theme.tres
+## addons/openui_world/themes/dungeon/scenery/<key>.tscn and listed in dungeon/theme.tres
 ## under part_visuals.Prop. Each piece is miniature terrain at part scale (a skeleton miniature
 ## stands about 1.1 tall): CC0 KayKit models from scenery/models/ (license beside them) where a
 ## model exists, otherwise a few Godot primitives in the same flat low-poly paint. Pieces stand on
 ## an earth base like the miniatures do. Run from the repo root:
 ##   $GODOT --headless --path . -s tools/dungeon_art/build_scenery.gd [key ...]
 
-const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
-const OUT := "res://addons/openui/world3d/themes/dungeon/scenery/"
+const PROP := preload("res://addons/openui_world/parts/prop.gd")
+const OUT := "res://addons/openui_world/themes/dungeon/scenery/"
 const HB := OUT + "models/halloween/"
 const KD := OUT + "models/dungeon/"
-const WATER_SHADER := preload("res://addons/openui/world3d/themes/dungeon/scenery/water.gdshader")
-const PORTAL_SHADER := preload("res://addons/openui/world3d/themes/dungeon/scenery/portal.gdshader")
-const HERO := "res://addons/openui/world3d/assets/kaykit_adventurers/characters/Barbarian.glb"
+const WATER_SHADER := preload("res://addons/openui_world/themes/dungeon/scenery/water.gdshader")
+const PORTAL_SHADER := preload("res://addons/openui_world/themes/dungeon/scenery/portal.gdshader")
+const HERO := "res://addons/openui_world/assets/kaykit_adventurers/characters/Barbarian.glb"
 
 # flat paint, picked to sit with the KayKit palette under the candle light
 const WOOD := Color("8a5a3c")
