@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Robot_Enemy_Flying.glb" id="1_1dmpr"]
+
+[node name="Enemy_skeleton_mage" type="Node3D" unique_id=83493075]
+metadata/idle = "CharacterArmature|Idle"
+metadata/height = 0.727067
+metadata/source = "Robot_Enemy_Flying.glb"
+
+[node name="Model" type="Node3D" parent="." unique_id=912963632 instance=ExtResource("1_1dmpr")]
+transform = Transform3D(0.7383678, 0, 0, 0, 0.7383678, 0, 0, 0, 0.7383678, 0.0002861321, 0.039215412, -0.15081498)

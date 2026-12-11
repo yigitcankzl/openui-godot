@@ -181,8 +181,38 @@ static func _set_owner_recursive(node: Node, owner: Node) -> void:
 		(child as Node).owner = owner
 		# Keep imported models (glb/gltf instances) as scene references instead of inlining their meshes.
 		if not (child as Node).scene_file_path.is_empty():
+			_keep_hidden_layers(child, owner)
 			continue
 		_set_owner_recursive(child, owner)
+
+
+## A theme skin that draws its own look hides the model's meshes by render layers. Inside an
+## instanced model those are overrides, which a PackedScene only stores for an editable
+## instance whose nodes still belong to their sub-scene (duplicate() leaves them unowned).
+static func _keep_hidden_layers(instance: Node, owner: Node) -> void:
+	var hidden := false
+	for visual in instance.find_children("*", "VisualInstance3D", true, false):
+		if (visual as VisualInstance3D).layers == 0: hidden = true
+	if not hidden: return
+	owner.set_editable_instance(instance, true)
+	_own_by_sub_scene(instance, owner)
+
+
+## Gives the nodes a sub-scene file defines back to that sub-scene, recursing into nested
+## instances; nodes added at run time stay unowned and out of the bake, as before.
+static func _own_by_sub_scene(scene_root: Node, owner: Node) -> void:
+	var packed := load(scene_root.scene_file_path) as PackedScene
+	if packed == null: return
+	var state := packed.get_state()
+	for i in state.get_node_count():
+		var path := state.get_node_path(i)
+		if str(path) == ".": continue
+		var node := scene_root.get_node_or_null(path)
+		if node == null or node.owner != null: continue
+		node.owner = scene_root
+		if not node.scene_file_path.is_empty():
+			owner.set_editable_instance(node, true)
+			_own_by_sub_scene(node, owner)
 
 
 static func _dedupe_child_names_recursive(node: Node) -> void:

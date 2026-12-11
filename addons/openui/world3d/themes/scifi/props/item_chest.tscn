@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_Chest.gltf" id="1_run15"]
+
+[node name="Item_chest" type="Node3D" unique_id=502178832]
+metadata/source = "Prop_Chest.gltf"
+
+[node name="Model" type="Node3D" parent="." unique_id=13865509 instance=ExtResource("1_run15")]
+transform = Transform3D(0.24963677, 0, 0, 0, 0.24963677, 0, 0, 0, 0.24963677, 0, -0.0032536674, -0.013566904)

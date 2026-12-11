@@ -136,7 +136,7 @@ func _check_scifi(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	var pane := ui.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
 	_check(pane != null and pane.corner_detail == 1 and pane.corner_radius_top_left > 0, "scifi UI theme is not a chamfered glass pane")
 	var thumb: Variant = theme.call("thumbnail_subject", "Enemy", "skeleton_rogue") if theme.has_method("thumbnail_subject") else null
-	_check(thumb is MeshInstance3D and (thumb as MeshInstance3D).mesh != null, "scifi has no inspector thumbnail for its figures")
+	_check(thumb is Node3D and not (thumb as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty(), "scifi has no inspector thumbnail for its figures")
 	if thumb is Node: (thumb as Node).free()
 	_check(theme.part_transition == "scan", "scifi should scan in, not %s" % theme.part_transition)
 	var hidden := 0
