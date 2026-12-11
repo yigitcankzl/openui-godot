@@ -132,3 +132,96 @@ The fixture runner loads the shared Swift-port replay JSON and finds a matching 
 ## Game library (`game.spec.json`)
 
 Extends Intelligent UI with `QuestCard`, `ItemSlot`, `InventoryGrid`, `StatBar`, `Coin` and `DialogueLine` (native Controls, parchment styling). Regenerate with `node tools/gen_game_spec.mjs addons/openui/library/intelligent_ui.spec.json addons/openui/library/game.spec.json` then `node tools/gen_prompt.mjs addons/openui/library/game.spec.json addons/openui/library/game.prompt.txt`. The tavern demo is `examples/tavern_3d/`; record fresh model streams with `tools/record_tavern.gd`.
+
+## Default library (`default.spec.json`)
+
+OpenUI's default component library: the 82 components of `openuiLibrary` from `@openuidev/react-ui` 0.20.3. Select it with `OpenUIView.library_preset = "default"` (or `library = OpenUIComponentRegistry.named("default")`); the system prompt for models is `default.prompt.txt`. Regenerate both, plus the six upstream example programs in `tests/fixtures/default_library_examples.json`, with `node tools/gen_default_spec.mjs` (needs `npm install` in `tools/`). Names shared with Intelligent UI (`Card`, `Text`, `Button`, `Table`, `Input`, ...) follow the default library's signatures when that spec is active. Every component renders native Godot Controls; `tests/default_library_smoke.gd` renders each one, the six upstream examples, random-chunk streams against the one-shot parse, and form, tab, accordion, chip, modal and card interactions. The example scene is `examples/default_library/`.
+
+`Series`, `Slice`, `ScatterSeries`, `Point`, `SelectItem`, `CheckBoxItem`, `RadioItem`, `SwitchItem`, `ChipItem` and `OptionCard` are data children, as upstream: inside their parent they feed it; written alone they render a one-line summary.
+
+| Component | Status | Notes |
+|---|---|---|
+| Stack | partial | Flex column/row with gap, align, justify (including `around`/`evenly`) and wrap; `align: "baseline"` is centred because Godot containers have no text baseline. |
+| Tabs | full | Native tab strip; while streaming it follows the tab being written until the user picks one. |
+| TabItem | full | Tab label plus content children. |
+| Accordion | full | Single, collapsible; opens the first item, then the newest streamed item until the user clicks. |
+| AccordionItem | full | Header with chevron and content children. |
+| Steps | full | Numbered markers joined by a rail. |
+| StepsItem | full | Title and Markdown details. |
+| Carousel | full | Horizontal slides with previous/next buttons and a scroll bar; each slide holds its child components. |
+| Separator | full | Horizontal or vertical rule; `decorative` has no effect because Godot has no accessibility tree to hide it from. |
+| Modal | full | Top-layer dialog over a dimmed backdrop; bound `open`, closes from X, Escape or the backdrop and writes `false` back. |
+| Card | full | `card`/`sunk`/`clear` surfaces, flex direction, gap, align, justify, wrap. |
+| CardHeader | full | Title and subtitle. |
+| TextContent | full | Size variants, Markdown emphasis. |
+| MarkDownRenderer | partial | Same converter as Intelligent UI `Markdown` (headings, emphasis, lists, quotes, links, code, simple tables); `card`/`sunk`/`clear` surfaces. Nested lists and full CommonMark are not implemented. |
+| Callout | full | Info/success/warning/error/neutral styles (`error` uses the warning palette as upstream does); bound `visible` hides itself after 3 s. |
+| TextCallout | full | Title and Markdown description in the variant colour. |
+| Image | full | `res://` paths and http(s) PNG/JPEG/WebP loaded with `HTTPRequest`; alt text placeholder while loading. |
+| ImageBlock | full | Large cover image with loading placeholder. |
+| ImageGallery | full | Thumbnail grid; clicking a thumbnail opens it in a preview overlay, clicking outside closes it. |
+| CodeBlock | partial | Read-only code view with a copy button and keyword/string/comment/number colouring; not the full Prism grammar set upstream uses. |
+| InlineHeader | full | Heading and description. |
+| Table | full | Column-oriented grid, header row, numeric right alignment, component cells (for example `Tag`), 10-row pages with a pager. |
+| Col | full | Column label, values and type; values may be components. |
+| EditableTable | full | Text/number/select/date cells, change count, Reset and **Save Changes**, which writes the rows to the form field named after the table and fires the action. |
+| BarChart | full | Grouped or stacked bars, axis labels, legend, hover tooltip. |
+| LineChart | full | Linear, natural (smooth) or step lines with points, legend, tooltip. |
+| AreaChart | full | Linear, natural or step filled areas, legend, tooltip. |
+| RadarChart | full | Polygon per series on a radial grid. |
+| HorizontalBarChart | full | Grouped or stacked horizontal bars. |
+| Series | full | Data child of the 2D charts. |
+| PieChart | full | Pie, donut and semicircle with centre total and percentage legend. |
+| RadialChart | full | Concentric progress rings with legend. |
+| SingleStackedBarChart | full | One stacked bar with percentage legend. |
+| Slice | full | Data child of the 1D charts. |
+| ScatterChart | full | Point clouds with axis titles; `z` sets the point radius. |
+| ScatterSeries | full | Data child of `ScatterChart`. |
+| Point | full | Data child of `ScatterSeries`. |
+| Form | full | Fields and buttons; required/min/max/pattern/email/url validation on submit, defaults seeded after streaming. |
+| FormControl | full | Label, field and hint; the field's error shows under it. |
+| Label | full | Bold field label. |
+| Input | full | `LineEdit` with text/email/password/number/url types, placeholder, validation and `$binding`. |
+| TextArea | full | Multi-line `TextEdit` with rows, placeholder, validation. |
+| Select | full | `OptionButton` with placeholder and `SelectItem` options. |
+| SelectItem | full | Data child of `Select`. |
+| DatePicker | partial | Single date or `range` (`{from, to}`); a range uses two calendar pickers instead of upstream's one range calendar. |
+| Slider | partial | `continuous`/`discrete` with ticks and label; a two-value range uses two tracks instead of one track with two thumbs. |
+| CheckBoxGroup | full | Check rows with descriptions; value is the list of checked names. |
+| CheckBoxItem | full | Data child of `CheckBoxGroup`. |
+| RadioGroup | full | Exclusive radio rows with descriptions. |
+| RadioItem | full | Data child of `RadioGroup`. |
+| SwitchGroup | full | `CheckButton` toggle rows; value is a name-to-bool map. |
+| SwitchItem | full | Data child of `SwitchGroup`. |
+| Chips | full | Single or multiple selectable pills with optional icons. |
+| ChipItem | full | Data child of `Chips`. |
+| OptionCards | full | Single or multiple selectable cards with icon or image, title and subtitle. |
+| OptionCard | full | Data child of `OptionCards`. |
+| Button | full | Primary/secondary/tertiary, small/medium/large, `@ToAssistant`/`@OpenUrl`/`@Set`/`@Run` actions; submits its form. |
+| Buttons | full | Row or column of buttons. |
+| IconButton | full | Icon-only button with tooltip and the same actions. |
+| TagBlock | full | Wrapping row of tags. |
+| Tag | full | Size and variant colours with optional icon. |
+| Icon | partial | 179 bundled Lucide icons (ISC) cover the names in the prompt plus every category fallback; any other Lucide name falls back to its category icon, then `circle-dot`. |
+| EntityList | full | Header, rows and an emphasised total row. |
+| ListBlock | full | Numbered, icon or image list; items with actions are clickable. |
+| ListItem | full | Title, subtitle, leading marker and action label. |
+| SnippetCardBlock | full | Grid or carousel of snippet cards, optional shared action. |
+| SnippetCardItem | full | Header slot plus value slot. |
+| OverviewCardBlock | full | Grid or carousel of overview cards. |
+| OverviewCardItem | full | Title, value and suffix. |
+| ContextCardBlock | full | Grid or carousel of context cards. |
+| ContextCardItem | full | Tag or caption above a bold body. |
+| CompositeCardBlock | full | Grid or carousel of composite cards. |
+| CompositeCardItem | full | Header, body and footer (price plus button) slots. |
+| VisualCardBlock | full | Grid or carousel of image cards; clicking a card sends its item context with the shared action. |
+| VisualCardItem | full | Background image with tag and text overlay. |
+| Text | full | Size and colour variants for card bodies. |
+| BoldText | full | Text or number display with optional change indicator. |
+| IconText | full | Tinted icon tile with title and subtitle. |
+| ImageText | full | Thumbnail with title and subtitle. |
+| ImageTextLarge | full | Large image with title and subtitle. |
+| MetricIndicatorInline | full | Value with a coloured change badge and caption. |
+| MetricIndicatorWithStrikethrough | full | Value, struck-through previous value and change badge. |
+
+Summary: 82 components, 76 full, 6 partial (`Stack` baseline, `MarkDownRenderer`, `CodeBlock`, `DatePicker` range, `Slider` range, `Icon` set), 0 missing.

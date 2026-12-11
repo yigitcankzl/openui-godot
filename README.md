@@ -12,7 +12,7 @@ Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world p
 The same program can render in any installed theme.<br>
 Edit supported generated parts in the in-game Inspector, then bake a static themed snapshot to `.tscn`.
 
-**71/71 official conformance (59 L1 + 12 L2)** · 14,560 fuzzed panel streams and 800 world streams, 0 mismatches in CI · pure GDScript, no native code · [component coverage](docs/COVERAGE.md)
+**71/71 official conformance (59 L1 + 12 L2)** · all 82 OpenUI default components · 14,560 fuzzed panel streams and 800 world streams, 0 mismatches in CI · pure GDScript, no native code · [component coverage](docs/COVERAGE.md)
 
 ## Try the demo
 
@@ -42,7 +42,7 @@ Copy `addons/openui` into your project's `addons/` folder for UI; add `addons/op
 
 | Addon | What it holds | Size |
 |---|---|---|
-| `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
+| `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI, OpenUI default (82 components) and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
 | `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 48 MB |
 
 ### 60-second quick start
@@ -119,11 +119,17 @@ tools/run_tests.sh run_conformance readme_streaming_smoke   # pick tests by file
 
 CI runs the same script on every push ([workflow](.github/workflows/tests.yml)): the whole suite with a fuzz subset and the blank-project check of both packaged addons, plus the full-size fuzzers in a second job. No test calls a live model. Full logs are written to `.home/test-logs/`.
 
+## Default component library
+
+![A hand-authored program using OpenUI's default library: snippet cards, an area chart in tabs, a table with tag cells, image cards, steps, a callout, a form with select, chips, slider and switches, and an accordion](docs/shots/default-library.png)
+
+Set `view.library_preset = "default"` to render OpenUI's own default library (the `@openuidev/react-ui` `openuiLibrary`, 82 components: `Stack`, `Tabs`, `Accordion`, `Modal`, `Table`, nine chart types, `Form` inputs, card blocks, ...) as native Godot Controls, and give the model `addons/openui/library/default.prompt.txt`. The program in the screenshot is hand-authored (`examples/default_library/showcase.oui`); **Replay stream** in `examples/default_library/default_library.tscn` streams it in chunks. Per-component status is in [COVERAGE](docs/COVERAGE.md#default-library-defaultspecjson).
+
 ## Panel path
 
 ![A recorded model answer streaming KPI cards, a chart and a table into ordinary Godot Control nodes, statement by statement, beside the X-ray stream view](docs/panel.gif)
 
-In the bundled Live 2D example a recorded model answer streams the default library's `Card`, `Grid`, `Chart`, and `Table` into ordinary `Control` nodes, one statement at a time; the X-ray on the left shows the raw OpenUI Lang as it arrives. (The recording is untimed, so the GIF replays it at a fixed token rate.)
+In the bundled Live 2D example a recorded model answer streams Intelligent UI's `Card`, `Grid`, `Chart`, and `Table` into ordinary `Control` nodes, one statement at a time; the X-ray on the left shows the raw OpenUI Lang as it arrives. (The recording is untimed, so the GIF replays it at a fixed token rate.)
 
 ## Demo controls
 
@@ -190,6 +196,7 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
 | Panel stream fuzz | 14,560 streams, 0 mismatches; 1,870 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
 | World stream fuzz | 800 streams, 0 mismatches across 10 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
+| OpenUI default library | 82/82 components render native Controls (76 full, 6 partial); 6/6 upstream examples; 28 random-chunk streams match the one-shot parse | [`tests/default_library_smoke.gd`](tests/default_library_smoke.gd) · [coverage](docs/COVERAGE.md#default-library-defaultspecjson) |
 | Live adventure evaluation | 30 capped live calls: the first 6 exposed a no-root prompt bug (fixed); the last 24 were 24/24 usable; the final 3, after the prompt-echo fix, were 3/3 usable with 0 copy matches and an 872 ms median first object | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
 
 ## Docs

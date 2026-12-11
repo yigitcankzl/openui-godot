@@ -14,6 +14,17 @@ static func is_valid(value: Variant, rules: Dictionary) -> bool:
 	return true
 
 
+## Name of the first rule that value breaks ("required", "email", "minLength", ...), or "" when it passes.
+static func first_failure(value: Variant, rules: Dictionary) -> String:
+	for name in rules:
+		var argument: Variant = rules[name]
+		if argument == null or (argument is bool and not argument):
+			continue
+		if not _passes(str(name), value, argument):
+			return str(name)
+	return ""
+
+
 static func _passes(rule: String, value: Variant, argument: Variant) -> bool:
 	if rule == "required":
 		return not _empty(value)
