@@ -1,14 +1,11 @@
-root = Col([
-  Title("CITY ADVISOR", "lg"),
-  DialogueLine("Planner", "The district has momentum. Let's choose the next structure."),
-  Row([Badge("CASH " + city.cash, "warning"), Badge("SELECTED " + city.selected_index, "info"), Text("Builder link is live", "sm", "muted")], 2),
-  Card([Title("SMALL HOUSE A", "md"), Text("Compact housing to fill a quiet block.", "sm"), Text("50 cash", "sm", "muted"), Button("SELECT HOUSE", Action([@Run(selectHouse), @Run(city)]), "solid", "primary", "md", "house", false, true)], "soft", 8, 10),
-  Card([Title("ROAD WITH LIGHTS", "md"), Text("Connect homes with a lit avenue.", "sm"), Text("25 cash", "sm", "muted"), Button("SELECT ROAD", Action([@Run(selectRoad), @Run(city)]), "outline", "primary", "md", "road", false, true)], "soft", 8, 10),
-  Card([Title("GARAGE", "md"), Text("Service lot for delivery traffic.", "sm"), Text("90 cash", "sm", "muted"), Button("SELECT GARAGE", Action([@Run(selectGarage), @Run(city)]), "outline", "primary", "md", "tool", false, true)], "soft", 8, 10),
-  Text("Select updates the real in-world builder preview instantly.", "sm", "muted")
-])
+root = Col([head, planner, pickHouse, pickGarage, pickPark], 3)
+head = Row([Title("City Advisor", "xl"), Badge("$" + city.cash, "warning")], 2, "center")
+planner = DialogueLine("Planner", "Three empty lots downtown. Here is what fits your budget:")
+pickHouse = Card([Grid([Image(city.thumbs.building_small_b, "Small house B", 1.15, "md", "contain"), Col([Title("Corner Homes", "lg"), Text("Plaza by the fountain", "md", "muted"), Row([Badge("$" + city.prices.building_small_b, "warning"), Button("Build", Action([@Run(buildHouse), @Run(city)]), "solid", "primary", "md")], 2, "center", "between")], 1)], 2, 0, 3)], "outline", 2, 3)
+pickGarage = Card([Grid([Image(city.thumbs.building_garage, "Garage", 1.15, "md", "contain"), Col([Title("Service Garage", "lg"), Text("West side road", "md", "muted"), Row([Badge("$" + city.prices.building_garage, "warning"), Button("Build", Action([@Run(buildGarage), @Run(city)]), "outline", "primary", "md")], 2, "center", "between")], 1)], 2, 0, 3)], "outline", 2, 3)
+pickPark = Card([Grid([Image(city.thumbs.grass_trees_tall, "Pine park", 1.15, "md", "contain"), Col([Title("Pine Park", "lg"), Text("South lawn", "md", "muted"), Row([Badge("$" + city.prices.grass_trees_tall, "warning"), Button("Build", Action([@Run(buildPark), @Run(city)]), "outline", "primary", "md")], 2, "center", "between")], 1)], 2, 0, 3)], "outline", 2, 3)
 
-city = Query("get_city_state", {}, {cash: 10000, selected_index: 7, structures: []})
-selectHouse = Mutation("select_structure", {index: 7})
-selectRoad = Mutation("select_structure", {index: 2})
-selectGarage = Mutation("select_structure", {index: 11})
+city = Query("get_city_state", {}, {cash: 0, prices: {building_small_b: 60, building_garage: 70, grass_trees_tall: 25}, thumbs: {building_small_b: "res://examples/integrations/Starter-Kit-City-Builder/thumbs/building-small-b.png", building_garage: "res://examples/integrations/Starter-Kit-City-Builder/thumbs/building-garage.png", grass_trees_tall: "res://examples/integrations/Starter-Kit-City-Builder/thumbs/grass-trees-tall.png"}, built: []})
+buildHouse = Mutation("build_structure", {structure: "building-small-b", x: 3, z: 4, rotation: 0})
+buildGarage = Mutation("build_structure", {structure: "building-garage", x: -1, z: 5, rotation: 90})
+buildPark = Mutation("build_structure", {structure: "grass-trees-tall", x: 5, z: 6, rotation: 0})

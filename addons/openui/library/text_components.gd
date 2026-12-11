@@ -63,7 +63,7 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 			var font := SystemFont.new(); font.font_names = ["DejaVu Sans", "Noto Sans"]
 			font.font_weight = {"normal": 400, "medium": 500, "semibold": 600}.get(str(props.get("weight", "normal")), 400)
 			font.font_italic = bool(props.get("italic", false)); styled.add_theme_font_override("font", font)
-		styled.line_through = bool(props.get("lineThrough", false)); styled.max_lines_visible = maxi(0, int(props.get("maxLines", 0))); styled.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		styled.line_through = bool(props.get("lineThrough", false)); styled.max_lines_visible = int(props.get("maxLines", 0)) if int(props.get("maxLines", 0)) > 0 else -1; styled.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if type_name == "Title":
 		control.add_theme_color_override("font_color", palette.faint if palette.preset_name == "tavern_board" else palette.ink)
 		if palette.display_font != null: control.add_theme_font_override("font", palette.display_font)
