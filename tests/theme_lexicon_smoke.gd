@@ -28,10 +28,11 @@ func _run() -> void:
 	var scene := (load("res://examples/adventure/adventure.tscn") as PackedScene).instantiate() as AdventureScene
 	scene.force_replay = true
 	scene.auto_begin = false
+	scene.start_theme = "paper"  # the shipped default is dungeon; this test checks the paper words first
 	root.add_child(scene)
 	await process_frame
 	await process_frame
-	_check(scene.view.current_theme().id == "paper", "adventure should open in paper, got %s" % scene.view.current_theme().id)
+	_check(scene.view.current_theme().id == "paper", "adventure did not open in the requested paper theme, got %s" % scene.view.current_theme().id)
 	_check(scene._gold_label.text == "Gold  0" and scene._hp_label.text.begins_with("Health"), "paper HUD words: %s / %s" % [scene._hp_label.text, scene._gold_label.text])
 	scene.view.set_program(SHOP)
 	await process_frame
@@ -82,7 +83,7 @@ func _run() -> void:
 	for id in ids:
 		var part := scene.view.statement_node(id)
 		_check(part != null and part.visible and part.get_node_or_null("PaperSkin") != null, "%s did not land in paper" % id)
-	print("theme lexicon smoke: %s" % ("OK (paper default, gold/credits HUD and prompts, honest chip, clean fold handoff)" if _failure.is_empty() else "FAIL " + _failure))
+	print("theme lexicon smoke: %s" % ("OK (paper start, gold/credits HUD and prompts, honest chip, clean fold handoff)" if _failure.is_empty() else "FAIL " + _failure))
 	quit(0 if _failure.is_empty() else 1)
 
 
