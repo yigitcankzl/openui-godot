@@ -49,11 +49,11 @@ void fragment() {
 }
 """
 
-const SK := "res://addons/openui/world3d/assets/kaykit_skeletons/"
-const KD := "res://addons/openui/world3d/assets/kaykit_dungeon/"
-const KA := "res://addons/openui/world3d/assets/kaykit_adventurers/items/"
-const HB := "res://addons/openui/world3d/themes/dungeon/scenery/models/halloween/"
-const KDS := "res://addons/openui/world3d/themes/dungeon/scenery/models/dungeon/"
+const SK := "res://addons/openui_world/assets/kaykit_skeletons/"
+const KD := "res://addons/openui_world/assets/kaykit_dungeon/"
+const KA := "res://addons/openui_world/assets/kaykit_adventurers/items/"
+const HB := "res://addons/openui_world/themes/dungeon/scenery/models/halloween/"
+const KDS := "res://addons/openui_world/themes/dungeon/scenery/models/dungeon/"
 
 ## One entry per cut-out. parts: [src, position, yaw degrees, scale, extra rotation]; src is a
 ## res:// scene or "a:<path>" under the asset-staging folder (assets=...). yaw/pitch: the view
@@ -64,7 +64,7 @@ const HEX := "a:paper/kaykit-medieval-hexagon/KayKit-Medieval-Hexagon-Pack-1.0-m
 const NAT := "a:quaternius/stylized-nature-megakit/glTF/"
 const FP := "a:quaternius/fantasy-props-megakit/Exports/glTF/"
 const MV := "a:quaternius/medieval-village-megakit/Medieval Village MegaKit[Standard]/glTF/"
-const DS := "res://addons/openui/world3d/themes/dungeon/scenery/"
+const DS := "res://addons/openui_world/themes/dungeon/scenery/"
 const JOBS := {
 	# ---- enemies: the dungeon theme's KayKit skeletons, same models, same gear
 	"enemy_skeleton_warrior": {"parts": [[SK + "Skeleton_Warrior.glb"]], "equip": true, "anim": "Idle_Combat", "at": 0.4, "yaw": -20.0, "pitch": 6.0},

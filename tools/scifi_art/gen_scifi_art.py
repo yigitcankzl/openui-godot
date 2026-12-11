@@ -13,7 +13,7 @@ import os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "addons/openui/world3d/themes/scifi/textures")
+OUT = os.path.join(ROOT, "addons/openui_world/themes/scifi/textures")
 SS = 4
 WHITE = (255, 255, 255, 255)
 

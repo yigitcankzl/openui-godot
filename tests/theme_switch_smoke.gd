@@ -1,6 +1,6 @@
 extends SceneTree
 
-const THEME := preload("res://addons/openui/world3d/openui_world_theme.gd")
+const THEME := preload("res://addons/openui_world/openui_world_theme.gd")
 
 var _failure := ""
 
@@ -79,7 +79,7 @@ func _check_paper(view: OpenUIWorldView, warden: Node3D, relic: Node3D, before_s
 	_check(_hidden_meshes(warden) == 0, "%d meshes stayed hidden after leaving paper" % _hidden_meshes(warden))
 	_check(view.state_snapshot() == before_state, "round trip changed program state")
 	# Animated round trip: paper folds in (part_transition = "fold"), then folds back out.
-	_check(str(view.current_theme().part_transition) == "flip" and (load("res://addons/openui/world3d/themes/paper/theme.tres") as OpenUIWorldTheme).part_transition == "fold", "paper should fold, dungeon should flip")
+	_check(str(view.current_theme().part_transition) == "flip" and (load("res://addons/openui_world/themes/paper/theme.tres") as OpenUIWorldTheme).part_transition == "fold", "paper should fold, dungeon should flip")
 	view.set_theme("paper", true)
 	await create_timer(view.theme_transition_length() + 0.6).timeout
 	_check(warden.get_node_or_null("PaperSkin") != null and relic.get_node_or_null("PaperSkin") != null, "animated switch did not dress the parts in paper")

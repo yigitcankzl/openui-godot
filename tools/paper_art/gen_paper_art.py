@@ -18,8 +18,8 @@ import random
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "addons/openui/world3d/themes/paper/cutouts")
-FONT_DIR = os.path.join(ROOT, "addons/openui/world3d/themes/paper/fonts")
+OUT = os.path.join(ROOT, "addons/openui_world/themes/paper/cutouts")
+FONT_DIR = os.path.join(ROOT, "addons/openui_world/themes/paper/fonts")
 SS = 3  # supersampling
 
 INK = 0

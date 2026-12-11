@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="OpenUIWorldTheme" load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://addons/openui_world/openui_world_theme.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Minion.glb" id="2_minion"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Mage.glb" id="3_mage"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Rogue.glb" id="4_rogue"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/axe_1handed.gltf" id="5_axe"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/staff.gltf" id="6_staff"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/shield_round_color.gltf" id="7_shield"]
+[ext_resource type="FontFile" path="res://addons/openui_world/themes/ember/fonts/DMSerifDisplay-Regular.ttf" id="8_display"]
+[ext_resource type="FontFile" path="res://addons/openui_world/themes/ember/fonts/Karla.ttf" id="9_body"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_dungeon/bottle_A_labeled_green.gltf.glb" id="10_potion"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/props/helmet.tscn" id="11_helmet"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/axe_1handed.gltf" id="12_axe"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/crossbow_1handed.gltf" id="13_bow"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_dungeon/chest.gltf.glb" id="14_chest"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_dungeon/coin.gltf.glb" id="15_coin"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_dungeon/candle_lit.gltf.glb" id="16_lantern"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/props/relic.tscn" id="17_relic"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/spellbook_closed.gltf" id="18_scroll"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/shield_round_color.gltf" id="19_shield"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/staff.gltf" id="20_staff"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_adventurers/items/sword_1handed.gltf" id="21_sword"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Warrior.glb" id="22_warrior"]
+
+[resource]
+script = ExtResource("1_theme")
+id = "ember"
+display_name = "Ember"
+part_visuals = {
+"Enemy": {"skeleton_mage": ExtResource("3_mage"), "skeleton_minion": ExtResource("2_minion"), "skeleton_rogue": ExtResource("4_rogue"), "skeleton_warrior": ExtResource("22_warrior")},
+"Item": {"axe": ExtResource("12_axe"), "bow": ExtResource("13_bow"), "chest": ExtResource("14_chest"), "coin_purse": ExtResource("15_coin"), "helmet": ExtResource("11_helmet"), "lantern": ExtResource("16_lantern"), "potion": ExtResource("10_potion"), "relic": ExtResource("17_relic"), "scroll": ExtResource("18_scroll"), "shield": ExtResource("19_shield"), "staff": ExtResource("20_staff"), "sword": ExtResource("21_sword")}
+}
+part_fallbacks = {"ChoiceCard": "ember_card", "CoinPile": "ember_coins", "Dice": "ember_die", "Enemy": "ember_figure", "Item": "ember_item", "MapTable": "ember_map", "Note": "ember_note", "PriceTag": "ember_tag", "Prop": "dungeon", "Say": "ember_say"}
+part_styles = {
+"Prop": {"tint": Color(1, 0.62, 0.46, 1)},
+"Enemy": {"base_color": Color(0.25, 0.08, 0.035, 1), "base_rim_color": Color(0.95, 0.28, 0.06, 1), "eye_color": Color(1, 0.72, 0.2, 1), "figure_dark": Color(0.11, 0.025, 0.012, 1), "figure_light": Color(0.82, 0.3, 0.1, 1), "hp_full_color": Color(0.98, 0.38, 0.08, 1), "rune_color": Color(1, 0.64, 0.12, 1), "standee_card": Color(0.36, 0.12, 0.045, 1)},
+"Item": {"display_base": Color(0.2, 0.045, 0.02, 1), "plinth": Color(0.46, 0.12, 0.035, 1)},
+"MapTable": {"paper": Color(0.42, 0.13, 0.045, 1), "paper_dark": Color(0.24, 0.055, 0.02, 1), "ink": Color(0.98, 0.72, 0.36, 1), "water": Color(0.18, 0.13, 0.1, 1)},
+"Prompt": {"gap": 0.08, "ink": Color(1, 0.84, 0.62, 1), "min_lift": 0.16, "plate": Color(0.075, 0.018, 0.008, 0.94), "rule": Color(1, 0.34, 0.08, 0.8), "scale": 0.33},
+"PriceTag": {"ink": Color(1, 0.78, 0.42, 1), "price": Color(1, 0.34, 0.08, 1)}
+}
+palette = {"accent": Color(1, 0.34, 0.08, 1), "bg": Color(0.075, 0.018, 0.008, 1), "danger": Color(0.88, 0.1, 0.04, 1), "ink": Color(1, 0.84, 0.62, 1), "mat": Color(0.15, 0.035, 0.014, 1), "mat_line": Color(0.47, 0.12, 0.035, 1), "muted": Color(0.69, 0.39, 0.22, 1), "outline": Color(0.47, 0.12, 0.035, 1), "success": Color(0.67, 0.57, 0.18, 1), "surface": Color(0.23, 0.055, 0.018, 1), "table": Color(0.28, 0.075, 0.025, 1), "trim": Color(0.95, 0.3, 0.06, 1)}
+display_font = ExtResource("8_display")
+ui_font = ExtResource("9_body")
+ui_font_bold = ExtResource("9_body")
+key_light_color = Color(1, 0.38, 0.12, 1)
+fill_light_color = Color(0.3, 0.08, 0.035, 1)
+key_light_energy = 1.8
+fill_light_energy = 0.45

@@ -1,9 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_Mine.gltf" id="1_kbj5h"]
-
-[node name="Item_shield" type="Node3D" unique_id=1838729989]
-metadata/source = "Prop_Mine.gltf"
-
-[node name="Model" type="Node3D" parent="." unique_id=1805734659 instance=ExtResource("1_kbj5h")]
-transform = Transform3D(0.4244222, 0, 0.24504028, 0, 0.49008057, 0, -0.24504028, 0, 0.4244222, 0.052515432, 0.00078813266, -1.0728836e-06)

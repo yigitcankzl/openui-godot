@@ -10,8 +10,8 @@ extends SceneTree
 ## contributor can swap one file. Run from the repo root (after an import pass):
 ##   $GODOT --headless --path . -s tools/scifi_art/build_scifi_models.gd
 
-const SRC := "res://addons/openui/world3d/themes/scifi/models/"
-const OUT := "res://addons/openui/world3d/themes/scifi/props/"
+const SRC := "res://addons/openui_world/themes/scifi/models/"
+const OUT := "res://addons/openui_world/themes/scifi/props/"
 
 ## key -> [model, height (m, part units), max footprint width, yaw degrees, lift, idle clip,
 ## projection colour: each kind its own shade of the hostile amber]

@@ -2,16 +2,22 @@
 
 Do not submit automatically. This file is only a checklist for manual entry.
 
+The project ships as two Asset Library entries: the core renderer and an optional 3D world addon that depends on it.
+
 ## Required fields
 
-- **Title**: `OpenUI for Godot`
-- **Category**: `Tools` (Editor Plugins)
-- **Godot version**: `4.7`
-- **License**: `MIT`
-- **Repository URL**: `REPLACE_WITH_PUBLIC_REPO_URL`
-- **Icon**: `REPLACE_WITH_128x128_ICON_PATH` (PNG recommended by Asset Library)
+| Field | Core | World |
+|---|---|---|
+| **Title** | `OpenUI for Godot` | `OpenUI for Godot: World` |
+| **Category** | `Tools` (Editor Plugins) | `3D Tools` |
+| **Godot version** | `4.7` | `4.7` |
+| **License** | `MIT` | `MIT` (bundled third-party assets are CC0 / SIL OFL, see `addons/openui_world/assets/CREDITS.md`) |
+| **Repository URL** | `REPLACE_WITH_PUBLIC_REPO_URL` | same repository |
+| **Icon** | `REPLACE_WITH_128x128_ICON_PATH` (PNG recommended by Asset Library) | same |
 
-## Package to upload
+In the World entry's description, say that it requires `OpenUI for Godot` (`addons/openui`).
+
+## Packages to upload
 
 Run:
 
@@ -19,6 +25,9 @@ Run:
 tools/package_addon.sh
 ```
 
-Upload the generated file in `dist/`, for example:
+It writes both packages to `dist/`, for example:
 
-`dist/openui-godot-addon-0.2.0.zip`
+- `dist/openui-godot-addon-0.2.0.zip`: `addons/openui` only (core, UI).
+- `dist/openui-godot-world-addon-0.2.0.zip`: `addons/openui_world` only (3D world, themes, assets).
+
+`tools/verify_blank_project.sh` unpacks them into a blank project and checks the core alone, then core + world.

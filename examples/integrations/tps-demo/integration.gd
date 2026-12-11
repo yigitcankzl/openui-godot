@@ -307,7 +307,7 @@ func _stage_camera() -> void:
 
 func _run_demo() -> void:
 	_stage_camera()
-	await director.wait(0.4)
+	await director.lead_in()
 	await _stream_upgrade()
 	await director.wait(0.5)
 	await director.capture("OPENUI_SHOT_BEFORE")

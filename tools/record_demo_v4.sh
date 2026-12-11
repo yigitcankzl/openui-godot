@@ -16,7 +16,7 @@ source tools/env.sh
 SOURCE="${1:-replay}"
 WORK="${WORK:-/tmp/openui_demo_v4}"
 BAKED="res://baked/part_inspector_dungeon.tscn"
-FONT="$ROOT/addons/openui/world3d/themes/paper/fonts/Karla.ttf"
+FONT="$ROOT/addons/openui_world/themes/paper/fonts/Karla.ttf"
 mkdir -p "$WORK" video
 LIMIT=(systemd-run --user --scope --quiet -p CPUQuota=400% -p MemoryMax=5G nice -n 10)
 "${LIMIT[@]}" true 2>/dev/null || LIMIT=(nice -n 10)
