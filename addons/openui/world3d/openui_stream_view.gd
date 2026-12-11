@@ -207,6 +207,8 @@ static func _kind_of(type_name: String) -> String:
 ## Theme skins count; meshes a skin hid through render layers do not.
 static func part_screen_rect(part: Node3D, camera: Camera3D) -> Rect2:
 	if part == null or camera == null or not part.is_visible_in_tree(): return Rect2()
+	# a Window lives on the screen, not in the scene
+	if part.has_method("screen_rect"): return part.call("screen_rect")
 	var have := false
 	var lo := Vector2.ZERO
 	var hi := Vector2.ZERO
@@ -257,7 +259,7 @@ static func scene_part_rects(world_view: Node, camera: Camera3D) -> Dictionary:
 		if not is_instance_valid(nodes[key]): continue
 		var part := nodes[key] as Node3D
 		if part == null: continue
-		if FRAME_TYPES.has(str(part.get_meta("openui_type", ""))): continue
+		if FRAME_TYPES.has(str(part.get_meta("openui_type", ""))) or part.has_method("screen_rect"): continue
 		var rect := part_screen_rect(part, camera)
 		if rect.size.x > 0.0 and rect.size.y > 0.0: out[str(key)] = rect
 	return out
@@ -299,7 +301,8 @@ func _on_statement_completed(id: String) -> void:
 	_cache_valid = false
 	if not _shown: return
 	var part: Node3D = view.call("statement_node", id) as Node3D if view != null and view.has_method("statement_node") else null
-	if part != null and is_instance_valid(part) and not FRAME_TYPES.has(str(part.get_meta("openui_type", ""))):
+	# a Window is its own on-screen marker; a line across the scene to it would only add clutter
+	if part != null and is_instance_valid(part) and not FRAME_TYPES.has(str(part.get_meta("openui_type", ""))) and not part.has_method("screen_rect"):
 		if not _numbers.has(id): _numbers[id] = _numbers.size() + 1
 		_links.append({"id": id, "part": part, "number": int(_numbers[id]), "born": _clock})
 		linked.emit(id, part)
@@ -545,9 +548,14 @@ func _truncate(tokens: Array, width: float) -> Array:
 func _draw_links(s: float) -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null: return
+	# parts hidden behind a docked Window get no link drawn over the window's cards
+	var covers: Array[Rect2] = []
+	for node in (view.get("_nodes") as Dictionary).values() if view != null and view.get("_nodes") is Dictionary else []:
+		if is_instance_valid(node) and (node as Node).has_method("screen_rect"): covers.append((node as Node).call("screen_rect"))
 	for link in _links:
 		var part := link.part as Node3D
 		var target := part_screen_rect(part, camera)
+		if covers.any(func(r: Rect2) -> bool: return r.has_point(target.get_center())): continue
 		if target.size == Vector2.ZERO:
 			if not camera.is_position_behind(part.global_position): target = Rect2(camera.unproject_position(part.global_position), Vector2.ZERO)
 			else: continue

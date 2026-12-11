@@ -40,3 +40,11 @@ func undress_stage(host: Node) -> void:
 func camera_pose(target: String) -> Variant:
 	if not POSES.has(target): return null
 	return (POSES[target] as Dictionary).duplicate()
+
+
+## In-game Windows (shops, quest logs, character sheets) in this world's look: dungeon_window.gd.
+func make_window_frame() -> Control:
+	var script: Variant = style("Window", "script", preload("res://addons/openui/world3d/themes/dungeon/dungeon_window.gd"))
+	var frame: Object = (script as Script).new()
+	frame.call("setup", self)
+	return frame as Control

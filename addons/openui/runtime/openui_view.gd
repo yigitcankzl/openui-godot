@@ -27,6 +27,11 @@ signal component_feedback(kind: String)
 		if is_node_ready(): _apply_theme_preset()
 
 var last_result: Dictionary = {}
+## When set, button and kit action plans go to this Callable (plan, label) instead of running here.
+## A host that owns the program (the world view's Window part) mounts trees with mount_tree() and
+## routes their actions back to itself.
+var action_handler: Callable
+var _mounted_root: Variant = null
 
 var _theme_preset := "default_dark"
 var _source := ""
@@ -153,6 +158,25 @@ func apply_patch(text: String) -> Dictionary:
 	source_changed.emit(_source)
 	_emit_completed(last_result.get("statements", []))
 	return last_result
+
+
+## Renders an already evaluated component tree (a value from another program, e.g. a world
+## Window's children wrapped in a Col) with this view's incremental reconciler. streaming disables
+## actions the same way push() does. No parsing, queries or state happen here.
+func mount_tree(root_value: Variant, streaming := false) -> void:
+	_ensure_ready()
+	# leaving the stream re-applies every control, so buttons disabled while streaming come back
+	var force := _streaming != streaming
+	_streaming = streaming
+	_mounted_root = root_value
+	_reconcile(root_value, true, force)
+
+
+## Re-applies the library's OpenUITheme to every mounted control (after library.ui_theme changed).
+func restyle() -> void:
+	_ensure_library()
+	theme = library.ui_theme.build()
+	_reconcile(_mounted_root if _program == null else last_result.get("root"), true, true)
 
 
 func reset() -> void:
@@ -541,7 +565,9 @@ func _on_button(control: Control) -> void:
 	var plan: Variant = props.get("action")
 	var label := str(props.get("label", ""))
 	var form_name := str(control.get_meta("openui_form_name", ""))
-	if plan is Dictionary and plan.has("actions"):
+	if action_handler.is_valid():
+		action_handler.call(plan, label)
+	elif plan is Dictionary and plan.has("actions"):
 		_run_actions(plan.actions, 0, label, form_name)
 	else:
 		_emit_assistant(label, null, false, form_name)
@@ -557,7 +583,8 @@ func _on_bound_value(value: Variant, control: Control) -> void:
 func _on_plan(plan: Variant, label: String, control: Control) -> void:
 	if _streaming: return
 	var form_name := str(control.get_meta("openui_form_name", ""))
-	if plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label, form_name)
+	if action_handler.is_valid(): action_handler.call(plan, label)
+	elif plan is Dictionary and plan.has("actions"): _run_actions(plan.actions, 0, label, form_name)
 	else: _emit_assistant(label, null, false, form_name)
 
 

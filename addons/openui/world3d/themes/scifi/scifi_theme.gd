@@ -208,3 +208,11 @@ func camera_pose(target: String) -> Dictionary:
 		"yaw": 0.0,
 		"fov": camera_fov,
 	}
+
+
+## In-game Windows (shops, quest logs, character sheets) in this world's look: scifi_window.gd.
+func make_window_frame() -> Control:
+	var script: Variant = style("Window", "script", preload("res://addons/openui/world3d/themes/scifi/scifi_window.gd"))
+	var frame: Object = (script as Script).new()
+	frame.call("setup", self)
+	return frame as Control

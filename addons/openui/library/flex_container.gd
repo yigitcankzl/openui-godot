@@ -84,9 +84,10 @@ func _layout_horizontal(children: Array[Control], inner: Rect2) -> void:
 		var free := maxf(0.0, inner.size.x - used)
 		var x := inner.position.x
 		var between := separation
-		if justify == "center": x += free * 0.5
-		elif justify == "end": x += free
-		elif justify == "between" and current.size() > 1: between += free / float(current.size() - 1)
+		# free space goes to expanding children first; justify only spreads what is left
+		if justify == "center" and expand_count == 0: x += free * 0.5
+		elif justify == "end" and expand_count == 0: x += free
+		elif justify == "between" and current.size() > 1 and expand_count == 0: between += free / float(current.size() - 1)
 		for child in current:
 			var minimum: Vector2 = child.get_combined_minimum_size()
 			var width: float = minimum.x + (free / expand_count if expand_count > 0 and child.size_flags_horizontal & Control.SIZE_EXPAND else 0.0)

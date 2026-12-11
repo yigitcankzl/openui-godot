@@ -88,6 +88,16 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 - `Prompt` (the `[E] …` interaction prompt): `plate` (a Color puts the prompt on a printed strip), `ink`, `rule`, `scale` (prompt size for the theme's camera distance; the dungeon's closer camera uses 0.6), `min_lift` and `gap` (metres the prompt floats above the part; defaults 0.3 and 0.14, the dungeon 0.12 and 0.05 so it sits just over the ware, in front of the table and out of the depth-of-field blur).
 - `Stream`: `script` (the theme's `OpenUIStreamView` subclass).
 
+### In-game windows (`Window`)
+
+`Window(title, children, subtitle?, side?)` is a world part (`parts/window.gd`) that docks a 2D panel beside the 3D scene. Its children are standard OpenUI components rendered by an `OpenUIView` into native Controls, laid out in a 720p reference frame and scaled with the viewport.
+
+- `OpenUIWorldTheme.make_window_frame()` returns the frame: an `OpenUIWindowFrame` (a `Control` that draws behind the content). The skin themes set `part_styles.Window.script` to `paper_window.gd`, `scifi_window.gd` or `dungeon_window.gd`; a data-only theme gets the base frame coloured from its palette and fonts.
+- Frame hooks: `_setup_style()` (width, padding, title and kicker fonts and sizes, colours), `_draw_frame(rect)`, `draw_header_rule(y)`, `panel_theme()` (the `OpenUITheme` the components use), `open_motion(content)`, `reveal_motion(control)` (a card arriving while the answer streams) and `changed_motion(control)`.
+- `OpenUITheme.styles` lets a theme restyle the standard components without new code paths: StyleBoxes `panel`, `panel_soft`, `button`, `badge`, `divider`; colours `button_ink`, `chart_grid`, `chart_ink`; `badge_mode` (`"dark"`, `"stamp"` or `"glow"`) and `tint_icons`. An empty `styles` keeps the default panel look.
+- A `Button` with an action emits the window's `activated` event, which the world view runs like any part's action plan. Buttons do nothing while the answer is still streaming.
+- Shots: `tools/shoot_gameui.gd -- theme=<id> shop mid buy character switch` (under xvfb) and `python3 tools/gameui_sheet.py <shots> <out.jpg>` for the contact sheet; `tests/gameui_window_smoke.gd` covers the themes, Y and Buy.
+
 ### Scenery (`Prop`)
 
 `Prop(key, label?, anchor?)` sets the place: 1–4 pieces of scenery around the action. The key is a fixed vocabulary of 20 words (`bridge`, `tree`, `pine`, `rock`, `tower`, `gate`, `wall_ruin`, `house`, `tent`, `campfire`, `statue`, `well`, `crystal`, `portal`, `cart`, `barrel`, `crate`, `banner`, `signpost`, `river`; the list and each key's size live in `parts/prop.gd`). A prop never acts: clicking it opens the inspector and sends nothing to the model.
