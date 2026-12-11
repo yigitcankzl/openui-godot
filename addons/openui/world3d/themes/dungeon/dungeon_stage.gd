@@ -95,6 +95,7 @@ func _rug() -> void:
 ## half-unrolled map tucked under it, scrolls, a tankard and a few coins.
 func _gm_end() -> void:
 	var gm := _group("GameMasterCorner", Vector3(-1.38, RAIL, -0.2))
+	_keep_clear(gm, Vector2(0.2, 0.18))
 	_book(gm, Vector3(0.0, 0.0, 0.0), Vector3(0.3, 0.05, 0.22), Color("4a1c16"), 0.12)
 	_book(gm, Vector3(0.01, 0.05, 0.0), Vector3(0.26, 0.045, 0.19), Color("1f2d26"), -0.1)
 	_book(gm, Vector3(-0.01, 0.095, 0.01), Vector3(0.22, 0.035, 0.16), Color("2a2238"), 0.2)
@@ -111,6 +112,7 @@ func _gm_end() -> void:
 ## The other end (back right): a wooden dice tower with its tray, a dice bag and spare dice.
 func _dice_end() -> void:
 	var tower := _group("DiceTower", Vector3(1.48, RAIL, -0.16))
+	_keep_clear(tower, Vector2(0.16, 0.2))
 	tower.rotation.y = -0.35
 	var wood := _mat("tower_wood", Color("5a3a24"), 0.7)
 	var dark := _mat("tower_dark", Color("2a1a10"), 0.8)
@@ -200,6 +202,14 @@ func _lights() -> void:
 
 
 # ------------------------------------------------------------------ pieces
+
+## Program scenery (Prop parts) keeps off a dressed corner and the strip in front of it, so
+## a tall miniature never stands in front of the dice tower or the candles (OpenUISceneryLayout).
+func _keep_clear(node: Node3D, half: Vector2) -> void:
+	node.add_to_group("openui_scenery_keepout")
+	node.set_meta("openui_keepout", half)
+	node.set_meta("openui_keepout_reach", 0.3)
+
 
 func _group(group_name: String, at: Vector3) -> Node3D:
 	var node := Node3D.new()
