@@ -138,23 +138,28 @@ static func chamfer_box(fill: Color, line: Color, cut: int, width := 1) -> Style
 	return box
 
 
-## Model thumbnail for the part inspector: the same hologram (enemies) or solid ware (items)
-## the table projects, at rest and fully materialized.
+## Model thumbnail for the part inspector: the same hologram (enemies, scenery) or solid ware
+## (items) the table projects, at rest and fully materialized.
 func thumbnail_subject(part_type: String, key: String) -> Node3D:
-	var mesh := visual(part_type, key) as Mesh
-	if mesh == null: return null
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
+	var res := visual(part_type, key)
+	var node: Node3D
+	if res is PackedScene:
+		node = (res as PackedScene).instantiate() as Node3D
+	elif res is Mesh:
+		node = MeshInstance3D.new()
+		(node as MeshInstance3D).mesh = res
+	else:
+		return null
 	if part_type == "Enemy" or part_type == "Prop":
 		# the table's hologram is additive, which a transparent thumbnail cannot keep: the same
-		# faceted fresnel and scanlines, written with alpha instead
+		# fresnel and scanlines, written with alpha instead
 		if _thumb_shader == null:
 			_thumb_shader = Shader.new()
 			_thumb_shader.code = THUMB_HOLO
 		var mat := ShaderMaterial.new()
 		mat.shader = _thumb_shader
 		mat.set_shader_parameter("tint", color("danger") if part_type == "Enemy" else color("terrain", color("ink")))
-		node.material_override = mat
+		KIT.project_model(node, mat)
 	return node
 
 
@@ -166,7 +171,7 @@ uniform vec4 tint : source_color;
 varying vec3 world_pos;
 void vertex() { world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 n = normalize(NORMAL);
 	float facing = abs(dot(n, VIEW));
 	float fres = pow(1.0 - facing, 2.0);
 	float scan = smoothstep(0.5, 1.0, sin(world_pos.y * 40.0 * 6.2832) * 0.5 + 0.5);

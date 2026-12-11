@@ -5,6 +5,7 @@ extends RefCounted
 ## Everything is created in code so a theme switch never touches a .tscn.
 
 const HOLO_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo.gdshader")
+const HOLO_DEPTH_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo_depth.gdshader")
 const PANEL_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo_panel.gdshader")
 const GRID_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/holo_grid.gdshader")
 const BEAM_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/beam.gdshader")
@@ -53,11 +54,40 @@ static func holo(tint: Color, intensity := 1.0, body := 0.16) -> ShaderMaterial:
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("edge_tint", tint.lerp(Color.WHITE, 0.75))
 	mat.set_shader_parameter("intensity", intensity)
+	mat.set_meta("rest_intensity", intensity)
 	mat.set_shader_parameter("body", body)
 	# tweened uniforms must exist on the material before a Tween can animate them
 	mat.set_shader_parameter("reveal", 1.0)
 	mat.set_shader_parameter("glitch", 0.0)
 	return mat
+
+
+## A real model's projection reads as one shell, not an X-ray of every overlapping part: a
+## depth-only pass goes first (this material, used as the override) and `lit` (a holo()
+## material, smooth-normalled and key-lit here) follows as its next_pass. Keep the two in step
+## with sync_holo() while a tween drives the lit pass.
+static func holo_solid(lit: ShaderMaterial, world_space := false) -> ShaderMaterial:
+	lit.set_shader_parameter("smooth_normals", 0.85)
+	lit.set_shader_parameter("key_light", 1.0)
+	lit.set_shader_parameter("world_reveal", world_space)
+	lit.render_priority = 0
+	var depth := ShaderMaterial.new()
+	depth.shader = HOLO_DEPTH_SHADER
+	depth.render_priority = -1
+	depth.next_pass = lit
+	sync_holo(depth)
+	return depth
+
+
+const HOLO_SYNCED := ["reveal", "reveal_bottom", "reveal_top", "world_reveal", "glitch"]
+
+
+static func sync_holo(depth: ShaderMaterial) -> void:
+	var lit := depth.next_pass as ShaderMaterial
+	if lit == null: return
+	for key in HOLO_SYNCED:
+		var value: Variant = lit.get_shader_parameter(key)
+		if value != null: depth.set_shader_parameter(key, value)
 
 
 static func panel(size: Vector2, tint: Color, options := {}) -> ShaderMaterial:
@@ -280,6 +310,34 @@ static func merge(pieces: Array) -> ArrayMesh:
 static func cached(key: String, builder: Callable) -> ArrayMesh:
 	if not _meshes.has(key): _meshes[key] = builder.call()
 	return _meshes[key]
+
+
+## A textured model keeps its surface in the projection: the lit pass samples the model's own
+## base colour, normal and emission maps (the first textured surface's). Call before
+## project_model() replaces the model's materials.
+static func holo_detail(lit: ShaderMaterial, model: Node, amount := 1.0) -> void:
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null: continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(s) as StandardMaterial3D
+			if mat == null or mat.albedo_texture == null: continue
+			lit.set_shader_parameter("detail", amount)
+			lit.set_shader_parameter("detail_albedo", mat.albedo_texture)
+			if mat.normal_enabled and mat.normal_texture != null:
+				lit.set_shader_parameter("detail_normal", mat.normal_texture)
+				lit.set_shader_parameter("has_normal_map", true)
+			if mat.emission_enabled and mat.emission_texture != null:
+				lit.set_shader_parameter("detail_glow", mat.emission_texture)
+			return
+
+
+## Every mesh of an instanced model drawn with one projection material, casting no shadow.
+static func project_model(model: Node, mat: Material) -> void:
+	for node in model.find_children("*", "MeshInstance3D", true, false) + ([model] if model is MeshInstance3D else []):
+		var mi := node as MeshInstance3D
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func mesh_node(mesh: Mesh, mat: Material, at := Vector3.ZERO) -> MeshInstance3D:

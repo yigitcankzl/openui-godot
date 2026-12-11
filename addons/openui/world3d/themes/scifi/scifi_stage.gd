@@ -237,9 +237,9 @@ func _deck_material() -> ShaderMaterial:
 	mat.set_shader_parameter("minor", 0.5)
 	mat.set_shader_parameter("major", 2.0)
 	mat.set_shader_parameter("minor_alpha", 0.0)
-	mat.set_shader_parameter("major_alpha", 0.035)
+	mat.set_shader_parameter("major_alpha", 0.07)
 	mat.set_shader_parameter("hex", 0.9)
-	mat.set_shader_parameter("hex_alpha", 0.012)
+	mat.set_shader_parameter("hex_alpha", 0.03)
 	mat.set_shader_parameter("rings", 0.0)
 	mat.set_shader_parameter("sweep", 0.0)
 	return mat
@@ -325,7 +325,15 @@ func _deck_stations(cyan: Color) -> void:
 		_set.add_child(station)
 		# local -z faces the table
 		station.look_at(hub, Vector3.UP)
-		_station_part(station, KIT.box(Vector3(length + 0.02, 2.6, 0.14)), wall_mat, Vector3(0, 1.3, 0.07))
+		# the bulkhead itself: a MegaKit wall panel (CC0), the box only if the model is missing
+		var panel := DRESSING._model("WallAstra_Straight")
+		if panel != null:
+			panel.rotation.y = PI * 0.5
+			panel.scale = Vector3(0.35, 2.6 / 3.0, (length + 0.02) / 4.0)
+			panel.position = Vector3(0, 0, 0.2)
+			station.add_child(panel)
+		else:
+			_station_part(station, KIT.box(Vector3(length + 0.02, 2.6, 0.14)), wall_mat, Vector3(0, 1.3, 0.07))
 		_station_part(station, KIT.box(Vector3(length, 0.02, 0.02)), line, Vector3(0, 1.62, -0.01), false)
 		_station_part(station, KIT.box(Vector3(0.02, 2.6, 0.02)), seam, Vector3(length * 0.5, 1.3, -0.01), false)
 		# a recessed wall screen above the desk
@@ -401,6 +409,16 @@ func _lights(cyan: Color) -> void:
 	rim.position = Vector3(1.8, 2.6, -2.4)
 	_set.add_child(rim)
 	rim.look_at_from_position(rim.position, Vector3(0, TABLE_TOP + 0.3, 0.4))
+	# a cool overhead fill so the table's body and the deck round it read, not just the glass
+	var fill := OmniLight3D.new()
+	fill.name = "ScifiOverhead"
+	fill.light_color = Color(0.7, 0.82, 1.0)
+	fill.light_energy = 1.4
+	fill.light_specular = 0.2
+	fill.omni_range = 5.5
+	fill.omni_attenuation = 1.1
+	fill.position = TABLE_CENTER + Vector3(0, 3.2, -0.6)
+	_set.add_child(fill)
 
 
 # ------------------------------------------------------------------ anchors + camera

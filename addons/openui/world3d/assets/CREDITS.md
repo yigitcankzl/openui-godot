@@ -25,7 +25,7 @@ All CC0 1.0, renamed by what they do (`tick`, `complete`, `spawn`, `roll`, `swit
 
 ## Sci-fi theme (`themes/scifi/`)
 
-- `themes/scifi/scenery_models/` — base module, tall structure, rocks, cargo and space truck from KayKit Space Base Bits 1.0 by Kay Lousberg, CC0 1.0 (`LICENSE.txt` beside them), baked into hologram meshes `props/prop_<key>.res` with the dungeon scenery by `tools/scifi_art/bake_scifi_props.gd`.
+- `themes/scifi/models/` and `props/prop_<key>.res` — Quaternius (Sci-Fi Essentials Kit, Modular Sci-Fi MegaKit, Ultimate Space Kit, poly.pizza models), KayKit Space Base Bits and Kenney Space Kit, all CC0 1.0; see `themes/scifi/assets/CREDITS.md`.
 
 ## Paper theme (`themes/paper/`)
 

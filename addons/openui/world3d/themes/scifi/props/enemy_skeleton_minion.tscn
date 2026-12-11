@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Enemy_EyeDrone.gltf" id="1_1du8b"]
+
+[node name="Enemy_skeleton_minion" type="Node3D" unique_id=633131050]
+metadata/idle = "Idle"
+metadata/projection = Color(1, 0.76, 0.3, 1)
+metadata/height = 0.68
+metadata/source = "Enemy_EyeDrone.gltf"
+
+[node name="Model" type="Node3D" parent="." unique_id=770725499 instance=ExtResource("1_1du8b")]
+transform = Transform3D(0.4300928, 0, 0, 0, 0.4300928, 0, 0, 0, 0.4300928, 0.0013903677, 0.46612972, 0.022872522)

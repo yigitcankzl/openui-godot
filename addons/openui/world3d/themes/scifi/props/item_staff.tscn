@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Gun_Revolver.gltf" id="1_s0rcu"]
+
+[node name="Item_staff" type="Node3D" unique_id=1370252140]
+metadata/source = "Gun_Revolver.gltf"
+
+[node name="Model" type="Node3D" parent="." unique_id=1185754759 instance=ExtResource("1_s0rcu")]
+transform = Transform3D(0.8669564, 0, 0, 0, 0.8669564, 0, 0, 0, 0.8669564, 0.16203465, 0.09869667, 3.7252903e-09)

@@ -7,7 +7,7 @@ extends Node3D
 ## statement completes. Leaving the theme (release_node) scans it back out and restores the part.
 ##
 ## Colour grammar: cyan = the table's own data, ice white = lettering, amber = hostile or
-## warning. Solid low-poly is reserved for things you can pick up (wares, credits, the die).
+## warning. Solid models are reserved for things you can pick up (wares, credits, the die).
 
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
 const MODELS := preload("res://addons/openui/world3d/themes/scifi/scifi_models.gd")
@@ -43,8 +43,15 @@ var _beams: Array[MeshInstance3D] = []
 # enemy
 var _hp := -1
 var _dead := false
-var _figure: MeshInstance3D
+var _figure: Node3D
 var _figure_mat: ShaderMaterial
+## depth-only first pass of a real model's projection (KIT.holo_solid); follows _figure_mat
+var _figure_depth: ShaderMaterial
+## a rigged figure reveals in world height: its feet (holder) and height before the part scale
+var _figure_world_height := 0.0
+## per-surface projection passes of an untextured model (depth materials; their lit next_pass
+## follows _figure_mat)
+var _figure_surfaces: Array[ShaderMaterial] = []
 var _figure_holder: Node3D
 var _emitter_node: Node3D
 var _plate_mat: ShaderMaterial
@@ -151,6 +158,7 @@ func _process(delta: float) -> void:
 	if part.get_meta("openui_theme_applied", theme) != theme:
 		release(false)
 		return
+	_sync_projection()
 	if _leaving: return
 	_scan_clock += delta
 	if _scan_clock > 0.25:
@@ -185,7 +193,7 @@ func _update_focus() -> void:
 	if _card_mat != null:
 		_card_mat.set_shader_parameter("glow", 2.8 if focused else 1.6)
 		_card_mat.set_shader_parameter("line", KIT.ice(theme) if focused else KIT.cyan(theme))
-	if _figure_mat != null: _figure_mat.set_shader_parameter("intensity", 1.35 if focused else 1.0)
+	if _figure_mat != null: _figure_mat.set_shader_parameter("intensity", float(_figure_mat.get_meta("rest_intensity", 1.0)) * (1.35 if focused else 1.0))
 
 
 ## Duck-typed: a host's part inspector (the adventure's `_edit_overlay.inspector`) open on this part.
@@ -397,6 +405,9 @@ func _rebuild(props: Dictionary) -> void:
 	_beams.clear()
 	_figure = null
 	_figure_mat = null
+	_figure_depth = null
+	_figure_world_height = 0.0
+	_figure_surfaces.clear()
 	_figure_holder = null
 	_emitter_node = null
 	_plate_mat = null
@@ -485,17 +496,29 @@ func _build_enemy(props: Dictionary) -> void:
 	_figure_holder.name = "Projection"
 	_root.add_child(_figure_holder)
 	var height := 0.9 * scale_value
-	var mesh := _visual("Enemy", model) as Mesh
-	if mesh != null:
-		var natural := maxf(mesh.get_aabb().end.y, 0.3)
+	var scene := _visual("Enemy", model) as PackedScene
+	if scene != null:
+		var figure := scene.instantiate() as Node3D
+		var natural := maxf(float(figure.get_meta("height", 1.0)), 0.3)
+		# each kind projects in its own shade of the hostile colour, unless the program tints it
+		if figure.get_meta("projection", null) is Color and str(props.get("tint", "")).strip_edges().is_empty():
+			projection = figure.get_meta("projection")
 		height = natural * scale_value
 		_emitter_node = _emitter(_root, 0.26 * clampf(scale_value, 0.7, 1.4), projection, height * 0.9)
-		_figure_mat = KIT.holo(projection, 0.48, 0.035)
-		_figure_mat.set_shader_parameter("reveal_top", natural * 1.02)
-		_figure = KIT.mesh_node(mesh, _figure_mat)
-		_figure.scale = Vector3.ONE * scale_value
-		_figure.position.y = 0.05
-		_figure_holder.add_child(_figure)
+		_figure_mat = KIT.holo(projection, 0.5, 0.2)
+		_figure_mat.set_shader_parameter("scan_density", 46.0)
+		_figure_mat.set_shader_parameter("scan_strength", 0.1)
+		_figure_mat.set_shader_parameter("fresnel_power", 1.8)
+		_figure_depth = KIT.holo_solid(_figure_mat, true)
+		_figure_world_height = natural * 1.04
+		KIT.holo_detail(_figure_mat, figure)
+		_project_figure(figure)
+		figure.name = "Figure"
+		figure.scale = Vector3.ONE * scale_value
+		figure.position.y = 0.05
+		_figure_holder.add_child(figure)
+		_figure = figure
+		_loop_idle(figure)
 		_reveal(_figure_mat, [], false)
 	else:
 		_emitter_node = _emitter(_root, 0.26, projection, 0.0)
@@ -526,7 +549,7 @@ func _build_enemy(props: Dictionary) -> void:
 		_level_chip = chip.mat
 	_plate_title.position = Vector3(-plate_w * 0.5 + 0.03, 0.19, 0.002)
 	holder.add_child(_plate_title)
-	var cls := "HOSTILE · " + (str(MODELS.CLASS_NAMES.get(figure_id, "CONTACT")) if mesh != null else "UNVERIFIED")
+	var cls := "HOSTILE · " + (str(MODELS.CLASS_NAMES.get(figure_id, "CONTACT")) if scene != null else "UNVERIFIED")
 	_plate_status = KIT.label(cls, 30, 0.0013, KIT.font(theme, false), hostile)
 	_plate_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_plate_status.position = Vector3(-plate_w * 0.5 + 0.03, 0.127, 0.002)
@@ -549,6 +572,61 @@ func _build_enemy(props: Dictionary) -> void:
 		_segments.append(seg)
 	_reveal(plate.mat, [_plate_title, _plate_status, _hp_label] + plate_labels)
 	_hp = -1
+
+
+## A rigged figure keeps breathing on the glass: its idle clip (the scene's "idle" meta) loops,
+## started at a per-part offset so two of the same kind do not move in step.
+func _loop_idle(figure: Node3D) -> void:
+	var player := figure.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var idle := str(figure.get_meta("idle", ""))
+	if player == null or idle.is_empty() or not player.has_animation(idle): return
+	var clip := player.get_animation(idle)
+	clip.loop_mode = Animation.LOOP_LINEAR
+	player.play(idle)
+	player.seek(fmod(_bob_phase, maxf(clip.length, 0.01)), true)
+
+
+## Projects a rigged figure. A textured surface samples its maps (KIT.holo_detail); a flat-colour
+## surface gets its own pass shaded by its colour's lightness, so eyes, visors and trim still
+## read apart from the body.
+func _project_figure(figure: Node3D) -> void:
+	for node in figure.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null: continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(s) as BaseMaterial3D
+			if src == null or src.albedo_texture != null:
+				mi.set_surface_override_material(s, _figure_depth)
+				continue
+			var lit := _figure_mat.duplicate() as ShaderMaterial
+			var c := src.albedo_color
+			lit.set_shader_parameter("surface_lum", c.r * 0.3 + c.g * 0.59 + c.b * 0.11)
+			# eyes, lenses and lamps burn white-hot so a face reads from the high camera
+			if src.emission_enabled or src.resource_name.to_lower().contains("eye"):
+				lit.set_shader_parameter("surface_glow", 1.0)
+			var depth := _figure_depth.duplicate() as ShaderMaterial
+			depth.next_pass = lit
+			mi.set_surface_override_material(s, depth)
+			_figure_surfaces.append(depth)
+
+
+const FIGURE_SYNCED := ["reveal", "reveal_bottom", "reveal_top", "glitch", "intensity", "dim", "tint", "edge_tint"]
+
+
+## Keeps a solid projection's depth pass on the lit pass's reveal and glitch, and a rigged
+## figure's reveal span on its feet and head while it bobs, turns and collapses.
+func _sync_projection() -> void:
+	if _figure_depth == null or _figure_mat == null: return
+	if _figure_world_height > 0.0 and is_instance_valid(_figure) and _figure.is_inside_tree():
+		var bottom := _figure.global_position.y
+		_figure_mat.set_shader_parameter("reveal_bottom", bottom)
+		_figure_mat.set_shader_parameter("reveal_top", bottom + _figure_world_height * _figure.global_transform.basis.y.length())
+	KIT.sync_holo(_figure_depth)
+	for depth in _figure_surfaces:
+		var lit := depth.next_pass as ShaderMaterial
+		for key in FIGURE_SYNCED: lit.set_shader_parameter(key, _figure_mat.get_shader_parameter(key))
+		KIT.sync_holo(depth)
 
 
 ## Scenery: a terrain scan of the place, projected in the table's cool ink (hostiles are amber),
@@ -585,7 +663,8 @@ func _build_prop(props: Dictionary) -> void:
 		_emitter_node = _emitter(_root, clampf(float(shape.get("r", 0.4)) * 0.55, 0.14, 0.5), terrain, 0.0)
 		_figure_mat = KIT.holo(terrain, intensity, float(_knob("body", 0.06)))
 		_figure_mat.set_shader_parameter("reveal_top", top * 1.02)
-		_figure = KIT.mesh_node(mesh, _figure_mat, Vector3(0, 0.04, 0))
+		_figure_depth = KIT.holo_solid(_figure_mat)
+		_figure = KIT.mesh_node(mesh, _figure_depth, Vector3(0, 0.04, 0))
 		_figure.name = "Scan"
 		_figure_holder.add_child(_figure)
 		_reveal(_figure_mat, [], false)
@@ -665,14 +744,23 @@ func _make_reticle(at: Vector3, size: Vector2) -> Sprite3D:
 
 func _build_item(props: Dictionary) -> void:
 	var model := str(props.get("model", props.get("name", ""))).strip_edges().to_lower()
-	var baked := _visual("Item", model) as Mesh
-	var known := baked != null
+	var scene := _visual("Item", model) as PackedScene
+	var known := scene != null
+	if scene == null: scene = _visual("Item", "crate") as PackedScene
 	var tint := _tint(KIT.cyan(theme))
 	_emitter(_root, 0.17, tint, 0.16)
 	_figure_holder = Node3D.new()
 	_figure_holder.name = "Ware"
 	_root.add_child(_figure_holder)
-	_ware = MODELS.ware_node(baked if known else MODELS.ware("crate", theme))
+	if scene != null:
+		_ware = scene.instantiate() as Node3D
+	else:
+		# a data-only subclass without wares: a plain supply box
+		var box := BoxMesh.new()
+		box.size = Vector3(0.3, 0.28, 0.3)
+		_ware = Node3D.new()
+		_ware.add_child(KIT.mesh_node(box, KIT.solid(KIT.color(theme, "hull", KIT.HULL), 0.55), Vector3(0, 0.14, 0)))
+	_ware.name = "Ware"
 	_ware.position.y = 0.1
 	_ware.rotation.y = _bob_phase
 	_figure_holder.add_child(_ware)

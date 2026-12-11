@@ -8,14 +8,13 @@ extends RefCounted
 ##   - two holo emitters beside the far corners projecting slowly turning holograms (a planet
 ##     with a ring, a station), and two data panels hovering high behind the table
 ##   - a slow radar sweep across the glass
-##   - dark cargo stacks, a gantry, light masts and a service robot standing in the dim deck
-##     behind, caught by the stations' cyan spill as silhouettes
+##   - a cargo bay to either side: crates, shelving, lockers, barrels, a terminal and pipe
+##     columns (CC0 models), lit by cool work lamps
 ## The table's glass, the space straight behind the action and the HUD corners stay clear.
 ## Holograms use the theme's own holo/beam/panel shaders (they already branch for
 ## Compatibility); everything else is StandardMaterial3D.
 
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
-const DIR := "res://addons/openui/world3d/themes/scifi/props/dressing/"
 const READOUT_GROUP := "scifi_rim_readout"
 
 
@@ -27,7 +26,7 @@ static func build(set: Node3D, theme: Resource, center: Vector3, top: float, gla
 	_bezel(set, theme, center, top, glass, body)
 	_emitters(set, theme, center, top, body)
 	_panels(set, theme, center, top, body)
-	_silhouettes(set, theme, center)
+	_bay(set, theme, center)
 
 
 # ------------------------------------------------------------------ bezel
@@ -239,58 +238,70 @@ static func _panels(set: Node3D, theme: Resource, c: Vector3, top: float, body: 
 			bob.tween_property(panel, "position:y", y, 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
-# ------------------------------------------------------------------ the deck behind
+# ------------------------------------------------------------------ the bay behind
 
-## Dark shapes in the dim deck behind the table, kept to the sides so the space straight
-## behind the action stays open. One dark hull paint on all of them: they read as silhouettes
-## against the lit station ring, not as props competing with the table.
-static func _silhouettes(set: Node3D, theme: Resource, c: Vector3) -> void:
-	var steel := KIT.color(theme, "outline", KIT.STEEL)
-	# a lighter hull paint than the table's own steel and a stronger cyan spill, so the shapes
-	# read as cargo, gantries and a robot against the ring rather than as black holes
-	var paint := KIT.solid(steel.lightened(0.12), 0.45, 0.45)
-	var beacon := KIT.emissive(KIT.cyan(theme), 1.8)
-	var deck := Node3D.new()
-	deck.name = "DeckSilhouettes"
-	set.add_child(deck)
-	var specs := [
-		["structure_tall.gltf", Vector3(-3.0, 0, -2.4), 0.4, 0.9, 1.82],
-		["cargo_A_stacked.gltf", Vector3(-2.15, 0, -2.9), 0.2, 0.7, 0.72],
-		["cargo_A_stacked.gltf", Vector3(2.4, 0, -2.6), -0.5, 0.75, 0.77],
-		["lights.gltf", Vector3(-1.75, 0, -3.3), 0.0, 1.6, 1.62],
-		["lights.gltf", Vector3(1.75, 0, -3.3), 0.0, 1.6, 1.62],
-		["robot.obj", Vector3(2.95, 0, -1.7), -0.9, 0.62, 0.94],
-	]
-	for spec in specs:
-		var path := DIR + str(spec[0])
-		var res := load(path) if ResourceLoader.exists(path) else null
-		var node: Node3D
-		if res is PackedScene: node = (res as PackedScene).instantiate() as Node3D
-		elif res is Mesh:
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = res
-			node = mesh
+## The deck to either side of the table is a working bay: cargo, shelving, lockers, barrels,
+## a terminal and pipe columns (Quaternius Sci-Fi Essentials and Modular Sci-Fi MegaKit, CC0),
+## textured and lit by a few cool lamps so the background reads as a real room. They keep to
+## the sides so the space straight behind the action stays open.
+const BAY := [
+	# [model, position from the table centre, yaw degrees, scale]
+	["Prop_Shelves_WideTall", Vector3(-3.25, 0, -2.0), 70.0, 0.62],
+	["Prop_Crate_Large", Vector3(-2.55, 0, -3.0), 15.0, 0.42],
+	["Prop_Locker", Vector3(-3.45, 0, -0.75), 85.0, 0.66],
+	["Prop_Barrel_Large", Vector3(-2.35, 0, -1.65), 0.0, 0.7],
+	["Prop_Barrel_Large", Vector3(-2.05, 0, -1.95), 40.0, 0.7],
+	["Column_Pipes", Vector3(-1.75, 0, -3.65), 0.0, 0.55],
+	["Prop_Crate_Large", Vector3(2.5, 0, -2.9), -15.0, 0.42],
+	["Prop_Computer", Vector3(2.3, 0, -1.6), -60.0, 0.75],
+	["Prop_Barrel1", Vector3(2.85, 0, -1.25), 0.0, 0.62],
+	["Prop_Shelves_WideTall", Vector3(3.3, 0, -0.6), -90.0, 0.62],
+	["Column_Pipes", Vector3(1.75, 0, -3.65), 0.0, 0.55],
+]
+const MODELS_DIR := "res://addons/openui/world3d/themes/scifi/models/"
+
+
+static func _bay(set: Node3D, theme: Resource, c: Vector3) -> void:
+	var bay := Node3D.new()
+	bay.name = "CargoBay"
+	set.add_child(bay)
+	for spec in BAY:
+		var node := _model(str(spec[0]))
 		if node == null: continue
-		node.name = str(spec[0]).get_basename().to_pascal_case()
-		node.position = c + (spec[1] as Vector3) - Vector3(c.x, 0, 0)
-		node.rotation.y = float(spec[2])
+		node.position = Vector3(0, 0, c.z) + (spec[1] as Vector3)
+		node.rotation.y = deg_to_rad(float(spec[2]))
 		node.scale = Vector3.ONE * float(spec[3])
-		deck.add_child(node)
-		for mesh in node.find_children("*", "MeshInstance3D", true, false): (mesh as MeshInstance3D).material_override = paint
-		if node is MeshInstance3D: (node as MeshInstance3D).material_override = paint
-		# a status light on each, so the shapes read against the dark
-		var lamp := _part(deck, KIT.box(Vector3(0.06, 0.02, 0.06)), beacon, node.position + Vector3(0, float(spec[4]), 0), false)
-		lamp.name = "Beacon"
-	# a little cyan spill in front of each side group, so their faces catch the light
-	for x in [-2.4, 2.4]:
+		bay.add_child(node)
+	# cool work lamps over each side, and a little cyan from the table on the nearest pieces
+	for x in [-2.7, 2.7]:
+		var lamp := OmniLight3D.new()
+		lamp.name = "BayLamp"
+		lamp.light_color = Color(0.78, 0.88, 1.0)
+		lamp.light_energy = 2.2
+		lamp.light_specular = 0.5
+		lamp.omni_range = 3.4
+		lamp.omni_attenuation = 1.3
+		lamp.position = Vector3(x, 2.3, c.z - 1.9)
+		bay.add_child(lamp)
 		var spill := OmniLight3D.new()
 		spill.name = "DeckSpill"
 		spill.light_color = KIT.cyan(theme)
-		spill.light_energy = 1.5
-		spill.light_specular = 0.4
-		spill.omni_range = 2.8
-		spill.position = c + Vector3(x, 1.2, -1.7 - c.z)
-		deck.add_child(spill)
+		spill.light_energy = 1.2
+		spill.light_specular = 0.3
+		spill.omni_range = 2.4
+		spill.position = Vector3(x * 0.8, 1.0, c.z - 0.9)
+		bay.add_child(spill)
+
+
+## One bay model, shadows off (the key light only reaches the table).
+static func _model(name: String) -> Node3D:
+	var path := MODELS_DIR + name + ".gltf"
+	if not ResourceLoader.exists(path): return null
+	var node := (load(path) as PackedScene).instantiate() as Node3D
+	node.name = name.to_pascal_case()
+	for mesh in node.find_children("*", "GeometryInstance3D", true, false):
+		(mesh as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
 
 
 static func _part(parent: Node3D, mesh: Mesh, mat: Material, at: Vector3, shadow := true) -> MeshInstance3D:

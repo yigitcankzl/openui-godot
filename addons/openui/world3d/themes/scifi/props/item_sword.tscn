@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://addons/openui/world3d/themes/scifi/models/laserSabel.obj" id="1_5pal2"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6t3tl"]
+resource_name = "glass"
+albedo_color = Color(0.2666667, 0.2666667, 0.2666667, 1)
+metallic = 0.33
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_anfwx"]
+resource_name = "_defaultMat"
+metallic = 0.33
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tjipt"]
+resource_name = "alienPlant"
+albedo_color = Color(0.35, 0.95, 1, 1)
+metallic = 0.33
+emission_enabled = true
+emission = Color(0.35, 0.95, 1, 1)
+emission_energy_multiplier = 2.6
+
+[node name="Item_sword" type="Node3D" unique_id=1223683376]
+metadata/source = "laserSabel.obj"
+
+[node name="Model" type="MeshInstance3D" parent="." unique_id=186698295]
+transform = Transform3D(0.12765956, 0, 0, 0, 0.12765956, 0, 0, 0, 0.12765956, -1.1175871e-07, 1.0938468e-07, 1.0803342e-07)
+mesh = ExtResource("1_5pal2")
+surface_material_override/0 = SubResource("StandardMaterial3D_6t3tl")
+surface_material_override/1 = SubResource("StandardMaterial3D_anfwx")
+surface_material_override/2 = SubResource("StandardMaterial3D_tjipt")

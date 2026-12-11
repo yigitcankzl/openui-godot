@@ -17,7 +17,7 @@ voice = Say("Storyteller", "Two of the drowned. They want the toll.", "storytell
 const SETS := {
 	"dungeon": ["DungeonStage/DungeonSet", ["GameMasterCorner", "DiceTower", "MatMarks", "CandleBench", "HangingLantern"]],
 	"paper": ["PaperStage/PaperSet", ["PopUpScenery", "DeskThings", "Ribbon", "SpineHead"]],
-	"scifi": ["ScifiStage/ScifiSet", ["ConsoleBezel", "HoloEmitterLeft", "RimReadout", "DeckSilhouettes"]],
+	"scifi": ["ScifiStage/ScifiSet", ["ConsoleBezel", "HoloEmitterLeft", "RimReadout", "CargoBay"]],
 }
 const ANCHORS := ["card_row", "enemy_floor", "dice_tray", "loot_spot", "counter"]
 
