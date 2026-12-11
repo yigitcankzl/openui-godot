@@ -2,14 +2,49 @@ extends Node2D
 
 const SPEC := "res://addons/openui/library/game.spec.json"
 const RECORDING := "res://examples/integrations/godot-open-rpg/smith_shop.oui"
-const SHOT_OUTPUT_ENV := "OPENUI_SHOT_OUT"
-const SHOT_DELAY_ENV := "OPENUI_SHOT_DELAY"
-const SHOT_MODE_ENV := "OPENUI_RPG_SHOT"
+const DIRECTOR := "res://examples/integrations/demo_director.gd"
+const FONT := "res://assets/gui/font/Kenney Pixel.ttf"
+## Endesga-style colours the town's own dialogue box uses (#262b44) plus its cream highlight.
+const NAVY := Color("262b44")
+const CREAM := Color("ead4aa")
+const SHOP := {
+	"red_wand": {"type": "RED_WAND", "price": 3, "name": "Ruby Wand"},
+	"blue_wand": {"type": "BLUE_WAND", "price": 3, "name": "Azure Wand"},
+	"green_wand": {"type": "GREEN_WAND", "price": 4, "name": "Verdant Wand"},
+}
+
+## Hard-edged pixel windows: square chamfered corners, thick borders, no anti-aliasing.
+class PixelTheme:
+	extends OpenUITheme
+	func panel(soft := false) -> StyleBoxFlat:
+		var box := _box(Color("3a4466") if soft else Color("2f3553"), 6.0, gap * 3)
+		box.set_border_width_all(4)
+		box.border_color = Color("181425")
+		box.expand_margin_left = 0
+		return box
+	func _box(color_value: Color, _radius_value: float, padding: int) -> StyleBoxFlat:
+		var box := super._box(color_value, 6.0, padding)
+		box.corner_detail = 1
+		box.anti_aliasing = false
+		box.content_margin_left = padding + 6
+		box.content_margin_right = padding + 6
+		if color_value.a > 0.95:
+			box.border_width_bottom = 6
+			box.border_color = color_value.darkened(0.4)
+		return box
+	func _outlined_box(color_value: Color, border_color_value: Color, radius_value: float, padding: int, border := 1) -> StyleBoxFlat:
+		var box := _box(color_value, radius_value, padding)
+		box.set_border_width_all(maxi(border, 4))
+		box.border_width_bottom = maxi(border, 4) + 4
+		box.border_color = border_color_value
+		return box
 
 var inventory: Inventory
 var view: OpenUIView
-var status := Label.new()
-var shot_mode := ""
+var panel := PanelContainer.new()
+var chip := Label.new()
+var font: Font
+var director
 
 func _enter_tree() -> void:
 	var field := $Game.get_node_or_null("Field")
@@ -17,96 +52,138 @@ func _enter_tree() -> void:
 		field.set("opening_cutscene", null)
 
 func _ready() -> void:
-	shot_mode = OS.get_environment(SHOT_MODE_ENV).strip_edges().to_lower()
 	_disable_opening_cutscene()
 	await get_tree().process_frame
 	_disable_opening_cutscene()
+	font = load(FONT) as Font if ResourceLoader.exists(FONT) else null
 	inventory = Inventory.restore()
-	if inventory.get_item_count(Inventory.ItemTypes.COIN) == 0:
+	var director_script := load(DIRECTOR) as Script
+	var demo: bool = director_script != null and director_script.call("enabled")
+	if demo: _reset_purse()
+	elif inventory.get_item_count(Inventory.ItemTypes.COIN) == 0:
 		inventory.add(Inventory.ItemTypes.COIN, 20)
 		inventory.save()
 	_build_panel()
-	if shot_mode != "":
-		await _stream_shop()
-		if shot_mode == "after":
-			_buy_item({"item_id": "red_wand"})
-			view.refresh_queries()
-	elif OS.get_environment("OPENUI_RPG_STATIC") == "1":
-		view.set_program(FileAccess.get_file_as_string(RECORDING))
+	if demo:
+		director = director_script.new()
+		add_child(director)
+		director.set_pointer_scale(1.6)
+		_run_demo()
 	else:
 		await _stream_shop()
-	_schedule_shot_capture()
 
 func _build_panel() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	add_child(layer)
-	var panel := PanelContainer.new()
-	var viewport_size := get_viewport().get_visible_rect().size
-	panel.size = Vector2(760, minf(860.0, viewport_size.y - 56.0))
-	var panel_scale := 1.22
-	panel.scale = Vector2.ONE * panel_scale
-	panel.position = Vector2(maxf(24.0, viewport_size.x - panel.size.x * panel_scale - 24.0), 24)
+	# 1920x1080 canvas (the project stretches canvas_items); the inventory bar stays visible at bottom centre.
+	panel.position = Vector2(1188, 40)
+	panel.size = Vector2(700, 846)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("12131a", 0.94)
-	style.border_color = Color("dad3a5")
-	style.set_border_width_all(4)
+	style.bg_color = NAVY
+	style.set_border_width_all(8)
+	style.border_color = CREAM
 	style.set_corner_radius_all(10)
+	style.corner_detail = 1
+	style.anti_aliasing = false
+	style.shadow_color = Color("181425")
+	style.shadow_size = 0
+	style.shadow_offset = Vector2(10, 10)
+	style.set_content_margin_all(26)
 	panel.add_theme_stylebox_override("panel", style)
 	layer.add_child(panel)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 20)
-	panel.add_child(margin)
 	view = OpenUIView.new()
 	view.library = OpenUIComponentRegistry.from_file(SPEC)
-	view.theme_preset = "default_dark"
 	view.reveal_pacing = true
-	view.scroll_overflow = true
-	view.scale = Vector2.ONE
+	panel.add_child(view)
 	_apply_pixel_theme()
-	margin.add_child(view)
 	view.register_tool("get_inventory", func(_args: Dictionary) -> Variant: return _inventory_data())
 	view.register_tool("buy_item", _buy_item)
-	var heading := Label.new()
-	heading.text = "TOWN FORGE // SUPPLY COUNTER"
-	heading.position = panel.position + Vector2(14, -34)
-	heading.add_theme_color_override("font_color", Color("efe5b8"))
-	heading.add_theme_font_size_override("font_size", 22)
-	var pixel_font := _pixel_font()
-	if pixel_font != null:
-		heading.add_theme_font_override("font", pixel_font)
-	layer.add_child(heading)
-	status.position = panel.position + Vector2(16, panel.size.y - 44)
-	status.add_theme_color_override("font_color", Color("f3e7bf"))
-	status.add_theme_font_size_override("font_size", 18)
-	if pixel_font != null:
-		status.add_theme_font_override("font", pixel_font)
-	_update_status("Shop bound to live Inventory.restore()")
-	layer.add_child(status)
+	chip.text = "RECORDED REPLAY"
+	chip.add_theme_font_size_override("font_size", 36)
+	chip.add_theme_color_override("font_color", NAVY)
+	if font != null: chip.add_theme_font_override("font", font)
+	var chip_box := StyleBoxFlat.new()
+	chip_box.bg_color = CREAM
+	chip_box.content_margin_left = 14; chip_box.content_margin_right = 14; chip_box.content_margin_top = -2; chip_box.content_margin_bottom = 2
+	chip.add_theme_stylebox_override("normal", chip_box)
+	chip.position = panel.position + Vector2(panel.size.x - 300, panel.size.y - 8)
+	layer.add_child(chip)
+
+func _apply_pixel_theme() -> void:
+	var pixel := PixelTheme.new()
+	pixel.background = NAVY
+	pixel.surface = Color("2f3553")
+	pixel.ink = Color("ffffff")
+	pixel.muted = Color("c0cbdc")
+	pixel.faint = Color("8b9bb4")
+	pixel.info = Color("2ce8f5")
+	pixel.success = Color("63c74d")
+	pixel.warning = Color("feae34")
+	pixel.danger = Color("e43b44")
+	pixel.chart1 = Color("3e8948")
+	pixel.radius = 6.0
+	pixel.gap = 6
+	pixel.text_scale = 3.0
+	if font != null:
+		pixel.body_font = font
+		pixel.display_font = font
+	view.library.ui_theme = pixel
+	view.theme = pixel.build()
+	view.theme.set_stylebox("panel", "PanelContainer", StyleBoxEmpty.new())
+	view.theme.set_color("font_outline_color", "Label", Color("181425"))
 
 func _stream_shop() -> void:
-	if view == null: return
 	view.reset()
 	var program := FileAccess.get_file_as_string(RECORDING)
-	for offset in range(0, program.length(), 24):
-		view.push(program.substr(offset, 24))
-		await get_tree().create_timer(0.028).timeout
+	var step := maxi(12, program.length() / 75)
+	for offset in range(0, program.length(), step):
+		view.push(program.substr(offset, step))
+		await get_tree().create_timer(1.0 / 30.0).timeout
 	view.end_stream()
 
-func _inventory_data() -> Dictionary:
-	return {"coins": inventory.get_item_count(Inventory.ItemTypes.COIN), "red_wand": inventory.get_item_count(Inventory.ItemTypes.RED_WAND), "blue_wand": inventory.get_item_count(Inventory.ItemTypes.BLUE_WAND), "green_wand": inventory.get_item_count(Inventory.ItemTypes.GREEN_WAND)}
+func _item_type(id: String) -> int:
+	return int(Inventory.ItemTypes[str(SHOP[id].type)])
 
+func _inventory_data() -> Dictionary:
+	var icons := {}
+	var owned := {}
+	for id in SHOP:
+		var texture := Inventory.get_item_icon(_item_type(id))
+		icons[id] = texture.resource_path if texture != null else ""
+		owned[id] = inventory.get_item_count(_item_type(id))
+	return {"coins": inventory.get_item_count(Inventory.ItemTypes.COIN), "owned": owned, "icons": icons}
+
+## Spends coins and adds the wand through the game's own Inventory resource; its HUD bar reacts to item_changed.
 func _buy_item(args: Dictionary) -> Variant:
 	var id := str(args.get("item_id", ""))
-	var prices := {"red_wand": {"type": Inventory.ItemTypes.RED_WAND, "price": 3, "name": "Ruby Wand"}, "blue_wand": {"type": Inventory.ItemTypes.BLUE_WAND, "price": 3, "name": "Azure Wand"}}
-	if not prices.has(id): return {"ok": false, "error": "unknown item"}
-	var item: Dictionary = prices[id]
+	if not SHOP.has(id): return {"ok": false, "error": "unknown item"}
+	var item: Dictionary = SHOP[id]
 	if inventory.get_item_count(Inventory.ItemTypes.COIN) < int(item.price): return {"ok": false, "error": "not enough coins"}
 	inventory.remove(Inventory.ItemTypes.COIN, int(item.price))
-	inventory.add(item.type, 1)
+	inventory.add(_item_type(id), 1)
 	inventory.save()
-	_update_status("Bought %s · inventory + HUD updated" % item.name)
+	_celebrate(id)
 	return _inventory_data()
+
+## The bought wand pops up over the player's head, in the town's own pixel art.
+func _celebrate(id: String) -> void:
+	var player := $Game.get_node_or_null("Field/Map/Player") as Node2D
+	if player == null: return
+	var holder := Node2D.new()
+	holder.z_index = 50
+	player.add_child(holder)
+	holder.position = Vector2(0, -18)
+	var sprite := Sprite2D.new()
+	sprite.texture = Inventory.get_item_icon(_item_type(id))
+	holder.add_child(sprite)
+	holder.scale = Vector2(0.2, 0.2)
+	var tween := holder.create_tween()
+	tween.tween_property(holder, "scale", Vector2.ONE * 1.8, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(holder, "position:y", -30.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(1.1)
+	tween.tween_property(holder, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(holder.queue_free)
 
 func _disable_opening_cutscene() -> void:
 	var field := $Game.get_node_or_null("Field")
@@ -117,7 +194,7 @@ func _disable_opening_cutscene() -> void:
 		opening.queue_free()
 	var player := field.get_node_or_null("Map/Player") as Node2D
 	if player != null:
-		player.position = Vector2(120.0, 96.0)
+		player.position = Vector2(168.0, 120.0)
 	field.show()
 	var camera := get_tree().root.get_node_or_null("Camera")
 	if camera != null and player != null:
@@ -125,53 +202,41 @@ func _disable_opening_cutscene() -> void:
 		if camera.has_method("reset_position"):
 			camera.call("reset_position")
 
-func _apply_pixel_theme() -> void:
-	if view == null or view.library == null: return
-	var pixel := OpenUITheme.default_dark()
-	pixel.background = Color("16151f")
-	pixel.surface = Color("2f2336")
-	pixel.ink = Color("f5eccd")
-	pixel.muted = Color("ccbfa3")
-	pixel.faint = Color("8d7f77")
-	pixel.info = Color("9dc6ff")
-	pixel.success = Color("9fd38a")
-	pixel.warning = Color("f0d58c")
-	pixel.danger = Color("db7f71")
-	pixel.chart1 = Color("d19a5f")
-	pixel.radius = 4.0
-	pixel.gap = 3
-	pixel.text_scale = 1.6
-	var font := _pixel_font()
-	if font != null:
-		pixel.body_font = font
-		pixel.display_font = font
-	view.library.ui_theme = pixel
-	view.theme = pixel.build()
+# --- demo staging (OPENUI_DEMO=1 only) ---
 
-func _pixel_font() -> Font:
-	var path := "res://assets/gui/font/Kenney Pixel.ttf"
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as Font
+## A known purse so every take starts the same: 20 coins, no wands.
+func _reset_purse() -> void:
+	for type in [Inventory.ItemTypes.RED_WAND, Inventory.ItemTypes.BLUE_WAND, Inventory.ItemTypes.GREEN_WAND]:
+		inventory.remove(type, inventory.get_item_count(type))
+	inventory.add(Inventory.ItemTypes.COIN, 20 - inventory.get_item_count(Inventory.ItemTypes.COIN))
+	inventory.save()
 
-func _update_status(detail: String) -> void:
-	status.text = "%s\nCoins %d  ·  Ruby %d  ·  Azure %d" % [
-		detail,
-		inventory.get_item_count(Inventory.ItemTypes.COIN),
-		inventory.get_item_count(Inventory.ItemTypes.RED_WAND),
-		inventory.get_item_count(Inventory.ItemTypes.BLUE_WAND),
-	]
-
-func _schedule_shot_capture() -> void:
-	var output := OS.get_environment(SHOT_OUTPUT_ENV).strip_edges()
-	if output.is_empty(): return
-	var delay := 5.0
-	var delay_text := OS.get_environment(SHOT_DELAY_ENV).strip_edges()
-	if not delay_text.is_empty():
-		delay = maxf(0.5, float(delay_text))
-	get_tree().create_timer(delay).timeout.connect(_capture_shot.bind(output), CONNECT_ONE_SHOT)
-
-func _capture_shot(output_path: String) -> void:
-	await get_tree().process_frame
-	get_tree().root.get_texture().get_image().save_png(output_path)
+func _run_demo() -> void:
+	panel.modulate.a = 0.0
+	chip.modulate.a = 0.0
+	await director.wait(0.4)
+	create_tween().tween_property(panel, "modulate:a", 1.0, 0.2)
+	create_tween().tween_property(chip, "modulate:a", 1.0, 0.2)
+	await director.wait(0.2)
+	await _stream_shop()
+	await director.wait(0.5)
+	await director.capture("OPENUI_SHOT_BEFORE")
+	var button := _first_button("ruby")
+	if button != null:
+		var target := button.get_global_rect().get_center()
+		director.show_pointer_at(target + Vector2(-420, 300))
+		await director.glide_to(target, 0.65)
+		await director.wait(0.15)
+		await director.click(get_viewport(), target)
+	await director.wait(0.5)
+	director.hide_pointer(get_viewport())
+	await director.wait(0.5)
+	await director.capture("OPENUI_SHOT_AFTER")
+	await director.wait(1.5)
 	get_tree().quit()
+
+func _first_button(statement_id: String) -> Button:
+	var node := view.statement_node(statement_id)
+	if node == null: return null
+	var buttons := node.find_children("*", "Button", true, false)
+	return buttons[0] as Button if not buttons.is_empty() else null

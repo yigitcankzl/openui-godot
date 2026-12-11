@@ -1,12 +1,11 @@
-root = Col([
-  Title("SMITH // PARTY SHOP", "lg"),
-  DialogueLine("Smith", "The forge is hot. Tell me what the party needs right now."),
-  Row([Badge("TOWN FORGE", "info"), Badge("COINS " + inventory.coins, "warning"), Text("Inventory is live", "sm", "muted")], 2),
-  Card([Title("RUBY WAND", "md"), Text("A bright ember wand for your next clash.", "sm"), Text("3 coins · owned " + inventory.red_wand, "sm", "muted"), Button("BUY RUBY WAND", Action([@Run(buyRed), @Run(inventory)]), "solid", "primary", "md", "wand", false, true)], "soft", 8, 10),
-  Card([Title("AZURE WAND", "md"), Text("A cool focus wand for support magic.", "sm"), Text("3 coins · owned " + inventory.blue_wand, "sm", "muted"), Button("BUY AZURE WAND", Action([@Run(buyBlue), @Run(inventory)]), "outline", "primary", "md", "wand", false, true)], "soft", 8, 10),
-  Text("Buy updates Inventory.restore(), then the game HUD refreshes through item_changed.", "sm", "muted")
-])
+root = Col([head, smith, ruby, azure, verdant], 3)
+head = Row([Title("SMITH'S COUNTER", "xl"), Badge(inventory.coins + " COINS", "warning")], 2, "center")
+smith = DialogueLine("Smith", "Forge is hot. Wands for the road, fresh off the anvil.")
+ruby = Card([Grid([Image(inventory.icons.red_wand, "Ruby wand", 1.3, "none", "contain"), Col([Title("RUBY WAND", "md"), Text("Fire bolt", "md", "muted"), Row([Badge("3 G", "warning"), Button("BUY", Action([@Run(buyRuby), @Run(inventory)]), "solid", "primary", "md")], 2, "center")], 1)], 2, 0, 2)], "soft", 1, 2)
+azure = Card([Grid([Image(inventory.icons.blue_wand, "Azure wand", 1.3, "none", "contain"), Col([Title("AZURE WAND", "md"), Text("Frost ward", "md", "muted"), Row([Badge("3 G", "warning"), Button("BUY", Action([@Run(buyAzure), @Run(inventory)]), "solid", "primary", "md")], 2, "center")], 1)], 2, 0, 2)], "soft", 1, 2)
+verdant = Card([Grid([Image(inventory.icons.green_wand, "Verdant wand", 1.3, "none", "contain"), Col([Title("VERDANT WAND", "md"), Text("Mends the party", "md", "muted"), Row([Badge("4 G", "warning"), Button("BUY", Action([@Run(buyVerdant), @Run(inventory)]), "solid", "primary", "md")], 2, "center")], 1)], 2, 0, 2)], "soft", 1, 2)
 
-inventory = Query("get_inventory", {}, {coins: 20, red_wand: 0, blue_wand: 0, green_wand: 0})
-buyRed = Mutation("buy_item", {item_id: "red_wand"})
-buyBlue = Mutation("buy_item", {item_id: "blue_wand"})
+inventory = Query("get_inventory", {}, {coins: 20, owned: {red_wand: 0, blue_wand: 0, green_wand: 0}, icons: {red_wand: "res://assets/items/wand_red.atlastex", blue_wand: "res://assets/items/wand_blue.atlastex", green_wand: "res://assets/items/wand_green.atlastex"}})
+buyRuby = Mutation("buy_item", {item_id: "red_wand"})
+buyAzure = Mutation("buy_item", {item_id: "blue_wand"})
+buyVerdant = Mutation("buy_item", {item_id: "green_wand"})

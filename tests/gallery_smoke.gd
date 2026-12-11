@@ -31,6 +31,8 @@ func _native_component_checks() -> void:
 	var text := registry.create_component("Text") as OpenUITextComponents.StyledTextControl
 	registry.update_component(text, "Text", {"text": "Done", "weight": "semibold", "italic": true, "lineThrough": true, "maxLines": 2})
 	assert(text.line_through and text.max_lines_visible == 2, "Text style props")
+	registry.update_component(text, "Text", {"text": "No line cap"})
+	assert(text.max_lines_visible == -1, "Text without maxLines shows every line")
 	var button := registry.create_component("Button") as Button; registry.update_component(button, "Button", {"label": "Save", "icon": "star", "variant": "outline"})
 	assert(button.icon != null, "Button Lucide icon")
 	var badge := registry.create_component("Badge") as OpenUITextComponents.BadgeControl; registry.update_component(badge, "Badge", {"text": "Ready", "icon": "check"})
