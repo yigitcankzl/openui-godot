@@ -15,7 +15,7 @@ const PROGRAM := """root = Area([bridge, river, tree, fog, bailiff, cutter])
 bridge = Prop("bridge", "Toll Bridge", "scenery")
 river = Prop("river")
 tree = Prop("tree")
-fog = Prop("moon_obelisk", "Odd Spire")
+fog = Prop("moon_obelisk", "OddSpire")
 bailiff = Enemy("Drowned Bailiff", "skeleton_mage", 12, 16, "", "enemy_floor", 1, 3)
 cutter = Enemy("Reed Cutter", "skeleton_rogue", 7, 9, "", "enemy_floor", 1, 2)
 """
@@ -220,6 +220,7 @@ func _check_theme(theme_id: String, view: OpenUIWorldView, bridge: Node3D, fog: 
 	var text := _labels(fog_skin) if fog_skin != null else ""
 	_check(text.contains(unknown_text), "%s unknown prop is not marked (%s)" % [theme_id, text])
 	_check(text.to_lower().contains("moon obelisk"), "%s unknown prop does not name its key (%s)" % [theme_id, text])
+	_check(text.to_lower().contains("odd spire"), "%s place name keeps CamelCase (%s)" % [theme_id, text])
 	var river_skin := view.statement_node("river").get_node_or_null(skin_name)
 	_check(river_skin != null and not river_skin.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s river draws nothing" % theme_id)
 

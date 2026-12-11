@@ -133,8 +133,13 @@ func prop_key() -> String:
 
 
 func prop_label() -> String:
-	# Models often copy CamelCase placeholders ("StoneBridge"); show them as words.
-	return _CAMEL.sub(str(_props.get("label", "")).strip_edges(), "$1 $2", true)
+	return label_words(str(_props.get("label", "")))
+
+
+## Models often copy CamelCase placeholders ("StoneBridge"); show them as words. Themes that
+## draw their own place names use this too.
+static func label_words(text: String) -> String:
+	return _CAMEL.sub(text.strip_edges(), "$1 $2", true)
 
 
 func is_unknown() -> bool:

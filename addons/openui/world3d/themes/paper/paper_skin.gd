@@ -7,6 +7,7 @@ extends Node3D
 ## switched to another theme it folds itself down, gives the part its meshes back and leaves.
 
 const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
+const PROP := preload("res://addons/openui/world3d/parts/prop.gd")
 const HIDDEN_META := "paper_hidden_layers"
 ## Read by OpenUISceneryLayout.footprint (see _declare_footprint).
 const FOOTPRINT_META := "openui_footprint"
@@ -582,7 +583,7 @@ func _build_prop(props: Dictionary) -> void:
 		_ground(holder, height * float(art.get_width()) / float(art.get_height()), height)
 	else:
 		_figure_hinge = _standee(KIT.humanize(key if not key.is_empty() else "unknown"), 1.0 * size_scale, holder)
-	var text := str(props.get("label", "")).strip_edges()
+	var text := PROP.label_words(str(props.get("label", "")))
 	if not text.is_empty():
 		# the place name on a small plate at its foot, drawn larger than a part's plate because
 		# scenery stands at a smaller scale than the figures
