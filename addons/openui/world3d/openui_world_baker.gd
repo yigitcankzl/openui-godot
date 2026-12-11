@@ -181,19 +181,16 @@ static func _set_owner_recursive(node: Node, owner: Node) -> void:
 		(child as Node).owner = owner
 		# Keep imported models (glb/gltf instances) as scene references instead of inlining their meshes.
 		if not (child as Node).scene_file_path.is_empty():
-			_keep_hidden_layers(child, owner)
+			_keep_instance_overrides(child, owner)
 			continue
 		_set_owner_recursive(child, owner)
 
 
-## A theme skin that draws its own look hides the model's meshes by render layers. Inside an
-## instanced model those are overrides, which a PackedScene only stores for an editable
-## instance whose nodes still belong to their sub-scene (duplicate() leaves them unowned).
-static func _keep_hidden_layers(instance: Node, owner: Node) -> void:
-	var hidden := false
-	for visual in instance.find_children("*", "VisualInstance3D", true, false):
-		if (visual as VisualInstance3D).layers == 0: hidden = true
-	if not hidden: return
+## Inside an instanced model, what a theme changed at run time (render layers that hide the
+## original, a skin's hologram materials, the idle pose) are overrides, which a PackedScene
+## only stores for an editable instance whose nodes still belong to their sub-scene
+## (duplicate() leaves them unowned).
+static func _keep_instance_overrides(instance: Node, owner: Node) -> void:
 	owner.set_editable_instance(instance, true)
 	_own_by_sub_scene(instance, owner)
 

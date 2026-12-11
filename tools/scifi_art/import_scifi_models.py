@@ -29,14 +29,19 @@ KENNEY = "scifi/kenney-space-kit/Models"
 
 # (staging folder, file stem) for every glTF the theme uses
 GLTF = [
-    (ESS, "Enemy_EyeDrone"), (ESS, "Enemy_QuadShell"), (ESS, "Enemy_Trilobite"),
+    (ESS, "Enemy_EyeDrone"), (ESS, "Enemy_QuadShell"), (MEGA + "/glTF/Aliens", "Alien_Scolitex"),
     (ESS, "Gun_Rifle"), (ESS, "Gun_Sniper"), (ESS, "Gun_Revolver"),
     (ESS, "Prop_Mine"), (ESS, "Prop_HealthPack_Tube"), (ESS, "Prop_Chest"),
     (ESS, "Prop_Ammo_Small"), (ESS, "Prop_Crate"),
     (MEGA + "/glTF/Props", "Prop_AccessPoint"),
+    # the bay around the holo-table (scifi_dressing.gd)
+    (MEGA + "/glTF/Walls", "WallAstra_Straight"), (MEGA + "/glTF/Walls", "WallBand_Straight"),
+    (MEGA + "/glTF/Columns", "Column_Pipes"), (MEGA + "/glTF/Columns", "Column_Astra"),
+    (MEGA + "/glTF/Props", "Prop_Computer"), (MEGA + "/glTF/Props", "Prop_Barrel_Large"),
+    (ESS, "Prop_Crate_Large"), (ESS, "Prop_Shelves_WideTall"),
+    (ESS, "Prop_Locker"), (ESS, "Prop_Barrel1"),
 ]
-GLB = [(USK, "PickupJar"), ("quaternius/poly-pizza-scifi", "Crystal__pf5lzmgr2J", "Crystal"),
-       ("quaternius/poly-pizza-scifi", "Robot_Enemy_Flying__UDTM6X1y9a", "Robot_Enemy_Flying")]
+GLB = [(USK, "PickupJar"), (USK, "Mech_3"), ("quaternius/poly-pizza-scifi", "Crystal__pf5lzmgr2J", "Crystal")]
 OBJ = [(KENNEY, "laserSabel")]
 # texture name -> emission map shipped beside the free export (Textures/), added to the material
 EMISSION = {
@@ -45,6 +50,9 @@ EMISSION = {
     "T_Guns_Batch2_BaseColor": "T_Guns_Batch2_Emissive",
     "T_Enemies_BaseColor_png": "T_Enemies_Emissive",
     "T_Enemies_Large_BaseColor": "T_Enemies_Large_Emissive",
+    "T_Trim_01_BaseColor": "T_Trim_01_Emissive",
+    "T_Trim_01_BaseColor_Red": "T_Trim_01_Emissive",
+    "T_PaddedWall_BaseColor": "T_PaddingWall_Emissive",
 }
 SMALL = ("_ORM", "_Emissive")
 

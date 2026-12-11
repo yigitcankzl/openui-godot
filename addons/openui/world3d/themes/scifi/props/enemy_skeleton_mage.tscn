@@ -1,11 +1,12 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Robot_Enemy_Flying.glb" id="1_1dmpr"]
+[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Alien_Scolitex.gltf" id="1_1dmpr"]
 
-[node name="Enemy_skeleton_mage" type="Node3D" unique_id=83493075]
-metadata/idle = "CharacterArmature|Idle"
-metadata/height = 0.727067
-metadata/source = "Robot_Enemy_Flying.glb"
+[node name="Enemy_skeleton_mage" type="Node3D" unique_id=448243655]
+metadata/idle = "Alien_Idle"
+metadata/projection = Color(1, 0.44, 0.3, 1)
+metadata/height = 0.9299889
+metadata/source = "Alien_Scolitex.gltf"
 
-[node name="Model" type="Node3D" parent="." unique_id=912963632 instance=ExtResource("1_1dmpr")]
-transform = Transform3D(0.7383678, 0, 0, 0, 0.7383678, 0, 0, 0, 0.7383678, 0.0002861321, 0.039215412, -0.15081498)
+[node name="Model" type="Node3D" parent="." unique_id=763396174 instance=ExtResource("1_1dmpr")]
+transform = Transform3D(0.27721655, 0, 0, 0, 0.27721655, 0, 0, 0, 0.27721655, 0.008785486, 0.37144765, -0.23879918)

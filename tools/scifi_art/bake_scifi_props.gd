@@ -2,6 +2,7 @@ extends SceneTree
 
 ## Bakes the sci-fi theme's scenery (Prop parts) into single-surface hologram meshes:
 ##   props/prop_<key>.res - ArrayMesh in part units, standing on y = 0
+##   props/land_<kind>.res - the map chart's landmark holograms, a few centimetres tall
 ## Every piece is a CC0 model read straight from asset-staging (Quaternius Ultimate Space Kit,
 ## Sci-Fi Essentials and Modular Sci-Fi MegaKit, KayKit Space Base Bits, Kenney Space Kit; see
 ## themes/scifi/assets/CREDITS.md), merged, centred and scaled to the key's size in parts/prop.gd.
@@ -42,6 +43,18 @@ const SOURCES := {
 	"signpost": [MEGA + "Props/Prop_Computer.gltf", -20.0, "size"],
 }
 
+## Map landmark kind (scifi_models.gd landmark_kind) -> [model, yaw, fit, shape]; baked to
+## props/land_<kind>.res at the chart's scale (the map projection reveals up to 0.36 m).
+const LANDMARKS := {
+	"tower": [PP + "Structure__ilWoURnbZW.glb", -30.0, "size", {"h": 0.34, "r": 0.075}],
+	"flora": [PP + "Tree_Lava__tj2fePl8Eu.glb", 0.0, "size", {"h": 0.26, "r": 0.09}],
+	"bunker": [PP + "Dome_Building__UyH95ZAeJ2.glb", 20.0, "size", {"h": 0.15, "r": 0.075}],
+	"city": [PP + "Structure__oUkHO0kbQt.glb", -20.0, "size", {"h": 0.3, "r": 0.09}],
+	"bridge": ["res://addons/openui/world3d/themes/dungeon/scenery/bridge.tscn", 0.0, "span", {"h": 0.14, "length": 0.3, "width": 0.08}],
+	"ridge": [PP + "Rock_Large__R2UjZAX3By.glb", 0.0, "size", {"h": 0.26, "r": 0.09}],
+	"beacon": [PP + "Roof_Radar__Fbdg52kqJ6.glb", 0.0, "size", {"h": 0.28, "r": 0.06}],
+}
+
 ## Ground dressing of a dungeon piece that a projector replaces.
 const SKIP := ["Base", "Yard", "Ash", "Threshold", "Step", "Water", "Rift"]
 
@@ -62,9 +75,13 @@ func _initialize() -> void:
 func _bake() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var failed := 0
+	var jobs := []
 	for key in PROP.KEYS:
-		if PROP.shape_of(key).kind == "flat": continue
-		var spec: Array = SOURCES[key]
+		if PROP.shape_of(key).kind != "flat": jobs.append(["prop_" + key, SOURCES[key], PROP.shape_of(key)])
+	for kind in LANDMARKS: jobs.append(["land_" + kind, LANDMARKS[kind], LANDMARKS[kind][3]])
+	for job in jobs:
+		var key := str(job[0])
+		var spec: Array = job[1]
 		var source := str(spec[0])
 		var root := _load(source if source.begins_with("res://") else staging.path_join(source))
 		if root == null:
@@ -76,14 +93,13 @@ func _bake() -> void:
 		await process_frame
 		await process_frame
 		root.rotation.y = deg_to_rad(float(spec[1]))
-		var shape := PROP.shape_of(key)
-		var mesh := _merge(root, str(spec[2]), shape)
+		var mesh := _merge(root, str(spec[2]), job[2])
 		root.free()
-		if mesh == null or ResourceSaver.save(mesh, OUT + "prop_%s.res" % key) != OK:
+		if mesh == null or ResourceSaver.save(mesh, OUT + key + ".res") != OK:
 			failed += 1
-			push_error("prop %s failed" % key)
+			push_error("%s failed" % key)
 		else:
-			print("prop %-10s %s  %d verts" % [key, mesh.get_aabb().size, mesh.surface_get_array_len(0)])
+			print("%-15s %s  %d verts" % [key, mesh.get_aabb().size, mesh.surface_get_array_len(0)])
 	print("baked sci-fi scenery, failures: %d" % failed)
 	quit(1 if failed > 0 else 0)
 

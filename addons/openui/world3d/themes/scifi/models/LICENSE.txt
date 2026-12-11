@@ -1,10 +1,12 @@
 The models and textures in this folder are released under CC0 1.0 Universal (Public Domain Dedication):
 https://creativecommons.org/publicdomain/zero/1.0/
 
-- Enemy_*, Gun_*, Prop_Mine, Prop_HealthPack_Tube, Prop_Chest, Prop_Ammo_Small, Prop_Crate and their T_* textures:
+- Enemy_*, Gun_*, Prop_Mine, Prop_HealthPack_Tube, Prop_Chest, Prop_Ammo_Small, Prop_Crate, Prop_Crate_Large,
+  Prop_Shelves_WideTall, Prop_Locker, Prop_Barrel1 and their T_Enemies/T_Guns/T_Props textures:
   Sci-Fi Essentials Kit by Quaternius (quaternius.com).
-- Prop_AccessPoint and T_Trim_01_*: Modular Sci-Fi MegaKit by Quaternius.
-- PickupJar: Ultimate Space Kit by Quaternius. Crystal, Robot_Enemy_Flying: Quaternius, via poly.pizza (CC0).
+- Alien_Scolitex, Prop_AccessPoint, Prop_Computer, Prop_Barrel_Large, WallAstra_Straight, WallBand_Straight,
+  Column_Pipes, Column_Astra and the T_Trim, T_PaddedWall and T_Decals textures: Modular Sci-Fi MegaKit by Quaternius.
+- PickupJar, Mech_3: Ultimate Space Kit by Quaternius. Crystal: Quaternius, via poly.pizza (CC0).
 - laserSabel: Space Kit by Kenney (www.kenney.nl).
 
 Textures were resized to 512 px (ORM and emissive maps to 256 px) and re-encoded as JPEG for this project.

@@ -29,6 +29,7 @@ uniform bool has_normal_map = false;
 // An untextured model's surfaces keep their light and dark parts: the surface's own base-colour
 // luminance (eyes, visors, trim), or -1 for none.
 uniform float surface_lum = -1.0;
+uniform float surface_glow = 0.0;   // 1: the surface is an eye or a lamp
 
 void fragment() {
 	// faceted normal from screen derivatives: every face of a low-poly mesh reads on its own
@@ -52,7 +53,7 @@ void fragment() {
 	if (surface_lum >= 0.0) fill *= 0.25 + 1.6 * smoothstep(0.0, 0.4, surface_lum);
 	if (detail > 0.0) {
 		float lum = dot(texture(detail_albedo, UV).rgb, vec3(0.3, 0.59, 0.11));
-		fill *= mix(1.0, 0.3 + 1.7 * smoothstep(0.02, 0.45, lum), detail);
+		fill *= mix(1.0, 0.18 + 2.0 * smoothstep(0.04, 0.7, lum), detail);
 		glow = texture(detail_glow, UV).rgb * detail;
 	}
 	float scan = smoothstep(0.55, 1.0, sin(world_pos.y * scan_density * 6.2832 - TIME * 2.4) * 0.5 + 0.5);
@@ -70,6 +71,7 @@ void fragment() {
 	vec3 col = tint.rgb * (body * fill + fres * 1.35 + scan * scan_strength + sweep * 0.35);
 	col += edge_tint.rgb * (pow(fres, 3.0) * 0.6 + line * 2.4);
 	col += mix(tint.rgb, edge_tint.rgb, 0.5) * dot(glow, vec3(0.333)) * 2.2;
+	col += mix(tint.rgb, edge_tint.rgb, 0.7) * surface_glow * 1.6;
 	// a glitching projection also flashes white on whole frames
 	col += edge_tint.rgb * glitch * 0.5 * step(0.6, hash(floor(TIME * 18.0) + 7.0));
 	ALBEDO = col * intensity * flick * drop * dim;

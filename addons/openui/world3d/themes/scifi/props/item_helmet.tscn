@@ -541,13 +541,13 @@ _data = {
 &"Look": SubResource("Animation_c7he7")
 }
 
-[node name="Item_helmet" type="Node3D" unique_id=2146036548]
+[node name="Item_helmet" type="Node3D" unique_id=1281803793]
 metadata/source = "Enemy_EyeDrone.gltf"
 
-[node name="Model" parent="." unique_id=1132393472 instance=ExtResource("1_w4qn1")]
+[node name="Model" parent="." unique_id=770725499 instance=ExtResource("1_w4qn1")]
 transform = Transform3D(0.3222456, 0, 0, 0, 0.3222456, 0, 0, 0, 0.3222456, 0.0010417402, 0.15444201, 0.017137155)
 
-[node name="Skeleton3D" parent="Model/Rig" parent_id_path=PackedInt32Array(1132393472, 2119433886) index="0" unique_id=2017976931]
+[node name="Skeleton3D" parent="Model/Rig" parent_id_path=PackedInt32Array(770725499, 1950565272) index="0" unique_id=1049610599]
 bones/0/name = "Root"
 bones/0/parent = -1
 bones/0/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
@@ -605,13 +605,13 @@ bones/7/position = Vector3(-0.31143796, -0.24765885, -0.23692732)
 bones/7/rotation = Quaternion(-0.041662093, -0.25263897, 0.8901882, 0.37683254)
 bones/7/scale = Vector3(1, 1, 1)
 
-[node name="Enemies_EyeDrone" parent="Model/Rig/Skeleton3D" index="0" unique_id=1202263358]
+[node name="Enemies_EyeDrone" parent="Model/Rig/Skeleton3D" index="0" unique_id=154385321]
 mesh = SubResource("ArrayMesh_mjoqe")
 skin = SubResource("Skin_82xqf")
 skeleton = NodePath("..")
 surface_material_override/0 = SubResource("StandardMaterial3D_ydpig")
 
-[node name="AnimationPlayer" parent="Model" index="1" unique_id=1607604159]
+[node name="AnimationPlayer" parent="Model" index="1" unique_id=2049293624]
 libraries/ = SubResource("AnimationLibrary_sttlm")
 
 [editable path="Model"]

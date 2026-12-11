@@ -13,12 +13,13 @@ extends SceneTree
 const SRC := "res://addons/openui/world3d/themes/scifi/models/"
 const OUT := "res://addons/openui/world3d/themes/scifi/props/"
 
-## key -> [model, height (m, part units), max footprint width, yaw degrees, lift, idle clip]
+## key -> [model, height (m, part units), max footprint width, yaw degrees, lift, idle clip,
+## projection colour: each kind its own shade of the hostile amber]
 const ENEMIES := {
-	"skeleton_warrior": ["Enemy_Trilobite.gltf", 0.85, 0.8, 0.0, 0.0, "Idle"],
-	"skeleton_minion": ["Enemy_EyeDrone.gltf", 0.42, 0.5, 0.0, 0.26, "Idle"],
-	"skeleton_rogue": ["Enemy_QuadShell.gltf", 0.62, 0.95, 0.0, 0.0, "Idle"],
-	"skeleton_mage": ["Robot_Enemy_Flying.glb", 0.9, 0.95, 0.0, 0.12, "CharacterArmature|Idle"],
+	"skeleton_warrior": ["Mech_3.glb", 0.95, 0.95, 0.0, 0.0, "RobotArmature|Idle", Color(1.0, 0.5, 0.16)],
+	"skeleton_minion": ["Enemy_EyeDrone.gltf", 0.42, 0.5, 0.0, 0.26, "Idle", Color(1.0, 0.76, 0.3)],
+	"skeleton_rogue": ["Enemy_QuadShell.gltf", 0.62, 0.95, 0.0, 0.0, "Idle", Color(1.0, 0.62, 0.18)],
+	"skeleton_mage": ["Alien_Scolitex.gltf", 0.95, 1.0, 0.0, 0.0, "Alien_Idle", Color(1.0, 0.44, 0.3)],
 }
 
 ## key -> [model, longest side (m), rotation degrees (x, y, z), glow {material name or "*": Color},
@@ -74,6 +75,7 @@ func _save_enemy(key: String, spec: Array) -> bool:
 	source.rotation.y = deg_to_rad(float(spec[3]))
 	_fit(root, source, float(spec[1]), float(spec[2]), float(spec[4]))
 	root.set_meta("idle", idle)
+	root.set_meta("projection", spec[6])
 	root.set_meta("height", _posed_aabb(source, root).end.y)
 	root.set_meta("source", str(spec[0]))
 	player.stop()

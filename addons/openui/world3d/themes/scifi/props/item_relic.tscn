@@ -65,13 +65,13 @@ metadata/extras = {
 }
 metadata/_gltf_primary_texture_coord = 0
 
-[node name="Item_relic" type="Node3D" unique_id=2117210743]
+[node name="Item_relic" type="Node3D" unique_id=28118699]
 metadata/source = "Crystal.glb"
 
-[node name="Model" parent="." unique_id=717088297 instance=ExtResource("1_eckse")]
+[node name="Model" parent="." unique_id=133995083 instance=ExtResource("1_eckse")]
 transform = Transform3D(0.1692239, 0, 0, 0, 0.1692239, 0, 0, 0, 0.1692239, 0.007115081, 0.00036385568, 0.0051480383)
 
-[node name="Crystal_Big" parent="Model/RootNode" parent_id_path=PackedInt32Array(717088297, 879259377) index="0" unique_id=1212262768]
+[node name="Crystal_Big" parent="Model/RootNode" parent_id_path=PackedInt32Array(133995083, 1058685973) index="0" unique_id=1580444643]
 transform = Transform3D(100, 0, 0, 0, 100, -4.371139e-06, 0, 4.371139e-06, 100, 0, 0, 0)
 mesh = SubResource("ArrayMesh_eeu1v")
 surface_material_override/0 = SubResource("StandardMaterial3D_lo5ub")

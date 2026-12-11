@@ -500,6 +500,9 @@ func _build_enemy(props: Dictionary) -> void:
 	if scene != null:
 		var figure := scene.instantiate() as Node3D
 		var natural := maxf(float(figure.get_meta("height", 1.0)), 0.3)
+		# each kind projects in its own shade of the hostile colour, unless the program tints it
+		if figure.get_meta("projection", null) is Color and str(props.get("tint", "")).strip_edges().is_empty():
+			projection = figure.get_meta("projection")
 		height = natural * scale_value
 		_emitter_node = _emitter(_root, 0.26 * clampf(scale_value, 0.7, 1.4), projection, height * 0.9)
 		_figure_mat = KIT.holo(projection, 0.5, 0.2)
@@ -599,6 +602,9 @@ func _project_figure(figure: Node3D) -> void:
 			var lit := _figure_mat.duplicate() as ShaderMaterial
 			var c := src.albedo_color
 			lit.set_shader_parameter("surface_lum", c.r * 0.3 + c.g * 0.59 + c.b * 0.11)
+			# eyes, lenses and lamps burn white-hot so a face reads from the high camera
+			if src.emission_enabled or src.resource_name.to_lower().contains("eye"):
+				lit.set_shader_parameter("surface_glow", 1.0)
 			var depth := _figure_depth.duplicate() as ShaderMaterial
 			depth.next_pass = lit
 			mi.set_surface_override_material(s, depth)
