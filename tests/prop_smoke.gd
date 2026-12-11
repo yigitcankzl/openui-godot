@@ -3,7 +3,8 @@ extends SceneTree
 ## Prop (scenery) part, headless: parses and streams; renders in every bundled theme (dungeon
 ## miniature, paper cut-out, sci-fi hologram, ember borrowing the dungeon set); survives theme
 ## switches with its identity; falls back honestly for unknown keys; never acts when clicked;
-## the scenery layout keeps it off the action; the inspector edits its key through a thumbnail
+## the scenery layout keeps it off the action, off a shop's wares and off dressing that asks for
+## a keep-out; the inspector edits its key through a thumbnail
 ## grid; and a bake keeps readable Prop_<id> nodes.
 
 const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
@@ -48,6 +49,7 @@ func _run() -> void:
 	_check(sent.is_empty(), "clicking scenery messaged the model")
 	_check_dungeon(bridge, fog)
 	_check_layout(view)
+	await _check_shop_layout()
 	await _check_theme("paper", view, bridge, fog, "PaperSkin", "not yet drawn")
 	await _check_theme("scifi", view, bridge, fog, "ScifiSkin", "NO MATCH")
 	await _check_ember(view, bridge, fog)
@@ -153,6 +155,46 @@ func _check_layout(view: OpenUIWorldView) -> void:
 	var before := view.statement_node("tree").global_transform
 	view._reposition_anchors()
 	_check(view.statement_node("tree").global_transform.is_equal_approx(before), "laying out again moved a prop")
+
+
+## A shop: no enemy, so the wares keep a clear margin; a dressing node in the keep-out group is
+## treated as a part.
+func _check_shop_layout() -> void:
+	var view := _make_view()
+	var guard := Marker3D.new()
+	guard.add_to_group(LAYOUT.KEEPOUT_GROUP)
+	guard.set_meta("openui_keepout", Vector2(0.18, 0.12))
+	guard.set_meta("openui_keepout_reach", 0.2)
+	view.add_child(guard)
+	guard.global_position = view._anchors.scenery.global_position + Vector3(-0.3, 0.0, -0.2)
+	var result := view.set_program("""root = Area([stall, crates, barrels, tent, blade, tonic, helm])
+stall = Prop("tent", "Stall")
+crates = Prop("crate")
+barrels = Prop("barrel")
+tent = Prop("banner")
+blade = Item("Fen Blade", "sword", 60, "", "", false, "enemy_floor")
+tonic = Item("Lamp Tonic", "potion", 25, "", "", false, "enemy_floor")
+helm = Item("Helm", "helmet", 70, "", "", false, "enemy_floor")
+""")
+	_check(result.get("errors", []).is_empty(), "shop program did not parse")
+	await process_frame
+	await process_frame
+	var anchor := view._anchors.get("scenery") as Node3D
+	var basis := anchor.global_basis.orthonormalized()
+	var wares := Rect2()
+	for id in ["blade", "tonic", "helm"]:
+		var rect: Variant = LAYOUT.footprint(view.statement_node(id), basis, anchor.global_position)
+		if rect != null: wares = rect if wares.size == Vector2.ZERO else wares.merge(rect)
+	var keepouts := LAYOUT.keepouts(anchor, basis, anchor.global_position)
+	_check(keepouts.size() == 1, "keep-out marker not read")
+	for id in ["stall", "crates", "barrels", "tent"]:
+		var at := basis.inverse() * (view.statement_node(id).global_position - anchor.global_position)
+		var spot := Vector2(at.x, at.z)
+		var nearest := Vector2(clampf(spot.x, wares.position.x, wares.end.x), clampf(spot.y, wares.position.y, wares.end.y))
+		_check(spot.distance_to(nearest) >= LAYOUT.WARES_CLEAR * 0.27, "%s crowds the wares (%s by %s)" % [id, spot, wares])
+		for rect in keepouts: _check(not rect.has_point(spot), "%s stands on a keep-out (%s)" % [id, spot])
+	view.queue_free()
+	await process_frame
 
 
 func _check_theme(theme_id: String, view: OpenUIWorldView, bridge: Node3D, fog: Node3D, skin_name: String, unknown_text: String) -> void:
