@@ -16,6 +16,7 @@ extends RefCounted
 
 const KIT := preload("res://addons/openui/world3d/themes/scifi/scifi_kit.gd")
 const DIR := "res://addons/openui/world3d/themes/scifi/props/dressing/"
+const READOUT_GROUP := "scifi_rim_readout"
 
 
 ## center: table centre on the deck; top: glass height; glass / body: the lit area and the
@@ -182,15 +183,16 @@ static func _emitters(set: Node3D, theme: Resource, c: Vector3, top: float, body
 			spin.tween_property(holo, "rotation:y", holo.rotation.y + side * TAU, 14.0).from(holo.rotation.y)
 
 
-## Two angled holo readouts stand on the far corners of the rim, facing the crew: a nav
-## board and a threat board. They frame the space behind the action instead of filling it.
+## Two angled holo readouts stand on the outer far corners of the rim, facing the crew: a nav
+## board and a threat board. They frame the space behind the action instead of filling it; the
+## program comes first, so ScifiStage scans a readout off while scenery stands in front of it.
 static func _panels(set: Node3D, theme: Resource, c: Vector3, top: float, body: Vector2) -> void:
 	var cyan := KIT.cyan(theme)
 	var amber := KIT.amber(theme)
 	var far := c.z - body.y * 0.5 + 0.1
 	var specs := [
-		[Vector3(c.x - body.x * 0.5 + 0.2, top + 0.03, far + 0.06), 0.62, "NAV // SECTOR 7", ["ROUTE    04 NODES", "DRIFT    0.02 AU", "BEACON   ACTIVE"], cyan],
-		[Vector3(c.x + body.x * 0.5 - 0.2, top + 0.03, far + 0.06), -0.62, "THREAT BOARD", ["CONTACTS  02", "SHIELD    98%", "HULL      NOMINAL"], amber],
+		[Vector3(c.x - body.x * 0.5 + 0.08, top + 0.03, far - 0.04), 0.62, "NAV // SECTOR 7", ["ROUTE    04 NODES", "DRIFT    0.02 AU", "BEACON   ACTIVE"], cyan],
+		[Vector3(c.x + body.x * 0.5 - 0.08, top + 0.03, far - 0.04), -0.62, "THREAT BOARD", ["CONTACTS  02", "SHIELD    98%", "HULL      NOMINAL"], amber],
 	]
 	for spec in specs:
 		var size := Vector2(0.44, 0.26)
@@ -199,6 +201,8 @@ static func _panels(set: Node3D, theme: Resource, c: Vector3, top: float, body: 
 		stand.position = spec[0]
 		stand.rotation.y = float(spec[1])
 		set.add_child(stand)
+		# the stage folds a readout away while program scenery stands in front of it
+		stand.add_to_group(READOUT_GROUP)
 		_part(stand, KIT.box(Vector3(0.12, 0.012, 0.06)), KIT.solid(KIT.color(theme, "outline", KIT.STEEL).darkened(0.4), 0.4, 0.55), Vector3(0, 0.006, 0))
 		_part(stand, KIT.box(Vector3(0.1, 0.004, 0.012)), KIT.emissive(spec[4], 1.4), Vector3(0, 0.014, 0.024), false)
 		var panel := Node3D.new()
@@ -242,7 +246,9 @@ static func _panels(set: Node3D, theme: Resource, c: Vector3, top: float, body: 
 ## against the lit station ring, not as props competing with the table.
 static func _silhouettes(set: Node3D, theme: Resource, c: Vector3) -> void:
 	var steel := KIT.color(theme, "outline", KIT.STEEL)
-	var paint := KIT.solid(steel.darkened(0.3), 0.5, 0.4)
+	# a lighter hull paint than the table's own steel and a stronger cyan spill, so the shapes
+	# read as cargo, gantries and a robot against the ring rather than as black holes
+	var paint := KIT.solid(steel.lightened(0.12), 0.45, 0.45)
 	var beacon := KIT.emissive(KIT.cyan(theme), 1.8)
 	var deck := Node3D.new()
 	deck.name = "DeckSilhouettes"
@@ -280,9 +286,9 @@ static func _silhouettes(set: Node3D, theme: Resource, c: Vector3) -> void:
 		var spill := OmniLight3D.new()
 		spill.name = "DeckSpill"
 		spill.light_color = KIT.cyan(theme)
-		spill.light_energy = 0.8
-		spill.light_specular = 0.3
-		spill.omni_range = 2.4
+		spill.light_energy = 1.5
+		spill.light_specular = 0.4
+		spill.omni_range = 2.8
 		spill.position = c + Vector3(x, 1.2, -1.7 - c.z)
 		deck.add_child(spill)
 

@@ -14,6 +14,7 @@ const MODELS := preload("res://addons/openui/world3d/themes/scifi/scifi_models.g
 const HIDDEN_META := "scifi_hidden_layers"
 const HIDDEN_LIGHT_META := "scifi_hidden_cull"
 const GROUP := "scifi_skin"
+const CHANNEL_SHADER := preload("res://addons/openui/world3d/themes/scifi/shaders/channel.gdshader")
 const SHAPES_KNOWN := ["river"]  # flat scenery the skin draws itself (no baked mesh)
 ## Shared with the other skins: a die visual's own transform before a theme scaled it.
 const DIE_BASE_META := "openui_die_base"
@@ -564,12 +565,17 @@ func _build_prop(props: Dictionary) -> void:
 	var mesh := _visual("Prop", key) as Mesh
 	var top := float(shape.get("h", 1.0))
 	if str(shape.get("kind", "")) == "flat" and SHAPES_KNOWN.has(key):
-		# a projected channel: a flat band with scanlines running along it
+		# a projected channel: lit banks and flow chevrons running downstream on the glass
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(float(shape.get("length", 5.6)), float(shape.get("width", 0.7)))
-		_figure_mat = KIT.holo(terrain, intensity * 1.3, 0.55)
-		_figure_mat.set_shader_parameter("reveal_top", 0.05)
-		_figure_mat.set_shader_parameter("reveal_bottom", -0.05)
+		_figure_mat = ShaderMaterial.new()
+		_figure_mat.shader = CHANNEL_SHADER
+		_figure_mat.set_shader_parameter("tint", terrain)
+		_figure_mat.set_shader_parameter("edge_tint", terrain.lerp(Color.WHITE, 0.6))
+		_figure_mat.set_shader_parameter("channel_length", plane.size.x)
+		_figure_mat.set_shader_parameter("intensity", 1.0)
+		_figure_mat.set_shader_parameter("reveal", 1.0)
+		_figure_mat.set_shader_parameter("glitch", 0.0)
 		_figure = KIT.mesh_node(plane, _figure_mat, Vector3(0, 0.012, 0))
 		_figure.name = "Channel"
 		_figure_holder.add_child(_figure)
