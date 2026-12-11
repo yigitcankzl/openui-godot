@@ -11,6 +11,11 @@ var align := "stretch"
 var separation := 0.0
 var padding := 0.0
 var stylebox: StyleBox
+## With wrap, a row treats every child marked "openui_wrap_item" (cards) as at least this wide when it breaks lines, so
+## cards in a wrapping row form columns instead of squeezing into one line (OpenUI's Stack grid
+## pattern). When set, the row's minimum size is its widest child and the height of its last layout.
+var wrap_min_width := 0.0
+var _wrapped_height := 0.0
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_SORT_CHILDREN:
@@ -25,6 +30,9 @@ func _get_minimum_size() -> Vector2:
 	if vertical:
 		for child in children: result.x = maxf(result.x, child.get_combined_minimum_size().x); result.y += child.get_combined_minimum_size().y
 		result.y += separation * maxi(0, children.size() - 1)
+	elif wrap and wrap_min_width > 0.0:
+		for child in children: result.x = maxf(result.x, child.get_combined_minimum_size().x); result.y = maxf(result.y, child.get_combined_minimum_size().y)
+		result.y = maxf(result.y, _wrapped_height)
 	else:
 		for child in children: result.x += child.get_combined_minimum_size().x; result.y = maxf(result.y, child.get_combined_minimum_size().y)
 		result.x += separation * maxi(0, children.size() - 1)
@@ -55,6 +63,8 @@ func _layout_vertical(children: Array[Control], inner: Rect2) -> void:
 	var between := separation + (extra / maxi(1, children.size() - 1) if justify == "between" and expand_count == 0 and children.size() > 1 else 0.0)
 	if justify == "center" and expand_count == 0: y += extra * 0.5
 	elif justify == "end" and expand_count == 0: y += extra
+	elif justify == "around" and expand_count == 0: between += extra / children.size(); y += extra / children.size() * 0.5
+	elif justify == "evenly" and expand_count == 0: between += extra / (children.size() + 1); y += extra / (children.size() + 1)
 	for child in children:
 		var minimum: Vector2 = child.get_combined_minimum_size()
 		var height: float = minimum.y + (extra / expand_count if expand_count > 0 and child.size_flags_vertical & Control.SIZE_EXPAND else 0.0)
@@ -69,7 +79,7 @@ func _layout_horizontal(children: Array[Control], inner: Rect2) -> void:
 	var line: Array[Control] = []
 	var line_width := 0.0
 	for child in children:
-		var width := child.get_combined_minimum_size().x
+		var width := _base_width(child)
 		if wrap and not line.is_empty() and line_width + separation + width > inner.size.x:
 			lines.append(line); line = []; line_width = 0.0
 		line.append(child); line_width += width + (separation if line.size() > 1 else 0.0)
@@ -78,7 +88,7 @@ func _layout_horizontal(children: Array[Control], inner: Rect2) -> void:
 	for current in lines:
 		var line_height := 0.0; var used := 0.0; var expand_count := 0
 		for child in current:
-			var minimum: Vector2 = child.get_combined_minimum_size(); used += minimum.x; line_height = maxf(line_height, minimum.y)
+			var minimum: Vector2 = child.get_combined_minimum_size(); used += _base_width(child); line_height = maxf(line_height, minimum.y)
 			if child.size_flags_horizontal & Control.SIZE_EXPAND: expand_count += 1
 		used += separation * maxi(0, current.size() - 1)
 		var free := maxf(0.0, inner.size.x - used)
@@ -88,9 +98,11 @@ func _layout_horizontal(children: Array[Control], inner: Rect2) -> void:
 		if justify == "center" and expand_count == 0: x += free * 0.5
 		elif justify == "end" and expand_count == 0: x += free
 		elif justify == "between" and current.size() > 1 and expand_count == 0: between += free / float(current.size() - 1)
+		elif justify == "around" and expand_count == 0: between += free / current.size(); x += free / current.size() * 0.5
+		elif justify == "evenly" and expand_count == 0: between += free / (current.size() + 1); x += free / (current.size() + 1)
 		for child in current:
 			var minimum: Vector2 = child.get_combined_minimum_size()
-			var width: float = minimum.x + (free / expand_count if expand_count > 0 and child.size_flags_horizontal & Control.SIZE_EXPAND else 0.0)
+			var width: float = _base_width(child) + (free / expand_count if expand_count > 0 and child.size_flags_horizontal & Control.SIZE_EXPAND else 0.0)
 			var height: float = inner.size.y if align == "stretch" and not wrap else minimum.y
 			if align == "stretch" and wrap: height = line_height
 			var child_y := y
@@ -98,3 +110,15 @@ func _layout_horizontal(children: Array[Control], inner: Rect2) -> void:
 			elif align == "end": child_y += line_height - height
 			fit_child_in_rect(child, Rect2(x, child_y, width, height)); x += width + between
 		y += line_height + separation
+	if wrap and wrap_min_width > 0.0:
+		var height := maxf(0.0, y - separation - inner.position.y)
+		if not is_equal_approx(height, _wrapped_height):
+			_wrapped_height = height
+			update_minimum_size.call_deferred()
+
+
+func _base_width(child: Control) -> float:
+	var width := child.get_combined_minimum_size().x
+	if wrap and wrap_min_width > 0.0 and child.has_meta("openui_wrap_item"):
+		width = minf(maxf(width, wrap_min_width), maxf(width, size.x - padding * 2.0))
+	return width

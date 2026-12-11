@@ -14,6 +14,15 @@ signal source_changed(text: String)
 signal component_feedback(kind: String)
 
 @export var library: OpenUIComponentRegistry
+## Picks a bundled component library by name: "intelligent_ui" (the default when unset), "default"
+## (OpenUI's standard react-ui library: Stack, Tabs, Callout, charts, forms, card blocks, ...) or "game".
+## Setting it replaces `library`; set it before the first program for a clean tree.
+@export_enum("intelligent_ui", "default", "game") var library_preset: String:
+	get: return _library_preset
+	set(value):
+		_library_preset = value
+		library = OpenUIComponentRegistry.named(value)
+		if is_node_ready(): _apply_theme_preset()
 @export var reveal_pacing := true
 @export var reduced_motion := false
 ## Animates nodes added, changed, or removed by apply_patch().
@@ -34,6 +43,7 @@ var action_handler: Callable
 var _mounted_root: Variant = null
 
 var _theme_preset := "default_dark"
+var _library_preset := ""
 var _source := ""
 var _program: OpenUIProgram
 var _stream: OpenUIStreamParser
@@ -372,14 +382,17 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 	_set_streaming_disabled(control, type_name, display_props)
 	var next_form := str(props.name) if type_name == "Form" and props.has("name") else form_name
 	var content := library.content_host(control, type_name)
-	_reconcile_children(key, props, content, path, next_form, seen, incremental)
+	_reconcile_children(key, props, content, path, next_form, seen, incremental, control, type_name)
 	return key
 
 
-func _reconcile_children(key: String, props: Dictionary, content: Control, path: String, form_name: String, seen: Dictionary, incremental: bool) -> void:
+func _reconcile_children(key: String, props: Dictionary, content: Control, path: String, form_name: String, seen: Dictionary, incremental: bool, control: Control = null, type_name := "") -> void:
 	var old_kids: Array = _kids.get(key, [])
 	var new_kids: Array[String] = []
-	var list_name := _component_list_prop(props)
+	# A component with several slots (a Form's fields and buttons, a table column's cells) places each
+	# child in the host its library returns for the child's prop path; order counts per host.
+	var routed := control != null and library.routes_slots(type_name)
+	var list_name := "" if routed else _component_list_prop(props)
 	var fast := not list_name.is_empty()
 	var list: Array = props[list_name] if fast else []
 	var shared_prefix := 0
@@ -406,8 +419,15 @@ func _reconcile_children(key: String, props: Dictionary, content: Control, path:
 		_child_lists.erase(key)
 		var children: Array[Dictionary] = []
 		_collect_components(props, path, children)
+		var per_host := {}
 		for i in children.size():
-			var child_key := _reconcile_component(children[i].value, content, children[i].path, form_name, seen, i, incremental)
+			var host := content
+			var order := i
+			if routed:
+				host = library.slot_host(control, type_name, str(children[i].path).substr(path.length() + 1), content)
+				order = int(per_host.get(host.get_instance_id(), 0))
+				per_host[host.get_instance_id()] = order + 1
+			var child_key := _reconcile_component(children[i].value, host, children[i].path, form_name, seen, order, incremental)
 			if _abort_incremental: return
 			new_kids.append(child_key)
 	if incremental and not old_kids.is_empty(): # a full walk rebuilds _hidden from what it saw
@@ -489,6 +509,9 @@ func _connect_control(control: Control, type_name: String) -> void:
 	# Game Kit controls: `bound_value` writes the component's $binding, `run_action` runs an action plan.
 	if control.has_signal("bound_value"): control.bound_value.connect(_on_bound_value.bind(control))
 	if control.has_signal("run_action"): control.run_action.connect(_on_plan.bind(control))
+	# Controls that report through bound_value/run_action only (the default library's inputs) skip the
+	# type-name wiring below, which assumes the Intelligent UI control of the same name.
+	if control.has_meta("openui_self_wired"): return
 	if type_name == "Button" or type_name == "IconButton" or type_name == "Pressable":
 		(control as Button).pressed.connect(_on_button.bind(control))
 	elif type_name == "QuestCard" or type_name == "ItemSlot":
@@ -516,7 +539,9 @@ func _on_advanced_value_changed(value: Variant, control: Control, type_name: Str
 
 
 func _set_streaming_disabled(control: Control, type_name: String, props: Dictionary) -> void:
-	if control.has_method("set_actions_disabled"): control.call("set_actions_disabled", _streaming)
+	if control.has_method("set_actions_disabled"):
+		control.call("set_actions_disabled", _streaming)
+		if control.has_meta("openui_self_wired"): return
 	if control is BaseButton: (control as BaseButton).disabled = _streaming or bool(props.get("disabled", false))
 	if type_name == "Input": (OpenUIInputComponents.field(control) as LineEdit).editable = not _streaming
 	elif type_name == "TextArea": (OpenUIInputComponents.field(control) as TextEdit).editable = not _streaming
@@ -563,7 +588,8 @@ func _on_button(control: Control) -> void:
 	if not _form_valid(control): return
 	var props: Dictionary = control.get_meta("openui_props", {})
 	var plan: Variant = props.get("action")
-	var label := str(props.get("label", ""))
+	# the default library's IconButton names itself with `name` (its accessible and action label)
+	var label := str(props.get("label", props.get("name", "")))
 	var form_name := str(control.get_meta("openui_form_name", ""))
 	if action_handler.is_valid():
 		action_handler.call(plan, label)
@@ -577,7 +603,7 @@ func _on_bound_value(value: Variant, control: Control) -> void:
 	if _streaming: return
 	# Hover can fire while a re-layout shows controls under a still mouse; apply it right after.
 	if _reconciling: _on_bound_value.call_deferred(value, control)
-	elif is_instance_valid(control): _write_input(control, value, "game")
+	elif is_instance_valid(control): _write_input(control, value, str(control.get_meta("openui_component_type", "game")))
 
 
 func _on_plan(plan: Variant, label: String, control: Control) -> void:
@@ -702,6 +728,7 @@ func _form_valid(control: Control) -> bool:
 			break
 		current = current.get_parent()
 	if form == null: return true
+	var valid := true
 	for candidate in form.find_children("*", "Control", true, false):
 		var props: Dictionary = candidate.get_meta("openui_props", {})
 		var rules: Variant = props.get("rules")
@@ -716,8 +743,13 @@ func _form_valid(control: Control) -> bool:
 			var form_name := str(candidate.get_meta("openui_form_name", ""))
 			var fields: Dictionary = _page_fields if form_name.is_empty() else _form_fields.get(form_name, {})
 			value = fields.get(field_name, {}).get("value")
-		if not OpenUIValidation.is_valid(value, rules): return false
-	return true
+		# Controls that can show a message (the default library's fields) get every failure at once.
+		if candidate.has_method("show_validation"):
+			var failed := OpenUIValidation.first_failure(value, rules)
+			candidate.call("show_validation", failed, rules)
+			if not failed.is_empty(): valid = false
+		elif not OpenUIValidation.is_valid(value, rules): return false
+	return valid
 
 
 func _rerender() -> void:
