@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the paper theme's cutout art: ink-on-paper figures with a die-cut margin.
+"""Draws the paper theme's ink-only art: page, map sheet, cards, HUD strips, the river, the
+standee for unknown keys. The figures (enemies, items, scenery, map landmarks) are rendered
+from models instead: tools/paper_art/render_models.gd, then ink_pass.py.
 
 Every figure is built from a few shapes, filled with paper white and outlined with a
 wobbly brush (circles stamped along the path with a slowly varying radius), then
@@ -247,53 +249,6 @@ class Art:
 
 # ---------------------------------------------------------------- figure parts
 
-def bone(a, x0, y0, x1, y1, r=0.022, knob=1.45, tone=PAPER, width=0.8):
-    """A limb bone: shaft plus knuckle knobs at both ends."""
-    ang = math.atan2((y1 - y0) * a.h, (x1 - x0) * a.w)
-    nx, ny = -math.sin(ang) * r, math.cos(ang) * r * a.w / a.h
-    a.shape([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)], tone=tone, width=width)
-    for (x, y) in ((x0, y0), (x1, y1)):
-        a.ellipse(x, y, r * knob, r * knob, tone=tone, width=width)
-
-
-def skull(a, cx, cy, s=1.0, jaw=True, sockets=True):
-    a.ellipse(cx, cy, 0.165 * s, 0.135 * s)
-    if jaw:
-        a.shape([(cx - 0.1 * s, cy + 0.035 * s), (cx + 0.1 * s, cy + 0.035 * s), (cx + 0.085 * s, cy + 0.1 * s), (cx + 0.04 * s, cy + 0.118 * s),
-                 (cx - 0.04 * s, cy + 0.118 * s), (cx - 0.085 * s, cy + 0.1 * s)])
-        for i in range(5):
-            x = cx - 0.05 * s + i * 0.025 * s
-            a.line([(x, cy + 0.068 * s), (x, cy + 0.1 * s)], width=0.35)
-        a.line([(cx - 0.07 * s, cy + 0.07 * s), (cx + 0.07 * s, cy + 0.07 * s)], width=0.45)
-    if sockets:
-        a.blot_ellipse(cx - 0.06 * s, cy - 0.005 * s, 0.045 * s, 0.032 * s)
-        a.blot_ellipse(cx + 0.06 * s, cy - 0.005 * s, 0.045 * s, 0.032 * s)
-        a.blot([(cx, cy + 0.03 * s), (cx - 0.018 * s, cy + 0.055 * s), (cx + 0.018 * s, cy + 0.055 * s)])
-    # crack
-    a.line([(cx + 0.05 * s, cy - 0.12 * s), (cx + 0.035 * s, cy - 0.085 * s), (cx + 0.06 * s, cy - 0.06 * s)], width=0.35)
-
-
-def ribcage(a, cx, top, s=1.0):
-    a.shape([(cx - 0.12 * s, top), (cx + 0.12 * s, top), (cx + 0.15 * s, top + 0.06 * s), (cx + 0.13 * s, top + 0.15 * s),
-             (cx + 0.05 * s, top + 0.19 * s), (cx - 0.05 * s, top + 0.19 * s), (cx - 0.13 * s, top + 0.15 * s), (cx - 0.15 * s, top + 0.06 * s)], tone=PAPER)
-    a.line([(cx, top), (cx, top + 0.2 * s)], width=0.6)
-    for i in range(4):
-        y = top + 0.035 * s + i * 0.038 * s
-        w = (0.125 - i * 0.012) * s
-        a.line([(cx - 0.01, y - 0.004), (cx - w * 0.6, y + 0.006), (cx - w, y + 0.022 * s)], width=0.45)
-        a.line([(cx + 0.01, y - 0.004), (cx + w * 0.6, y + 0.006), (cx + w, y + 0.022 * s)], width=0.45)
-    # spine below the cage
-    for i in range(3):
-        y = top + 0.205 * s + i * 0.03 * s
-        a.ellipse(cx, y, 0.025 * s, 0.012 * s, width=0.5)
-
-
-def pelvis(a, cx, y, s=1.0):
-    a.shape([(cx - 0.1 * s, y), (cx + 0.1 * s, y), (cx + 0.085 * s, y + 0.05 * s), (cx + 0.03 * s, y + 0.07 * s), (cx, y + 0.05 * s),
-             (cx - 0.03 * s, y + 0.07 * s), (cx - 0.085 * s, y + 0.05 * s)])
-    a.blot_ellipse(cx - 0.045 * s, y + 0.03 * s, 0.018 * s, 0.012 * s)
-    a.blot_ellipse(cx + 0.045 * s, y + 0.03 * s, 0.018 * s, 0.012 * s)
-
 
 def ground(a, x0, x1, y):
     a.shape([(x0, y - 0.012), (x1, y - 0.012), (x1, y + 0.012), (x0, y + 0.012)], tone=PAPER, outline=False)
@@ -303,179 +258,6 @@ def ground(a, x0, x1, y):
         x = x0 + (x1 - x0) * (0.08 + 0.84 * i / 6) + r.uniform(-0.02, 0.02)
         a.line([(x, y - 0.002), (x - 0.012, y - 0.022)], width=0.35)
         a.line([(x + 0.006, y - 0.002), (x + 0.014, y - 0.018)], width=0.3)
-
-
-def hand(a, x, y, s=1.0):
-    a.ellipse(x, y, 0.032 * s, 0.026 * s, width=0.7)
-    for k in (-1, 0, 1):
-        a.line([(x + k * 0.016 * s, y + 0.012 * s), (x + k * 0.02 * s, y + 0.04 * s)], width=0.45)
-
-
-def legs(a, cx, hip, foot, spread=0.075, s=1.0):
-    for side in (-1, 1):
-        kx = cx + side * spread * 1.1
-        ky = hip + (foot - hip) * 0.5
-        bone(a, cx + side * spread * 0.7, hip, kx, ky, r=0.021 * s)
-        bone(a, kx, ky, cx + side * spread * 1.25, foot - 0.02, r=0.018 * s)
-        a.shape([(cx + side * spread * 1.25 - 0.035, foot - 0.03), (cx + side * spread * 1.25 + 0.04 * side + 0.005, foot - 0.03),
-                 (cx + side * spread * 1.25 + 0.05 * side, foot), (cx + side * spread * 1.25 - 0.035 * side, foot)], width=0.7)
-
-
-# ---------------------------------------------------------------- enemies
-
-def skeleton_warrior():
-    a = Art(600, 1100, seed=11)
-    a.oy, a.sc = 0.16, 0.82
-    cx = 0.5
-    legs(a, cx, 0.62, 0.93)
-    pelvis(a, cx, 0.58)
-    ribcage(a, cx, 0.32)
-    # left arm (viewer right) holds the shield
-    bone(a, cx + 0.13, 0.34, cx + 0.22, 0.46)
-    bone(a, cx + 0.22, 0.46, cx + 0.3, 0.52)
-    # right arm raised with sword
-    bone(a, cx - 0.13, 0.34, cx - 0.24, 0.27)
-    bone(a, cx - 0.24, 0.27, cx - 0.3, 0.17)
-    # sword
-    sx, sy = cx - 0.3, 0.17
-    a.shape([(sx - 0.024, sy - 0.02), (sx + 0.024, sy - 0.02), (sx + 0.034, sy - 0.27), (sx, sy - 0.33), (sx - 0.034, sy - 0.27)])
-    a.line([(sx, sy - 0.03), (sx, sy - 0.27)], width=0.35)
-    a.hatch([(sx, sy - 0.02), (sx + 0.04, sy - 0.02), (sx + 0.04, sy - 0.3), (sx, sy - 0.33)], angle=60, gap=0.02, width=0.3)
-    a.shape([(sx - 0.075, sy - 0.03), (sx + 0.075, sy - 0.03), (sx + 0.07, sy - 0.005), (sx - 0.07, sy - 0.005)])
-    a.shape([(sx - 0.016, sy - 0.005), (sx + 0.016, sy - 0.005), (sx + 0.014, sy + 0.06), (sx - 0.014, sy + 0.06)], tone=SHADE)
-    a.ellipse(sx, sy + 0.07, 0.022, 0.022)
-    hand(a, sx, sy + 0.02)
-    # shield: round, planked, iron rim, boss
-    shx, shy = cx + 0.27, 0.53
-    a.ellipse(shx, shy, 0.2, 0.2 * 0.56 * 1024 / 560 * 0.95)
-    a.ellipse(shx, shy, 0.17, 0.17 * 0.56 * 1024 / 560 * 0.95, outline=True, width=0.5, fill=False)
-    for dx in (-0.06, 0.0, 0.06):
-        a.line([(shx + dx, shy - 0.085), (shx + dx, shy + 0.085)], width=0.35)
-    a.hatch([(shx, shy - 0.12), (shx + 0.25, shy - 0.12), (shx + 0.25, shy + 0.12), (shx, shy + 0.12)], angle=50, gap=0.018, width=0.28)
-    a.ellipse(shx, shy, 0.045, 0.045 * 1024 / 560 * 0.5, tone=PAPER, width=0.8)
-    # helm over the skull
-    skull(a, cx, 0.2)
-    a.shape([(cx - 0.175, 0.2), (cx - 0.16, 0.12), (cx - 0.09, 0.075), (cx, 0.065), (cx + 0.09, 0.075), (cx + 0.16, 0.12), (cx + 0.175, 0.2),
-             (cx + 0.12, 0.19), (cx + 0.11, 0.15), (cx + 0.02, 0.145), (cx + 0.02, 0.215), (cx - 0.02, 0.215), (cx - 0.02, 0.145),
-             (cx - 0.11, 0.15), (cx - 0.12, 0.19)], tone=SHADE)
-    a.hatch([(cx + 0.02, 0.06), (cx + 0.2, 0.06), (cx + 0.2, 0.2), (cx + 0.02, 0.2)], angle=45, gap=0.02, width=0.3)
-    for x in (-0.12, -0.06, 0.06, 0.12):
-        a.ellipse(cx + x, 0.125 + abs(x) * 0.12, 0.007, 0.007, width=0.5)
-    # horns
-    a.shape([(cx - 0.15, 0.11), (cx - 0.22, 0.06), (cx - 0.24, 0.0), (cx - 0.19, 0.045), (cx - 0.12, 0.085)])
-    a.shape([(cx + 0.15, 0.11), (cx + 0.22, 0.06), (cx + 0.24, 0.0), (cx + 0.19, 0.045), (cx + 0.12, 0.085)])
-    ground(a, 0.18, 0.82, 0.945)
-    a.save("enemy_skeleton_warrior")
-
-
-def skeleton_minion():
-    a = Art(560, 860, seed=23)
-    cx = 0.48
-    legs(a, cx, 0.66, 0.93, spread=0.08, s=1.1)
-    pelvis(a, cx, 0.62, s=1.1)
-    ribcage(a, cx, 0.38, s=1.05)
-    # cleaver arm
-    bone(a, cx + 0.14, 0.4, cx + 0.26, 0.5)
-    bone(a, cx + 0.26, 0.5, cx + 0.33, 0.41)
-    bx, by = cx + 0.33, 0.41
-    a.shape([(bx - 0.012, by + 0.03), (bx + 0.012, by + 0.03), (bx + 0.012, by - 0.08), (bx - 0.012, by - 0.08)], tone=SHADE)
-    a.shape([(bx - 0.03, by - 0.08), (bx + 0.12, by - 0.11), (bx + 0.14, by - 0.2), (bx + 0.05, by - 0.24), (bx - 0.03, by - 0.2)])
-    a.hatch([(bx + 0.03, by - 0.24), (bx + 0.16, by - 0.24), (bx + 0.16, by - 0.08), (bx + 0.03, by - 0.08)], angle=35, gap=0.02, width=0.3)
-    for i in range(3):
-        a.line([(bx + 0.13 - i * 0.012, by - 0.11 - i * 0.03), (bx + 0.115 - i * 0.012, by - 0.125 - i * 0.03)], width=0.4)
-    hand(a, bx, by + 0.005)
-    # other arm dangling
-    bone(a, cx - 0.14, 0.4, cx - 0.22, 0.52)
-    bone(a, cx - 0.22, 0.52, cx - 0.21, 0.63)
-    hand(a, cx - 0.21, 0.65)
-    # oversized cracked skull, tilted
-    skull(a, cx - 0.02, 0.25, s=1.25)
-    a.hatch([(cx + 0.06, 0.12), (cx + 0.25, 0.12), (cx + 0.25, 0.32), (cx + 0.06, 0.32)], angle=40, gap=0.022, width=0.28)
-    ground(a, 0.16, 0.84, 0.945)
-    a.save("enemy_skeleton_minion")
-
-
-def skeleton_rogue():
-    a = Art(600, 1024, seed=37)
-    cx = 0.5
-    legs(a, cx, 0.64, 0.93, spread=0.07)
-    # tattered cloak behind, from shoulders to knees
-    a.shape([(cx - 0.17, 0.27), (cx + 0.17, 0.27), (cx + 0.25, 0.55), (cx + 0.27, 0.74), (cx + 0.21, 0.71), (cx + 0.17, 0.77), (cx + 0.12, 0.72),
-             (cx + 0.07, 0.78), (cx, 0.72), (cx - 0.07, 0.78), (cx - 0.12, 0.72), (cx - 0.17, 0.77), (cx - 0.21, 0.71), (cx - 0.27, 0.74), (cx - 0.25, 0.55)], tone=SHADE)
-    a.hatch([(cx + 0.05, 0.27), (cx + 0.3, 0.27), (cx + 0.3, 0.8), (cx + 0.05, 0.8)], angle=62, gap=0.016, width=0.3)
-    for x in (-0.13, -0.05, 0.05, 0.13):
-        a.line([(cx + x * 0.8, 0.32), (cx + x * 1.3, 0.7)], width=0.35)
-    pelvis(a, cx, 0.6)
-    ribcage(a, cx, 0.34, s=0.95)
-    # crossed daggers held low
-    for side in (-1, 1):
-        bone(a, cx + side * 0.12, 0.36, cx + side * 0.19, 0.48)
-        bone(a, cx + side * 0.19, 0.48, cx + side * 0.07, 0.54)
-        hx, hy = cx + side * 0.07, 0.54
-        tip = (hx + side * -0.2, hy - 0.16)
-        a.shape([(hx - 0.012, hy - 0.01), (hx + 0.012, hy + 0.01), (tip[0], tip[1])])
-        a.shape([(hx - 0.035 * side, hy - 0.035), (hx + 0.035 * side, hy + 0.03), (hx + 0.03 * side, hy + 0.04), (hx - 0.04 * side, hy - 0.025)])
-        hand(a, hx, hy)
-    # hood
-    a.shape([(cx - 0.2, 0.31), (cx - 0.2, 0.18), (cx - 0.12, 0.07), (cx + 0.02, 0.02), (cx + 0.1, 0.05), (cx + 0.19, 0.15), (cx + 0.21, 0.31),
-             (cx + 0.12, 0.28), (cx + 0.13, 0.17), (cx, 0.12), (cx - 0.13, 0.17), (cx - 0.12, 0.28)], tone=SHADE)
-    a.hatch([(cx - 0.25, 0.0), (cx + 0.25, 0.0), (cx + 0.25, 0.32), (cx - 0.25, 0.32)], angle=58, gap=0.016, width=0.3, density=0.9)
-    skull(a, cx, 0.225, s=0.75)
-    a.blot([(cx - 0.12, 0.17), (cx, 0.13), (cx + 0.12, 0.17), (cx + 0.11, 0.2), (cx, 0.175), (cx - 0.11, 0.2)])
-    ground(a, 0.16, 0.84, 0.945)
-    a.save("enemy_skeleton_rogue")
-
-
-def skeleton_mage():
-    a = Art(600, 1150, seed=53)
-    a.oy, a.sc = 0.06, 0.92
-    cx = 0.47
-    # robe
-    a.shape([(cx - 0.14, 0.34), (cx + 0.14, 0.34), (cx + 0.2, 0.6), (cx + 0.27, 0.9), (cx + 0.18, 0.88), (cx + 0.12, 0.92), (cx + 0.04, 0.89),
-             (cx - 0.04, 0.93), (cx - 0.12, 0.89), (cx - 0.19, 0.92), (cx - 0.27, 0.9), (cx - 0.2, 0.6)])
-    a.hatch([(cx + 0.06, 0.34), (cx + 0.3, 0.34), (cx + 0.3, 0.95), (cx + 0.06, 0.95)], angle=65, gap=0.015, width=0.3)
-    a.line([(cx, 0.4), (cx + 0.01, 0.88)], width=0.45)
-    for i in range(5):
-        y = 0.82 - i * 0.012
-        a.line([(cx - 0.22 + i * 0.01, y + 0.04), (cx + 0.22 - i * 0.01, y + 0.04)], width=0.0001)
-    # belt of runes
-    a.shape([(cx - 0.17, 0.55), (cx + 0.17, 0.55), (cx + 0.18, 0.585), (cx - 0.18, 0.585)], tone=SHADE, width=0.6)
-    for i in range(5):
-        x = cx - 0.12 + i * 0.06
-        a.line([(x - 0.01, 0.56), (x + 0.01, 0.578)], width=0.3)
-    # bony collar/ribs under robe neck
-    ribcage(a, cx, 0.31, s=0.7)
-    # staff in right hand (viewer left)
-    sx = cx - 0.27
-    a.shape([(sx - 0.014, 0.1), (sx + 0.014, 0.1), (sx + 0.018, 0.95), (sx - 0.012, 0.95)], tone=SHADE, width=0.8)
-    for y in (0.3, 0.55, 0.75):
-        a.line([(sx - 0.016, y), (sx + 0.016, y + 0.012)], width=0.35)
-    # crystal + claw on the staff
-    a.shape([(sx, 0.0), (sx + 0.05, 0.05), (sx + 0.02, 0.12), (sx - 0.02, 0.12), (sx - 0.05, 0.05)], tone=PAPER)
-    a.line([(sx, 0.005), (sx, 0.115)], width=0.3)
-    a.hatch([(sx, 0.0), (sx + 0.06, 0.0), (sx + 0.06, 0.13), (sx, 0.13)], angle=30, gap=0.014, width=0.26)
-    a.line([(sx - 0.05, 0.12), (sx - 0.035, 0.09)], width=0.5)
-    a.line([(sx + 0.05, 0.12), (sx + 0.035, 0.09)], width=0.5)
-    # sleeves + hands
-    a.shape([(cx - 0.13, 0.36), (cx - 0.24, 0.45), (cx - 0.25, 0.5), (cx - 0.19, 0.5), (cx - 0.1, 0.43)], tone=PAPER)
-    hand(a, sx + 0.005, 0.48)
-    a.shape([(cx + 0.13, 0.36), (cx + 0.24, 0.43), (cx + 0.26, 0.48), (cx + 0.2, 0.49), (cx + 0.1, 0.43)], tone=PAPER)
-    hand(a, cx + 0.255, 0.495)
-    # skull + tall bent hat
-    skull(a, cx, 0.255, s=0.78)
-    # brim
-    a.shape(Art.smooth([(cx - 0.24, 0.215), (cx - 0.12, 0.185), (cx + 0.12, 0.185), (cx + 0.24, 0.212), (cx + 0.1, 0.228), (cx - 0.1, 0.228), (cx - 0.24, 0.215)], 2), tone=SHADE)
-    # cone with a tip that flops over
-    a.shape(Art.smooth([(cx - 0.12, 0.192), (cx - 0.07, 0.11), (cx - 0.02, 0.04), (cx + 0.03, 0.0), (cx + 0.1, -0.005), (cx + 0.16, 0.03),
-                        (cx + 0.12, 0.03), (cx + 0.07, 0.035), (cx + 0.06, 0.08), (cx + 0.08, 0.14), (cx + 0.12, 0.192)], 2), tone=PAPER)
-    a.hatch([(cx + 0.02, -0.05), (cx + 0.25, -0.05), (cx + 0.25, 0.2), (cx + 0.02, 0.2)], angle=50, gap=0.016, width=0.28)
-    a.line([(cx - 0.11, 0.175), (cx + 0.115, 0.172)], width=0.6)
-    # stars on the hat
-    for (x, y) in ((cx - 0.03, 0.12), (cx + 0.04, 0.06)):
-        a.line([(x - 0.012, y), (x + 0.012, y)], width=0.35)
-        a.line([(x, y - 0.008), (x, y + 0.008)], width=0.35)
-    ground(a, 0.14, 0.86, 0.955)
-    a.save("enemy_skeleton_mage")
 
 
 def standee_blank():
@@ -507,268 +289,14 @@ def standee_blank():
     a.save("standee_blank")
 
 
-# ---------------------------------------------------------------- items (square canvases)
-
-def item(name, draw, w=520, h=640, seed=5, ground_line=True):
-    a = Art(w, h, seed=seed, stroke=10.0, margin=16)
-    draw(a)
-    if ground_line:
-        ground(a, 0.18, 0.82, 0.95)
-    a.save("item_" + name)
-
-
-def draw_sword(a):
-    cx = 0.5
-    a.shape([(cx - 0.035, 0.66), (cx + 0.035, 0.66), (cx + 0.045, 0.14), (cx, 0.04), (cx - 0.045, 0.14)])
-    a.line([(cx, 0.12), (cx, 0.63)], width=0.4)
-    a.hatch([(cx, 0.03), (cx + 0.06, 0.03), (cx + 0.06, 0.66), (cx, 0.66)], angle=62, gap=0.02, width=0.3)
-    a.shape([(cx - 0.17, 0.66), (cx + 0.17, 0.66), (cx + 0.19, 0.7), (cx - 0.19, 0.7)])
-    a.shape([(cx - 0.03, 0.7), (cx + 0.03, 0.7), (cx + 0.028, 0.86), (cx - 0.028, 0.86)], tone=SHADE)
-    for y in (0.73, 0.77, 0.81):
-        a.line([(cx - 0.03, y), (cx + 0.03, y + 0.02)], width=0.35)
-    a.ellipse(cx, 0.885, 0.045, 0.045)
-
-
-def draw_axe(a):
-    cx = 0.44
-    a.shape([(cx - 0.02, 0.1), (cx + 0.02, 0.1), (cx + 0.025, 0.9), (cx - 0.018, 0.9)], tone=SHADE)
-    a.line([(cx - 0.02, 0.6), (cx + 0.02, 0.62)], width=0.35)
-    a.line([(cx - 0.02, 0.66), (cx + 0.02, 0.68)], width=0.35)
-    a.shape([(cx + 0.02, 0.14), (cx + 0.16, 0.08), (cx + 0.3, 0.05), (cx + 0.27, 0.24), (cx + 0.3, 0.42), (cx + 0.16, 0.37), (cx + 0.02, 0.32)])
-    a.hatch([(cx + 0.12, 0.0), (cx + 0.4, 0.0), (cx + 0.4, 0.45), (cx + 0.12, 0.45)], angle=40, gap=0.02, width=0.3)
-    a.line([(cx + 0.25, 0.08), (cx + 0.23, 0.24), (cx + 0.26, 0.39)], width=0.4)
-    a.shape([(cx - 0.02, 0.16), (cx - 0.1, 0.2), (cx - 0.11, 0.26), (cx - 0.02, 0.28)])
-
-
-def draw_shield(a):
-    cx, cy = 0.5, 0.48
-    a.shape([(cx - 0.32, 0.12), (cx + 0.32, 0.12), (cx + 0.31, 0.45), (cx + 0.2, 0.7), (cx, 0.86), (cx - 0.2, 0.7), (cx - 0.31, 0.45)])
-    a.shape([(cx - 0.27, 0.16), (cx + 0.27, 0.16), (cx + 0.26, 0.44), (cx + 0.17, 0.66), (cx, 0.8), (cx - 0.17, 0.66), (cx - 0.26, 0.44)], width=0.45, fill=False)
-    a.hatch([(cx, 0.1), (cx + 0.4, 0.1), (cx + 0.4, 0.9), (cx, 0.9)], angle=48, gap=0.02, width=0.28)
-    # a plain chevron device
-    a.shape([(cx - 0.18, 0.5), (cx, 0.32), (cx + 0.18, 0.5), (cx + 0.18, 0.58), (cx, 0.41), (cx - 0.18, 0.58)], tone=PAPER, width=0.7)
-
-
-def draw_potion(a):
-    cx = 0.5
-    seq = []
-    for i in range(48):
-        ang = math.radians(-60 + i * (300 / 47))
-        seq.append((cx + 0.26 * math.cos(ang - math.pi / 2 + math.pi / 2), 0.62 + 0.26 * math.sin(ang) * 520 / 640))
-    body = [(cx - 0.07, 0.25), (cx + 0.07, 0.25), (cx + 0.07, 0.38)]
-    pts = []
-    for i in range(41):
-        ang = math.radians(-58 + i * 296 / 40)
-        pts.append((cx + 0.27 * math.sin(ang + math.pi / 2 - math.pi / 2) * 1.0, 0.63 - 0.27 * math.cos(ang) * 520 / 640))
-    a.shape([(cx - 0.07, 0.25), (cx + 0.07, 0.25), (cx + 0.07, 0.4)] + [(cx + 0.27 * math.sin(t), 0.63 - 0.27 * math.cos(t) * 520 / 640) for t in [math.radians(40 + k * 280 / 40) for k in range(41)]] + [(cx - 0.07, 0.4)])
-    # liquid line + hatching below it
-    a.line([(cx - 0.25, 0.62), (cx - 0.1, 0.6), (cx + 0.05, 0.63), (cx + 0.25, 0.61)], width=0.45)
-    a.hatch([(cx - 0.3, 0.61), (cx + 0.3, 0.61), (cx + 0.3, 0.95), (cx - 0.3, 0.95)], angle=55, gap=0.022, width=0.28)
-    a.shape([(cx - 0.085, 0.16), (cx + 0.085, 0.16), (cx + 0.075, 0.25), (cx - 0.075, 0.25)], tone=SHADE)
-    a.shape([(cx - 0.14, 0.5), (cx + 0.14, 0.5), (cx + 0.13, 0.58), (cx - 0.13, 0.58)], tone=PAPER, width=0.5)
-    a.ellipse(cx - 0.14, 0.73, 0.03, 0.03, width=0.4, fill=False)
-    a.ellipse(cx + 0.1, 0.79, 0.02, 0.02, width=0.4, fill=False)
-
-
-def draw_helmet(a):
-    """A knight's great helm seen from the front: rounded crown, T-shaped visor slit,
-    breathing holes, a riveted brow band and a plume, so it never reads as an animal."""
-    cx = 0.5
-    k = a.w / a.h
-    # crest: a horsehair plume fanning back from the socket, drawn as tapered strands
-    tips = [(cx - 0.05, 0.02), (cx + 0.04, -0.0), (cx + 0.13, 0.01), (cx + 0.21, 0.04), (cx + 0.28, 0.09), (cx + 0.32, 0.16), (cx + 0.33, 0.23)]
-    fan = [(cx - 0.03, 0.21)] + a.smooth(tips, 2) + [(cx + 0.03, 0.22)]
-    a.shape(fan, tone=SHADE, width=0.8)
-    for (tx, ty) in tips[1:-1]:
-        a.line(a.smooth([(cx, 0.21), (cx + (tx - cx) * 0.35, 0.21 + (ty - 0.21) * 0.75), (tx, ty)], 2), width=0.32)
-    a.shape([(cx - 0.05, 0.26), (cx + 0.05, 0.26), (cx + 0.035, 0.2), (cx - 0.035, 0.2)], tone=SHADE, width=0.7)
-    # the helm: flat-bottomed barrel with a rounded crown
-    crown = [(cx + 0.3 * math.cos(math.radians(t)), 0.44 - 0.2 * math.sin(math.radians(t)) * k * 1.0) for t in range(0, 181, 10)]
-    body = [(cx - 0.3, 0.44), (cx - 0.3, 0.86), (cx - 0.24, 0.9), (cx + 0.24, 0.9), (cx + 0.3, 0.86), (cx + 0.3, 0.44)]
-    a.shape(crown + body[1:], tone=PAPER)
-    # ridge down the middle of the face plate
-    a.line([(cx, 0.27), (cx, 0.5)], width=0.45)
-    # riveted brow band
-    a.shape([(cx - 0.3, 0.44), (cx + 0.3, 0.44), (cx + 0.3, 0.5), (cx - 0.3, 0.5)], tone=SHADE, width=0.6)
-    for x in (-0.24, -0.12, 0.12, 0.24):
-        a.ellipse(cx + x, 0.47, 0.011, 0.011, width=0.5)
-    # T visor: a wide eye slit and the nose / mouth opening below it
-    a.blot([(cx - 0.24, 0.54), (cx + 0.24, 0.54), (cx + 0.23, 0.59), (cx + 0.045, 0.59), (cx + 0.045, 0.78), (cx - 0.045, 0.78), (cx - 0.045, 0.59), (cx - 0.23, 0.59)])
-    # breathing holes on each cheek
-    for side in (-1, 1):
-        for i in range(3):
-            for j in range(2):
-                a.blot_ellipse(cx + side * (0.12 + 0.045 * j), 0.66 + 0.05 * i, 0.009, 0.009)
-    # lower rim
-    a.line([(cx - 0.29, 0.84), (cx + 0.29, 0.84)], width=0.4)
-    # shade side
-    a.hatch([(cx + 0.1, 0.27), (cx + 0.4, 0.27), (cx + 0.4, 0.92), (cx + 0.1, 0.92)], angle=50, gap=0.02, width=0.28)
-
-
-def draw_bow(a):
-    cx = 0.5
-    pts_out, pts_in = [], []
-    for i in range(31):
-        t = i / 30
-        y = 0.06 + 0.84 * t
-        x = cx - 0.05 + 0.25 * math.sin(math.pi * t)
-        pts_out.append((x + 0.02, y))
-        pts_in.append((x - 0.025, y))
-    a.shape(pts_out + pts_in[::-1], tone=SHADE)
-    a.line([(cx - 0.05, 0.065), (cx - 0.05, 0.895)], width=0.4)
-    a.shape([(cx + 0.17, 0.45), (cx + 0.23, 0.45), (cx + 0.23, 0.53), (cx + 0.17, 0.53)])
-    # arrow nocked
-    a.line([(cx - 0.27, 0.49), (cx + 0.32, 0.49)], width=0.5)
-    a.shape([(cx - 0.33, 0.49), (cx - 0.26, 0.465), (cx - 0.26, 0.515)])
-    a.shape([(cx + 0.27, 0.49), (cx + 0.33, 0.45), (cx + 0.35, 0.47), (cx + 0.31, 0.49), (cx + 0.35, 0.51), (cx + 0.33, 0.53)], tone=SHADE)
-
-
-def draw_staff(a):
-    cx = 0.48
-    a.shape([(cx - 0.025, 0.2), (cx + 0.02, 0.2), (cx + 0.05, 0.5), (cx + 0.02, 0.92), (cx - 0.02, 0.92), (cx + 0.005, 0.5)], tone=SHADE)
-    for y in (0.4, 0.62, 0.8):
-        a.line([(cx - 0.015 + (y - 0.2) * 0.05, y), (cx + 0.03, y + 0.015)], width=0.35)
-    # gnarled crook holding a stone
-    a.shape([(cx - 0.02, 0.22), (cx - 0.1, 0.16), (cx - 0.11, 0.06), (cx - 0.03, 0.02), (cx + 0.07, 0.03), (cx + 0.12, 0.1), (cx + 0.08, 0.2),
-             (cx + 0.02, 0.21), (cx + 0.06, 0.14), (cx + 0.05, 0.08), (cx - 0.02, 0.07), (cx - 0.06, 0.1), (cx - 0.05, 0.16)], tone=SHADE)
-    a.ellipse(cx + 0.01, 0.135, 0.05, 0.05)
-    a.hatch([(cx + 0.01, 0.08), (cx + 0.07, 0.08), (cx + 0.07, 0.2), (cx + 0.01, 0.2)], angle=35, gap=0.014, width=0.24)
-
-
-def draw_chest(a):
-    # front-on chest with a domed lid
-    x0, x1 = 0.12, 0.88
-    a.shape([(x0, 0.48), (x1, 0.48), (x1, 0.88), (x0, 0.88)])
-    lid = [(x0, 0.48)] + [(0.5 + 0.38 * math.cos(math.pi + math.pi * k / 30), 0.48 + 0.2 * math.sin(math.pi + math.pi * k / 30) * 520 / 640 * 1.4) for k in range(31)] + [(x1, 0.48)]
-    a.shape(lid, tone=SHADE)
-    for y in (0.6, 0.74):
-        a.line([(x0, y), (x1, y)], width=0.35)
-    for x in (0.22, 0.78):
-        a.shape([(x - 0.035, 0.3), (x + 0.035, 0.3), (x + 0.035, 0.88), (x - 0.035, 0.88)], tone=PAPER, width=0.7)
-    a.hatch([(0.5, 0.25), (0.95, 0.25), (0.95, 0.9), (0.5, 0.9)], angle=52, gap=0.02, width=0.28)
-    a.shape([(0.44, 0.44), (0.56, 0.44), (0.56, 0.58), (0.5, 0.62), (0.44, 0.58)], tone=PAPER)
-    a.blot_ellipse(0.5, 0.505, 0.014, 0.014)
-
-
-def draw_coin_purse(a):
-    cx = 0.5
-    a.shape([(cx - 0.12, 0.3), (cx + 0.12, 0.3), (cx + 0.3, 0.55), (cx + 0.3, 0.75), (cx + 0.2, 0.88), (cx - 0.2, 0.88), (cx - 0.3, 0.75), (cx - 0.3, 0.55)], tone=SHADE)
-    a.shape([(cx - 0.12, 0.3), (cx - 0.18, 0.18), (cx - 0.05, 0.24), (cx, 0.15), (cx + 0.05, 0.24), (cx + 0.18, 0.18), (cx + 0.12, 0.3)])
-    a.line([(cx - 0.14, 0.31), (cx + 0.14, 0.31)], width=0.8)
-    a.line([(cx + 0.1, 0.31), (cx + 0.2, 0.4), (cx + 0.16, 0.46)], width=0.5)
-    a.hatch([(cx + 0.05, 0.3), (cx + 0.35, 0.3), (cx + 0.35, 0.9), (cx + 0.05, 0.9)], angle=55, gap=0.022, width=0.28)
-    a.ellipse(cx - 0.32, 0.86, 0.07, 0.05)
-    a.ellipse(cx - 0.31, 0.86, 0.04, 0.025, fill=False, width=0.4)
-
-
-def draw_lantern(a):
-    cx = 0.5
-    a.line([(cx - 0.08, 0.14), (cx, 0.04), (cx + 0.08, 0.14)], width=0.8)
-    a.shape([(cx - 0.16, 0.14), (cx + 0.16, 0.14), (cx + 0.2, 0.22), (cx - 0.2, 0.22)], tone=SHADE)
-    a.shape([(cx - 0.17, 0.22), (cx + 0.17, 0.22), (cx + 0.15, 0.78), (cx - 0.15, 0.78)])
-    for x in (-0.17, 0.0, 0.17):
-        a.line([(cx + x * 0.95, 0.22), (cx + x * 0.88, 0.78)], width=0.6)
-    # flame
-    a.shape([(cx, 0.36), (cx + 0.05, 0.5), (cx + 0.03, 0.58), (cx - 0.03, 0.58), (cx - 0.05, 0.5)], tone=PAPER, width=0.6)
-    a.shape([(cx - 0.2, 0.78), (cx + 0.2, 0.78), (cx + 0.22, 0.88), (cx - 0.22, 0.88)], tone=SHADE)
-    a.hatch([(cx + 0.06, 0.2), (cx + 0.3, 0.2), (cx + 0.3, 0.9), (cx + 0.06, 0.9)], angle=60, gap=0.02, width=0.26)
-
-
-def draw_scroll(a):
-    a.shape([(0.22, 0.2), (0.78, 0.2), (0.78, 0.8), (0.22, 0.8)])
-    for y in (0.32, 0.4, 0.48, 0.56, 0.64):
-        a.line([(0.3, y), (0.3 + a.rng.uniform(0.3, 0.4), y)], width=0.3)
-    for y in (0.2, 0.8):
-        a.ellipse(0.5, y, 0.32, 0.035, tone=SHADE)
-        a.ellipse(0.18, y, 0.04, 0.035)
-        a.ellipse(0.82, y, 0.04, 0.035)
-    a.hatch([(0.6, 0.15), (0.9, 0.15), (0.9, 0.85), (0.6, 0.85)], angle=58, gap=0.022, width=0.26)
-    a.shape([(0.46, 0.8), (0.54, 0.8), (0.58, 0.93), (0.5, 0.89), (0.42, 0.93)], tone=PAPER, width=0.6)
-
-
-def draw_relic(a):
-    """A reliquary: a faceted crystal held in a pronged cup on a stemmed, footed stand,
-    so it reads as treasure rather than a standing stone."""
-    cx = 0.5
-    # crystal: a long hexagonal gem
-    gem = [(cx, 0.06), (cx + 0.13, 0.17), (cx + 0.13, 0.36), (cx, 0.46), (cx - 0.13, 0.36), (cx - 0.13, 0.17)]
-    a.shape(gem, tone=PAPER)
-    a.line([(cx, 0.06), (cx - 0.04, 0.2), (cx, 0.46)], width=0.4)
-    a.line([(cx - 0.04, 0.2), (cx - 0.13, 0.17)], width=0.35)
-    a.line([(cx - 0.04, 0.2), (cx + 0.13, 0.17)], width=0.35)
-    a.line([(cx - 0.04, 0.2), (cx - 0.02, 0.36)], width=0.3)
-    a.hatch([(cx + 0.0, 0.06), (cx + 0.14, 0.17), (cx + 0.14, 0.37), (cx, 0.47)], angle=60, gap=0.016, width=0.26)
-    a.line([(cx - 0.085, 0.22), (cx - 0.075, 0.3)], width=0.45)
-    # pronged cup
-    a.shape([(cx - 0.17, 0.4), (cx - 0.11, 0.34), (cx - 0.09, 0.42), (cx, 0.47), (cx + 0.09, 0.42), (cx + 0.11, 0.34), (cx + 0.17, 0.4),
-             (cx + 0.13, 0.52), (cx - 0.13, 0.52)], tone=SHADE, width=0.8)
-    a.line([(cx - 0.12, 0.48), (cx + 0.12, 0.48)], width=0.35)
-    # knopped stem
-    a.shape([(cx - 0.035, 0.52), (cx + 0.035, 0.52), (cx + 0.03, 0.7), (cx - 0.03, 0.7)], tone=PAPER, width=0.7)
-    a.ellipse(cx, 0.61, 0.07, 0.03, tone=SHADE, width=0.7)
-    # stepped round foot
-    a.shape([(cx - 0.1, 0.7), (cx + 0.1, 0.7), (cx + 0.12, 0.76), (cx - 0.12, 0.76)], tone=PAPER, width=0.7)
-    a.shape([(cx - 0.12, 0.76), (cx + 0.12, 0.76), (cx + 0.22, 0.86), (cx + 0.22, 0.9), (cx - 0.22, 0.9), (cx - 0.22, 0.86)], tone=SHADE, width=0.8)
-    a.line([(cx - 0.2, 0.86), (cx + 0.2, 0.86)], width=0.35)
-    a.hatch([(cx + 0.04, 0.5), (cx + 0.3, 0.5), (cx + 0.3, 0.92), (cx + 0.04, 0.92)], angle=50, gap=0.018, width=0.26)
-
-
-def draw_crate(a):
-    a.shape([(0.14, 0.3), (0.86, 0.3), (0.86, 0.88), (0.14, 0.88)])
-    a.shape([(0.2, 0.36), (0.8, 0.36), (0.8, 0.82), (0.2, 0.82)], fill=False, width=0.45)
-    a.shape([(0.2, 0.78), (0.74, 0.36), (0.8, 0.4), (0.26, 0.82)], tone=SHADE, width=0.5)
-    a.hatch([(0.5, 0.28), (0.9, 0.28), (0.9, 0.9), (0.5, 0.9)], angle=48, gap=0.022, width=0.26)
-    for (x, y) in ((0.17, 0.33), (0.83, 0.33), (0.17, 0.85), (0.83, 0.85)):
-        a.ellipse(x, y, 0.01, 0.01, width=0.4)
-
-
 # ---------------------------------------------------------------- map landmarks
+# The landmarks with a model (tower, tree, city, cave, mountain, sign) are rendered by
+# render_models.gd + ink_pass.py; the river bridge and the player's pawn stay drawn here.
 
 def landmark(name, draw, w=360, h=420, seed=9):
     a = Art(w, h, seed=seed, stroke=9.0, margin=14)
     draw(a)
     a.save("land_" + name)
-
-
-def draw_tower(a):
-    a.shape([(0.3, 0.93), (0.33, 0.35), (0.67, 0.35), (0.7, 0.93)])
-    a.shape([(0.26, 0.35), (0.26, 0.24), (0.33, 0.24), (0.33, 0.29), (0.42, 0.29), (0.42, 0.24), (0.58, 0.24), (0.58, 0.29), (0.67, 0.29), (0.67, 0.24), (0.74, 0.24), (0.74, 0.35)], tone=SHADE)
-    a.shape([(0.44, 0.93), (0.44, 0.8), (0.5, 0.75), (0.56, 0.8), (0.56, 0.93)], tone=SHADE, width=0.6)
-    a.blot([(0.47, 0.5), (0.53, 0.5), (0.53, 0.6), (0.47, 0.6)])
-    a.hatch([(0.52, 0.2), (0.8, 0.2), (0.8, 0.95), (0.52, 0.95)], angle=55, gap=0.035, width=0.3)
-    a.line([(0.5, 0.24), (0.5, 0.06)], width=0.5)
-    a.shape([(0.5, 0.06), (0.66, 0.1), (0.5, 0.14)], tone=SHADE, width=0.5)
-
-
-def draw_tree(a):
-    a.shape([(0.46, 0.93), (0.47, 0.6), (0.53, 0.6), (0.54, 0.93)], tone=SHADE)
-    crown = []
-    for i in range(18):
-        ang = 2 * math.pi * i / 18
-        r = 0.3 + (0.05 if i % 2 == 0 else 0.0)
-        crown.append((0.5 + r * math.cos(ang), 0.38 + r * math.sin(ang) * 0.86 * 360 / 420))
-    a.shape(crown)
-    a.hatch([(0.5, 0.05), (0.95, 0.05), (0.95, 0.7), (0.5, 0.7)], angle=60, gap=0.035, width=0.3)
-    for (x, y) in ((0.38, 0.32), (0.55, 0.42), (0.42, 0.5)):
-        a.line([(x - 0.04, y), (x, y - 0.03), (x + 0.04, y)], width=0.35)
-
-
-def draw_cave(a):
-    a.shape([(0.06, 0.93), (0.16, 0.55), (0.32, 0.3), (0.5, 0.2), (0.7, 0.28), (0.86, 0.5), (0.95, 0.93)], tone=SHADE)
-    a.blot([(0.32, 0.93), (0.34, 0.7), (0.42, 0.56), (0.52, 0.53), (0.62, 0.58), (0.68, 0.72), (0.7, 0.93)])
-    a.hatch([(0.6, 0.15), (1.0, 0.15), (1.0, 0.95), (0.6, 0.95)], angle=50, gap=0.035, width=0.3)
-    a.line([(0.22, 0.5), (0.3, 0.45)], width=0.35)
-    a.line([(0.76, 0.42), (0.82, 0.5)], width=0.35)
-
-
-def draw_city(a):
-    for (x0, x1, top, roof) in ((0.08, 0.38, 0.6, 0.42), (0.62, 0.92, 0.62, 0.44), (0.3, 0.7, 0.45, 0.2)):
-        a.shape([(x0, 0.93), (x0, top), ((x0 + x1) / 2, roof), (x1, top), (x1, 0.93)])
-        a.shape([(x0 - 0.02, top + 0.01), ((x0 + x1) / 2, roof - 0.02), (x1 + 0.02, top + 0.01)], tone=SHADE, width=0.7, closed=False, fill=False)
-        a.hatch([((x0 + x1) / 2, roof), (x1, roof), (x1, top), ((x0 + x1) / 2, top)], angle=50, gap=0.03, width=0.28)
-    a.blot([(0.46, 0.93), (0.46, 0.78), (0.54, 0.78), (0.54, 0.93)])
-    a.blot([(0.18, 0.72), (0.24, 0.72), (0.24, 0.79), (0.18, 0.79)])
-    a.blot([(0.74, 0.74), (0.8, 0.74), (0.8, 0.81), (0.74, 0.81)])
 
 
 def draw_river(a):
@@ -779,20 +307,6 @@ def draw_river(a):
     a.hatch([(0.5, 0.4), (1.0, 0.4), (1.0, 0.95), (0.5, 0.95)], angle=50, gap=0.035, width=0.28)
     for y in (0.82, 0.9):
         a.line([(0.32, y), (0.4, y - 0.02), (0.48, y), (0.56, y - 0.02), (0.64, y)], width=0.45)
-
-
-def draw_mountain(a):
-    a.shape([(0.04, 0.93), (0.36, 0.2), (0.5, 0.38), (0.62, 0.28), (0.96, 0.93)], tone=PAPER)
-    a.shape([(0.36, 0.2), (0.44, 0.33), (0.39, 0.32), (0.34, 0.37), (0.29, 0.33)], tone=PAPER, width=0.5)
-    a.hatch([(0.36, 0.15), (1.0, 0.15), (1.0, 0.95), (0.36, 0.95)], angle=55, gap=0.035, width=0.3)
-
-
-def draw_sign(a):
-    a.shape([(0.47, 0.93), (0.47, 0.2), (0.53, 0.2), (0.53, 0.93)], tone=SHADE)
-    a.shape([(0.2, 0.25), (0.72, 0.22), (0.82, 0.31), (0.72, 0.4), (0.2, 0.42)])
-    a.shape([(0.8, 0.5), (0.3, 0.48), (0.2, 0.57), (0.3, 0.66), (0.8, 0.64)])
-    a.line([(0.3, 0.31), (0.6, 0.31)], width=0.3)
-    a.line([(0.4, 0.57), (0.7, 0.57)], width=0.3)
 
 
 def draw_pawn(a):
@@ -1198,308 +712,8 @@ def popup_trees():
 
 
 # ---------------------------------------------------------------- scenery (Prop parts)
-# Pop-up scenery for the book: each piece is a side-view cut-out that folds up from the page,
-# drawn bigger and with more detail than the map landmarks. The river lies flat on the page.
-
-def prop(name, draw, w=520, h=640, seed=31, ground_line=True):
-    a = Art(w, h, seed=seed, stroke=10.0, margin=16)
-    draw(a)
-    if ground_line:
-        ground(a, 0.06, 0.94, 0.95)
-    a.save("prop_" + name)
-
-
-def _bricks(a, x0, x1, y0, y1, rows=5, width=0.3):
-    for i in range(1, rows):
-        y = y0 + (y1 - y0) * i / rows
-        a.line([(x0 + 0.01, y), (x1 - 0.01, y + 0.003)], width=width)
-        off = 0.5 if i % 2 else 0.0
-        for k in range(3):
-            x = x0 + (x1 - x0) * (k + off + 0.25) / 3.2
-            a.line([(x, y), (x, y + (y1 - y0) / rows * 0.95)], width=width * 0.9)
-
-
-def draw_p_bridge(a):
-    # a humped stone bridge with a railing; the arch shows the water beneath
-    a.shape([(0.02, 0.93), (0.06, 0.72), (0.2, 0.58), (0.5, 0.52), (0.8, 0.58), (0.94, 0.72), (0.98, 0.93),
-             (0.76, 0.93), (0.72, 0.78), (0.6, 0.7), (0.5, 0.685), (0.4, 0.7), (0.28, 0.78), (0.24, 0.93)])
-    # voussoirs around the arch
-    for t in range(9):
-        ang = math.pi * (0.08 + 0.84 * t / 8)
-        cx, cy, rx, ry = 0.5, 0.93, 0.27, 0.245
-        x0, y0 = cx - rx * math.cos(ang), cy - ry * math.sin(ang)
-        x1, y1 = cx - (rx + 0.05) * math.cos(ang), cy - (ry + 0.05) * math.sin(ang)
-        a.line([(x0, y0), (x1, y1)], width=0.45)
-    a.line([(0.1, 0.68), (0.25, 0.6), (0.5, 0.56), (0.75, 0.6), (0.9, 0.68)], width=0.35)
-    # railing posts and rail
-    rail = [(0.06, 0.63), (0.2, 0.5), (0.5, 0.44), (0.8, 0.5), (0.94, 0.63)]
-    a.line(rail, width=0.8)
-    for (x, y) in ((0.08, 0.7), (0.2, 0.58), (0.35, 0.54), (0.5, 0.52), (0.65, 0.54), (0.8, 0.58), (0.92, 0.7)):
-        top = y - 0.08
-        a.shape([(x - 0.012, y), (x - 0.012, top), (x + 0.012, top), (x + 0.012, y)], tone=SHADE, width=0.5)
-    a.hatch([(0.55, 0.5), (1.0, 0.5), (1.0, 0.95), (0.55, 0.95)], angle=50, gap=0.03, width=0.28)
-    # water under the arch
-    for y in (0.85, 0.9):
-        a.line([(0.3, y), (0.38, y - 0.015), (0.46, y), (0.54, y - 0.015), (0.62, y), (0.7, y - 0.015)], width=0.45)
-
-
-def draw_p_tree(a):
-    # a gnarled bare tree, branches drawn as tapered strokes
-    a.shape([(0.42, 0.93), (0.45, 0.62), (0.4, 0.42), (0.47, 0.44), (0.5, 0.55), (0.53, 0.38), (0.58, 0.4), (0.55, 0.62), (0.58, 0.93)], tone=SHADE)
-    for seq in ([(0.45, 0.55), (0.3, 0.42), (0.2, 0.3), (0.14, 0.27)], [(0.31, 0.43), (0.28, 0.3)],
-                [(0.55, 0.52), (0.7, 0.4), (0.82, 0.32), (0.88, 0.2)], [(0.7, 0.4), (0.76, 0.46)],
-                [(0.53, 0.38), (0.56, 0.24), (0.52, 0.12)], [(0.42, 0.42), (0.36, 0.22), (0.4, 0.1)], [(0.56, 0.24), (0.66, 0.16)]):
-        a.line(seq, width=1.0)
-    a.hatch([(0.5, 0.4), (0.62, 0.4), (0.62, 0.93), (0.5, 0.93)], angle=60, gap=0.022, width=0.28)
-    a.line([(0.47, 0.7), (0.5, 0.75), (0.48, 0.82)], width=0.35)
-    # roots
-    a.shape([(0.32, 0.93), (0.43, 0.86), (0.44, 0.93)], tone=SHADE, width=0.5)
-    a.shape([(0.56, 0.93), (0.58, 0.86), (0.7, 0.93)], tone=SHADE, width=0.5)
-
-
-def draw_p_pine(a):
-    a.shape([(0.47, 0.93), (0.47, 0.78), (0.53, 0.78), (0.53, 0.93)], tone=SHADE)
-    for i, (top, bottom, half) in enumerate(((0.04, 0.3, 0.16), (0.18, 0.5, 0.25), (0.34, 0.68, 0.33), (0.5, 0.82, 0.4))):
-        a.shape([(0.5, top), (0.5 + half, bottom), (0.5 + half * 0.6, bottom - 0.02), (0.5 + half * 0.35, bottom + 0.015),
-                 (0.5, bottom - 0.01), (0.5 - half * 0.35, bottom + 0.015), (0.5 - half * 0.6, bottom - 0.02), (0.5 - half, bottom)])
-        a.hatch([(0.5, top), (0.5 + half, bottom), (0.5, bottom)], angle=58, gap=0.026, width=0.28)
-    for (x, y) in ((0.42, 0.42), (0.56, 0.6), (0.38, 0.72)):
-        a.line([(x, y), (x + 0.03, y + 0.02)], width=0.3)
-
-
-def draw_p_rock(a):
-    a.shape([(0.06, 0.93), (0.1, 0.7), (0.22, 0.5), (0.4, 0.4), (0.58, 0.44), (0.7, 0.58), (0.8, 0.62), (0.92, 0.76), (0.95, 0.93)])
-    a.line([(0.4, 0.4), (0.44, 0.62), (0.36, 0.93)], width=0.45)
-    a.line([(0.7, 0.58), (0.66, 0.76), (0.72, 0.93)], width=0.4)
-    a.hatch([(0.44, 0.4), (1.0, 0.4), (1.0, 0.95), (0.44, 0.95)], angle=52, gap=0.026, width=0.28)
-    a.shape([(0.06, 0.93), (0.12, 0.84), (0.2, 0.86), (0.24, 0.93)], tone=SHADE, width=0.5)
-
-
-def draw_p_tower(a):
-    a.shape([(0.28, 0.93), (0.32, 0.3), (0.68, 0.3), (0.72, 0.93)])
-    a.shape([(0.24, 0.3), (0.24, 0.19), (0.31, 0.19), (0.31, 0.24), (0.4, 0.24), (0.4, 0.19), (0.47, 0.19), (0.47, 0.24),
-             (0.53, 0.24), (0.53, 0.19), (0.6, 0.19), (0.6, 0.24), (0.69, 0.24), (0.69, 0.19), (0.76, 0.19), (0.76, 0.3)], tone=SHADE)
-    _bricks(a, 0.31, 0.69, 0.32, 0.92, rows=9, width=0.25)
-    a.shape([(0.42, 0.93), (0.42, 0.78), (0.5, 0.72), (0.58, 0.78), (0.58, 0.93)], tone=SHADE, width=0.7)
-    a.line([(0.5, 0.73), (0.5, 0.93)], width=0.35)
-    a.blot([(0.47, 0.42), (0.53, 0.42), (0.53, 0.52), (0.47, 0.52)])
-    a.blot([(0.47, 0.58), (0.53, 0.58), (0.53, 0.66), (0.47, 0.66)])
-    a.hatch([(0.52, 0.18), (0.8, 0.18), (0.8, 0.95), (0.52, 0.95)], angle=55, gap=0.03, width=0.28)
-    a.line([(0.5, 0.19), (0.5, 0.04)], width=0.55)
-    a.shape([(0.5, 0.04), (0.66, 0.075), (0.5, 0.11)], tone=SHADE, width=0.5)
-
-
-def draw_p_gate(a):
-    # two square towers and a portcullised arch
-    for x0, x1 in ((0.04, 0.3), (0.7, 0.96)):
-        a.shape([(x0, 0.93), (x0, 0.2), (x0 + 0.04, 0.2), (x0 + 0.04, 0.14), (x0 + 0.09, 0.14), (x0 + 0.09, 0.2), (x1 - 0.09, 0.2), (x1 - 0.09, 0.14),
-                 (x1 - 0.04, 0.14), (x1 - 0.04, 0.2), (x1, 0.2), (x1, 0.93)])
-        _bricks(a, x0, x1, 0.22, 0.92, rows=8, width=0.24)
-        a.blot([((x0 + x1) / 2 - 0.02, 0.36), ((x0 + x1) / 2 + 0.02, 0.36), ((x0 + x1) / 2 + 0.02, 0.46), ((x0 + x1) / 2 - 0.02, 0.46)])
-    a.shape([(0.3, 0.93), (0.3, 0.34), (0.7, 0.34), (0.7, 0.93), (0.62, 0.93), (0.62, 0.6), (0.56, 0.5), (0.5, 0.48), (0.44, 0.5), (0.38, 0.6), (0.38, 0.93)], tone=SHADE)
-    a.blot([(0.38, 0.93), (0.38, 0.6), (0.44, 0.5), (0.5, 0.48), (0.56, 0.5), (0.62, 0.6), (0.62, 0.93), (0.6, 0.93), (0.6, 0.62), (0.4, 0.62), (0.4, 0.93)])
-    for x in (0.44, 0.5, 0.56):
-        a.line([(x, 0.52), (x, 0.84)], width=0.6)
-    for y in (0.62, 0.72, 0.82):
-        a.line([(0.4, y), (0.6, y)], width=0.5)
-    a.hatch([(0.7, 0.1), (1.0, 0.1), (1.0, 0.95), (0.7, 0.95)], angle=55, gap=0.03, width=0.28)
-
-
-def draw_p_wall_ruin(a):
-    a.shape([(0.06, 0.93), (0.06, 0.36), (0.14, 0.3), (0.2, 0.36), (0.26, 0.24), (0.34, 0.3), (0.4, 0.2), (0.48, 0.42), (0.56, 0.5),
-             (0.64, 0.46), (0.7, 0.6), (0.8, 0.66), (0.86, 0.62), (0.92, 0.74), (0.92, 0.93)])
-    _bricks(a, 0.06, 0.92, 0.3, 0.92, rows=7, width=0.26)
-    a.blot([(0.22, 0.5), (0.3, 0.5), (0.3, 0.64), (0.22, 0.64)])
-    a.hatch([(0.5, 0.4), (0.95, 0.4), (0.95, 0.95), (0.5, 0.95)], angle=52, gap=0.028, width=0.28)
-    for (x, y, r) in ((0.78, 0.9, 0.04), (0.88, 0.88, 0.03), (0.66, 0.91, 0.025)):
-        a.ellipse(x, y, r, r * 0.7, tone=SHADE, width=0.5)
-    a.pencil([(0.4, 0.2), (0.44, 0.28), (0.4, 0.34)], width=0.4, value=160)
-
-
-def draw_p_house(a):
-    a.shape([(0.14, 0.93), (0.14, 0.5), (0.86, 0.5), (0.86, 0.93)])
-    a.shape([(0.06, 0.52), (0.5, 0.12), (0.94, 0.52)], tone=SHADE)
-    for y in (0.24, 0.32, 0.4, 0.48):
-        half = 0.44 * (y - 0.12) / 0.4
-        a.line([(0.5 - half, y), (0.5 + half, y)], width=0.35)
-    a.shape([(0.66, 0.3), (0.66, 0.14), (0.74, 0.14), (0.74, 0.38)], tone=SHADE, width=0.6)
-    a.shape([(0.42, 0.93), (0.42, 0.68), (0.58, 0.68), (0.58, 0.93)], tone=SHADE, width=0.7)
-    a.ellipse(0.555, 0.81, 0.008, 0.008, width=0.4)
-    for x0 in (0.2, 0.66):
-        a.shape([(x0, 0.6), (x0 + 0.14, 0.6), (x0 + 0.14, 0.72), (x0, 0.72)], width=0.6)
-        a.line([(x0 + 0.07, 0.6), (x0 + 0.07, 0.72)], width=0.35)
-        a.line([(x0, 0.66), (x0 + 0.14, 0.66)], width=0.35)
-    a.line([(0.14, 0.62), (0.2, 0.62)], width=0.3)
-    a.hatch([(0.5, 0.1), (1.0, 0.1), (1.0, 0.95), (0.5, 0.95)], angle=50, gap=0.03, width=0.28)
-    # smoke curl from the chimney
-    a.pencil([(0.7, 0.13), (0.68, 0.08), (0.73, 0.05), (0.7, 0.01)], width=0.45, value=150, curve=True)
-
-
-def draw_p_tent(a):
-    a.shape([(0.06, 0.93), (0.5, 0.18), (0.94, 0.93)])
-    a.shape([(0.5, 0.18), (0.5, 0.93), (0.34, 0.93), (0.44, 0.6)], tone=SHADE, width=0.6)
-    a.blot([(0.5, 0.42), (0.6, 0.93), (0.5, 0.93)])
-    for t in (0.33, 0.66):
-        a.line([(0.5 - 0.44 * t, 0.18 + 0.75 * t), (0.5 + 0.44 * t, 0.18 + 0.75 * t)], width=0.0001)
-    a.hatch([(0.5, 0.18), (0.94, 0.93), (0.5, 0.93)], angle=55, gap=0.03, width=0.28)
-    # stripes down the canvas
-    for x in (0.28, 0.72):
-        a.line([(0.5, 0.2), (x, 0.93)], width=0.4)
-    a.line([(0.5, 0.18), (0.5, 0.04)], width=0.55)
-    a.shape([(0.5, 0.04), (0.66, 0.07), (0.5, 0.1)], tone=SHADE, width=0.5)
-    a.line([(0.06, 0.93), (0.0, 0.95)], width=0.4)
-    a.line([(0.94, 0.93), (1.0, 0.95)], width=0.4)
-
-
-def draw_p_campfire(a):
-    # logs crossed under a tall three-tongued flame
-    a.shape([(0.14, 0.9), (0.18, 0.82), (0.82, 0.7), (0.86, 0.78)], tone=SHADE, width=0.8)
-    a.shape([(0.14, 0.72), (0.18, 0.66), (0.86, 0.86), (0.82, 0.93)], tone=SHADE, width=0.8)
-    for (x, y) in ((0.16, 0.86), (0.84, 0.74), (0.16, 0.69), (0.84, 0.9)):
-        a.ellipse(x, y, 0.03, 0.04, width=0.5)
-    a.shape([(0.28, 0.78), (0.3, 0.55), (0.38, 0.42), (0.4, 0.55), (0.46, 0.3), (0.5, 0.06), (0.56, 0.28), (0.6, 0.48),
-             (0.64, 0.36), (0.72, 0.58), (0.72, 0.78)])
-    a.shape([(0.4, 0.78), (0.42, 0.6), (0.5, 0.36), (0.56, 0.58), (0.6, 0.78)], tone=SHADE, width=0.6)
-    a.blot([(0.46, 0.78), (0.48, 0.66), (0.5, 0.56), (0.53, 0.66), (0.54, 0.78)])
-    for (x, y) in ((0.24, 0.3), (0.76, 0.22), (0.66, 0.12)):
-        a.ellipse(x, y, 0.012, 0.012, width=0.4)
-    for (x, y) in ((0.06, 0.93), (0.22, 0.93), (0.78, 0.93), (0.94, 0.93)):
-        a.ellipse(x, y - 0.02, 0.05, 0.035, tone=SHADE, width=0.6)
-
-
-def draw_p_statue(a):
-    # a cloaked knight raising a sword, shield at the hip, on a stepped plinth
-    a.shape([(0.2, 0.93), (0.2, 0.86), (0.26, 0.86), (0.26, 0.72), (0.74, 0.72), (0.74, 0.86), (0.8, 0.86), (0.8, 0.93)], tone=SHADE)
-    _bricks(a, 0.26, 0.74, 0.72, 0.86, rows=2, width=0.24)
-    # cloak and body
-    a.shape([(0.32, 0.72), (0.34, 0.52), (0.36, 0.38), (0.42, 0.33), (0.58, 0.33), (0.64, 0.38), (0.66, 0.52), (0.68, 0.72)])
-    a.line([(0.45, 0.36), (0.42, 0.72)], width=0.35)
-    a.line([(0.55, 0.36), (0.58, 0.72)], width=0.35)
-    a.shape([(0.42, 0.44), (0.58, 0.44), (0.57, 0.5), (0.43, 0.5)], tone=SHADE, width=0.5)
-    # helmed head
-    a.shape([(0.44, 0.33), (0.44, 0.22), (0.47, 0.18), (0.53, 0.18), (0.56, 0.22), (0.56, 0.33)])
-    a.line([(0.45, 0.26), (0.55, 0.26)], width=0.5)
-    a.line([(0.5, 0.18), (0.5, 0.32)], width=0.3)
-    # raised sword arm
-    a.shape([(0.58, 0.37), (0.68, 0.26), (0.71, 0.29), (0.62, 0.41)])
-    a.shape([(0.685, 0.27), (0.7, 0.03), (0.735, 0.03), (0.715, 0.27)], tone=SHADE, width=0.6)
-    a.line([(0.65, 0.255), (0.77, 0.255)], width=0.7)
-    # kite shield
-    a.shape([(0.3, 0.46), (0.44, 0.46), (0.44, 0.58), (0.37, 0.68), (0.3, 0.58)], tone=PAPER)
-    a.line([(0.37, 0.47), (0.37, 0.66)], width=0.35)
-    a.line([(0.31, 0.53), (0.43, 0.53)], width=0.35)
-    a.hatch([(0.5, 0.15), (0.8, 0.15), (0.8, 0.93), (0.5, 0.93)], angle=58, gap=0.026, width=0.28)
-    a.pencil([(0.3, 0.78), (0.4, 0.8)], width=0.35, value=150)
-
-
-def draw_p_well(a):
-    a.shape([(0.2, 0.93), (0.2, 0.62), (0.8, 0.62), (0.8, 0.93)])
-    a.ellipse(0.5, 0.62, 0.3, 0.05, tone=SHADE, width=0.8)
-    _bricks(a, 0.2, 0.8, 0.64, 0.92, rows=3, width=0.26)
-    for x in (0.24, 0.76):
-        a.shape([(x - 0.02, 0.62), (x - 0.02, 0.28), (x + 0.02, 0.28), (x + 0.02, 0.62)], tone=SHADE, width=0.6)
-    a.shape([(0.12, 0.3), (0.5, 0.1), (0.88, 0.3), (0.82, 0.32), (0.5, 0.16), (0.18, 0.32)], tone=SHADE)
-    a.line([(0.24, 0.36), (0.76, 0.36)], width=0.7)
-    a.line([(0.5, 0.36), (0.5, 0.48)], width=0.35)
-    a.shape([(0.45, 0.48), (0.55, 0.48), (0.54, 0.56), (0.46, 0.56)], tone=SHADE, width=0.5)
-    a.hatch([(0.5, 0.6), (0.82, 0.6), (0.82, 0.95), (0.5, 0.95)], angle=52, gap=0.03, width=0.28)
-
-
-def draw_p_crystal(a):
-    shards = [((0.5, 0.06), 0.09, 0.86), ((0.32, 0.3), 0.07, 0.88), ((0.68, 0.34), 0.07, 0.88), ((0.2, 0.56), 0.05, 0.9), ((0.8, 0.58), 0.05, 0.9)]
-    for (tip, half, base) in shards:
-        x, y = tip
-        a.shape([(x, y), (x + half, y + 0.1), (x + half * 0.9, base), (x - half * 0.9, base), (x - half, y + 0.1)])
-        a.line([(x, y), (x, base)], width=0.4)
-        a.hatch([(x, y), (x + half, y + 0.1), (x + half, base), (x, base)], angle=70, gap=0.022, width=0.26)
-    for (x, y) in ((0.42, 0.16), (0.6, 0.2), (0.26, 0.4)):
-        a.line([(x - 0.02, y), (x + 0.02, y)], width=0.4)
-        a.line([(x, y - 0.02), (x, y + 0.02)], width=0.4)
-    a.shape([(0.1, 0.93), (0.16, 0.86), (0.84, 0.86), (0.9, 0.93)], tone=SHADE, width=0.6)
-
-
-def draw_p_portal(a):
-    a.shape([(0.08, 0.93), (0.08, 0.4), (0.2, 0.18), (0.5, 0.08), (0.8, 0.18), (0.92, 0.4), (0.92, 0.93), (0.78, 0.93), (0.78, 0.44), (0.7, 0.28), (0.5, 0.21), (0.3, 0.28), (0.22, 0.44), (0.22, 0.93)])
-    for t in range(9):
-        ang = math.pi * (0.06 + 0.88 * t / 8)
-        a.line([(0.5 - 0.29 * math.cos(ang), 0.5 - 0.3 * math.sin(ang)), (0.5 - 0.42 * math.cos(ang), 0.5 - 0.42 * math.sin(ang))], width=0.4)
-    # the rift: an ink-dark opening with a white spiral cut into it
-    a.blot([(0.22, 0.93), (0.22, 0.44), (0.3, 0.28), (0.5, 0.21), (0.7, 0.28), (0.78, 0.44), (0.78, 0.93)])
-    spiral = []
-    for i in range(70):
-        t = i / 69 * 3.2 * math.pi
-        r = 0.02 + 0.2 * i / 69
-        spiral.append((0.5 + r * math.cos(t), 0.56 + r * math.sin(t) * 1.15))
-    for p, q in zip(spiral, spiral[1:]):
-        x0, y0 = a.P(*p)
-        x1, y1 = a.P(*q)
-        a.idr.line((x0, y0, x1, y1), fill=0, width=int(a.stroke * 0.45))
-    a.hatch([(0.78, 0.1), (1.0, 0.1), (1.0, 0.95), (0.78, 0.95)], angle=55, gap=0.03, width=0.28)
-
-
-def draw_p_cart(a):
-    a.shape([(0.1, 0.62), (0.1, 0.4), (0.18, 0.4), (0.18, 0.5), (0.74, 0.5), (0.74, 0.4), (0.82, 0.4), (0.82, 0.62)], tone=SHADE)
-    for x in (0.3, 0.46, 0.62):
-        a.line([(x, 0.51), (x, 0.61)], width=0.35)
-    a.line([(0.82, 0.58), (0.98, 0.66)], width=0.9)
-    for (x, top) in ((0.24, 0.32), (0.44, 0.26)):
-        a.shape([(x - 0.08, 0.5), (x - 0.08, top), (x + 0.08, top), (x + 0.08, 0.5)])
-        a.line([(x - 0.08, top + 0.06), (x + 0.08, top + 0.06)], width=0.35)
-        a.line([(x - 0.08, 0.44), (x + 0.08, 0.44)], width=0.35)
-    a.shape([(0.56, 0.5), (0.56, 0.34), (0.72, 0.34), (0.72, 0.5)], tone=SHADE, width=0.7)
-    a.line([(0.56, 0.34), (0.72, 0.5)], width=0.4)
-    for cx in (0.28, 0.66):
-        a.ellipse(cx, 0.78, 0.15, 0.15)
-        a.ellipse(cx, 0.78, 0.03, 0.03, tone=SHADE, width=0.6)
-        for k in range(6):
-            ang = math.pi * k / 3
-            a.line([(cx + 0.03 * math.cos(ang), 0.78 + 0.03 * math.sin(ang)), (cx + 0.13 * math.cos(ang), 0.78 + 0.13 * math.sin(ang))], width=0.45)
-    a.hatch([(0.5, 0.3), (0.85, 0.3), (0.85, 0.65), (0.5, 0.65)], angle=50, gap=0.028, width=0.28)
-
-
-def draw_p_barrel(a):
-    for (cx, w, top, base) in ((0.38, 0.24, 0.2, 0.93), (0.74, 0.16, 0.5, 0.93)):
-        a.shape([(cx - w, base), (cx - w * 1.12, (top + base) / 2), (cx - w, top), (cx + w, top), (cx + w * 1.12, (top + base) / 2), (cx + w, base)])
-        a.ellipse(cx, top, w, 0.03, tone=SHADE, width=0.6)
-        for t in (0.18, 0.82):
-            y = top + (base - top) * t
-            a.line([(cx - w * 1.05, y), (cx + w * 1.05, y)], width=0.8)
-        for k in (-0.5, 0.0, 0.5):
-            a.line([(cx + w * k, top + 0.03), (cx + w * k * 1.12, (top + base) / 2), (cx + w * k, base)], width=0.3)
-        a.hatch([(cx, top), (cx + w * 1.2, top), (cx + w * 1.2, base), (cx, base)], angle=60, gap=0.024, width=0.26)
-
-
-def draw_p_crate(a):
-    for (x0, y0, x1, y1) in ((0.06, 0.5, 0.56, 0.93), (0.5, 0.6, 0.94, 0.93), (0.22, 0.14, 0.66, 0.5)):
-        a.shape([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-        a.shape([(x0 + 0.04, y0 + 0.04), (x1 - 0.04, y0 + 0.04), (x1 - 0.04, y1 - 0.04), (x0 + 0.04, y1 - 0.04)], fill=False, width=0.4)
-        a.shape([(x0 + 0.04, y1 - 0.07), (x1 - 0.08, y0 + 0.04), (x1 - 0.04, y0 + 0.07), (x0 + 0.08, y1 - 0.04)], tone=SHADE, width=0.45)
-        a.hatch([((x0 + x1) / 2, y0), (x1, y0), (x1, y1), ((x0 + x1) / 2, y1)], angle=48, gap=0.026, width=0.26)
-
-
-def draw_p_banner(a):
-    a.shape([(0.28, 0.93), (0.28, 0.06), (0.33, 0.06), (0.33, 0.93)], tone=SHADE)
-    a.ellipse(0.305, 0.05, 0.03, 0.03)
-    a.line([(0.3, 0.14), (0.78, 0.14)], width=0.8)
-    a.shape([(0.36, 0.15), (0.76, 0.15), (0.76, 0.7), (0.56, 0.6), (0.36, 0.7)])
-    a.shape([(0.42, 0.24), (0.7, 0.24), (0.7, 0.56), (0.56, 0.5), (0.42, 0.56)], tone=SHADE, width=0.4)
-    # a plain device: a tower silhouette
-    a.blot([(0.5, 0.46), (0.5, 0.33), (0.53, 0.33), (0.53, 0.36), (0.55, 0.36), (0.55, 0.33), (0.58, 0.33), (0.58, 0.36), (0.6, 0.36), (0.6, 0.33), (0.62, 0.33), (0.62, 0.46)])
-    a.hatch([(0.56, 0.14), (0.8, 0.14), (0.8, 0.72), (0.56, 0.72)], angle=60, gap=0.026, width=0.26)
-    a.shape([(0.2, 0.93), (0.24, 0.86), (0.38, 0.86), (0.42, 0.93)], tone=SHADE, width=0.5)
-
-
-def draw_p_signpost(a):
-    a.shape([(0.46, 0.93), (0.46, 0.12), (0.54, 0.12), (0.54, 0.93)], tone=SHADE)
-    a.shape([(0.44, 0.12), (0.5, 0.06), (0.56, 0.12)], tone=SHADE, width=0.6)
-    for (y, d, l) in ((0.2, 1, 0.36), (0.38, -1, 0.34), (0.56, 1, 0.26)):
-        x0 = 0.5
-        tip = x0 + d * (l + 0.06)
-        a.shape([(x0, y), (x0 + d * l, y), (tip, y + 0.06), (x0 + d * l, y + 0.12), (x0, y + 0.12)])
-        a.line([(x0 + d * 0.06, y + 0.06), (x0 + d * (l - 0.04), y + 0.06)], width=0.35)
-        a.line([(x0 + d * 0.08, y + 0.04), (x0 + d * 0.08, y + 0.08)], width=0.3)
-    a.hatch([(0.5, 0.1), (0.6, 0.1), (0.6, 0.93), (0.5, 0.93)], angle=60, gap=0.02, width=0.26)
-    a.shape([(0.36, 0.93), (0.42, 0.86), (0.58, 0.86), (0.64, 0.93)], tone=SHADE, width=0.5)
+# The standing scenery is rendered from models (render_models.gd + ink_pass.py). What lies flat
+# on the page is drawn here: the river, and the ground the theme prints round every piece.
 
 
 def prop_river():
@@ -1541,27 +755,43 @@ def prop_river():
     a.save("prop_river", flat_bottom=False, keep_canvas=True)
 
 
-def props():
-    prop("bridge", draw_p_bridge, w=760, h=480, seed=201)
-    prop("tree", draw_p_tree, seed=202)
-    prop("pine", draw_p_pine, w=460, h=680, seed=203)
-    prop("rock", draw_p_rock, w=560, h=380, seed=204)
-    prop("tower", draw_p_tower, w=400, h=760, seed=205)
-    prop("gate", draw_p_gate, w=700, h=560, seed=206)
-    prop("wall_ruin", draw_p_wall_ruin, w=680, h=520, seed=207)
-    prop("house", draw_p_house, w=620, h=600, seed=208)
-    prop("tent", draw_p_tent, w=600, h=520, seed=209)
-    prop("campfire", draw_p_campfire, w=460, h=460, seed=210)
-    prop("statue", draw_p_statue, w=420, h=680, seed=211)
-    prop("well", draw_p_well, w=520, h=600, seed=212)
-    prop("crystal", draw_p_crystal, w=480, h=560, seed=213)
-    prop("portal", draw_p_portal, w=560, h=640, seed=214)
-    prop("cart", draw_p_cart, w=640, h=460, seed=215)
-    prop("barrel", draw_p_barrel, w=520, h=460, seed=216)
-    prop("crate", draw_p_crate, w=520, h=520, seed=217)
-    prop("banner", draw_p_banner, w=420, h=680, seed=218)
-    prop("signpost", draw_p_signpost, w=520, h=640, seed=219)
-    prop_river()
+def prop_ground():
+    """The patch of printed ground under a standing piece of scenery: a hatched cast shadow
+    toward the back, grass tufts and pebbles round the foot. Ink only, transparent between the
+    strokes, laid flat on the page under the cut-out so it stands somewhere, not on blank paper."""
+    a = Art(900, 360, seed=53, stroke=8.0, margin=0)
+    r = a.rng
+    # cast shadow: an irregular oval of hatching behind the foot line
+    oval = [(0.5 + 0.36 * math.cos(t) * (1 + 0.08 * math.sin(3 * t)), 0.44 + 0.24 * math.sin(t)) for t in [i * math.tau / 28 for i in range(28)]]
+    mask = Image.new("L", (a.W, a.H), 0)
+    ImageDraw.Draw(mask).polygon(a.pts(oval), fill=255)
+    a.fill = mask
+    a.hatch(oval, angle=28, gap=0.024, width=0.26, density=0.85)
+    a.fill = Image.new("L", (a.W, a.H), 0)
+    # a broken contour along the near edge of the ground
+    for k in range(5):
+        t0 = math.pi * (0.1 + 0.17 * k)
+        seg = [(0.5 + 0.42 * math.cos(t0 + j * 0.05), 0.5 + 0.3 * math.sin(t0 + j * 0.05)) for j in range(5)]
+        a.line(seg, width=0.55)
+    # grass tufts and pebbles scattered round the foot
+    for i in range(16):
+        ang = r.uniform(0, math.tau)
+        x = 0.5 + math.cos(ang) * r.uniform(0.18, 0.46)
+        y = 0.5 + math.sin(ang) * r.uniform(0.12, 0.34)
+        if r.random() < 0.65:
+            for k in (-1, 0, 1):
+                a.line([(x + k * 0.008, y), (x + k * 0.016 + r.uniform(-0.004, 0.004), y - r.uniform(0.07, 0.12))], width=0.4)
+        else:
+            a.ellipse(x, y, r.uniform(0.008, 0.014), r.uniform(0.006, 0.01), width=0.45, tone=SHADE)
+    ink = a.ink.resize((a.w, a.h), Image.LANCZOS)
+    alpha = ink.point(lambda v: 255 if v > 90 else 0)
+    lum = ImageChops.invert(ink)
+    white = Image.new("L", (a.w, a.h), 255)
+    lum = Image.composite(lum, white, alpha)
+    out = Image.merge("RGBA", (lum, lum, lum, alpha))
+    path = os.path.join(OUT, "prop_ground.png")
+    out.save(path, optimize=True)
+    print("wrote", os.path.relpath(path, ROOT), out.size)
 
 
 def main():
@@ -1570,31 +800,8 @@ def main():
         for name in os.environ["ONLY"].split(","):
             globals()[name]()
         return
-    skeleton_warrior()
-    skeleton_minion()
-    skeleton_rogue()
-    skeleton_mage()
     standee_blank()
-    item("sword", draw_sword, seed=101)
-    item("axe", draw_axe, seed=102)
-    item("shield", draw_shield, seed=103)
-    item("potion", draw_potion, seed=104)
-    item("helmet", draw_helmet, seed=105)
-    item("bow", draw_bow, seed=106)
-    item("staff", draw_staff, seed=107)
-    item("chest", draw_chest, w=640, h=560, seed=108)
-    item("coin_purse", draw_coin_purse, seed=109)
-    item("lantern", draw_lantern, seed=110)
-    item("scroll", draw_scroll, seed=111)
-    item("relic", draw_relic, seed=112)
-    item("crate", draw_crate, w=600, h=560, seed=113)
-    landmark("tower", draw_tower)
-    landmark("tree", draw_tree)
-    landmark("cave", draw_cave, w=420)
-    landmark("city", draw_city, w=440)
     landmark("river", draw_river, w=440)
-    landmark("mountain", draw_mountain, w=440)
-    landmark("sign", draw_sign)
     landmark("pawn", draw_pawn, w=260, h=380)
     coin()
     icons()
@@ -1609,7 +816,8 @@ def main():
     page_spread()
     popup_range()
     popup_trees()
-    props()
+    prop_river()
+    prop_ground()
 
 
 if __name__ == "__main__":

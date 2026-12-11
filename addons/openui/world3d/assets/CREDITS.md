@@ -29,4 +29,4 @@ All CC0 1.0, renamed by what they do (`tick`, `complete`, `spawn`, `roll`, `swit
 
 ## Paper theme (`themes/paper/`)
 
-- The scenery cut-outs `cutouts/prop_<key>.png` are drawn procedurally by `tools/paper_art/gen_paper_art.py` in the theme's ink style; no third-party art (Kenney Scribble Dungeons was considered, but its tiles are top-down and the pop-ups need side views).
+- The figure cut-outs (`cutouts/enemy_*`, `item_*`, `prop_<key>`, `land_*`) are inked renders of CC0 KayKit and Quaternius models (`tools/paper_art/render_models.gd` + `ink_pass.py`); only the renders are shipped. Per-model sources are in the [paper credits](../themes/paper/assets/CREDITS.md).

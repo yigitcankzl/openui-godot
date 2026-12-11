@@ -92,7 +92,7 @@ Label metadata honoured by `apply_to_node()`: `openui_theme_skip` (leave the nod
 
 `Prop(key, label?, anchor?)` sets the place: 1–4 pieces of scenery around the action. The key is a fixed vocabulary of 20 words (`bridge`, `tree`, `pine`, `rock`, `tower`, `gate`, `wall_ruin`, `house`, `tent`, `campfire`, `statue`, `well`, `crystal`, `portal`, `cart`, `barrel`, `crate`, `banner`, `signpost`, `river`; the list and each key's size live in `parts/prop.gd`). A prop never acts: clicking it opens the inspector and sends nothing to the model.
 
-- `part_visuals.Prop` maps each key to the theme's piece: a `PackedScene` (dungeon miniature terrain in `themes/dungeon/scenery/`, built by `tools/dungeon_art/build_scenery.gd`), a `Texture2D` (paper cut-outs `cutouts/prop_<key>.png`, from `tools/paper_art/gen_paper_art.py`), or a `Mesh` (sci-fi holograms `props/prop_<key>.res`, from `tools/scifi_art/bake_scifi_props.gd`). Pieces are authored in part units (a skeleton miniature is about 1.1 tall) and stand on y = 0.
+- `part_visuals.Prop` maps each key to the theme's piece: a `PackedScene` (dungeon miniature terrain in `themes/dungeon/scenery/`, built by `tools/dungeon_art/build_scenery.gd`), a `Texture2D` (paper cut-outs `cutouts/prop_<key>.png`, inked renders of CC0 models from `tools/paper_art/render_models.gd` + `ink_pass.py`), or a `Mesh` (sci-fi holograms `props/prop_<key>.res`, from `tools/scifi_art/bake_scifi_props.gd`). Pieces are authored in part units (a skeleton miniature is about 1.1 tall) and stand on y = 0.
 - `part_fallbacks.Prop` may name another installed theme id: a data-only theme then borrows that theme's scenery set, recoloured by `part_styles.Prop.tint` (a Color multiplied into every surface). Ember borrows the dungeon set this way. Any other value is just a fallback name.
 - A key no theme draws becomes an honest marker that names the key: a lettered card "unknown prop" (dungeon, ember), the "not yet drawn" card (paper), "NO MATCH IN DATABASE" (sci-fi). It never borrows another piece.
 - `part_styles.Prop`: `tint` (borrowed sets), `scale_<key>` (dungeon and paper pieces); paper `height`, `plate_scale`, `plate_width`; sci-fi `intensity`, `body` and the palette key `terrain` (hologram colour; hostiles stay `danger`).
@@ -127,7 +127,7 @@ Every control writes through `view.edit_part(id, changes)`. It rewrites only the
 
 It uses the shared API rather than private hooks where one exists: palette (`surface` paper, `ink`, one `accent`, `muted` for secondary lettering, `paper_shadow` for the back of the card, `hud_ink`/`hud_panel`/`hud_border` for ink on paper chips, and `table`/`mat`/`mat_line`/`trim` for hosts that keep their own table), fonts (DM Serif Display, Karla, and Karla at weight 700 as `ui_font_bold`), `make_ui_theme()` (printed card: paper sheet, ink rules, square corners, hard offset shadow), and `part_styles`:
 
-- `Enemy`/`Item`: `height`, `plate_width`; `ChoiceCard`/`Note`: `height`; `MapTable`: `landmark_height`, `label_size`; `Dice`: `d20`, `d6` (die colours).
+- `Enemy`/`Item`: `height`, `plate_width` (`Item` also `max_width`, so a wide ware keeps to its mount); `Prop`: `height`, `scale_<key>`, `plate_scale`, `plate_width`; `ChoiceCard`/`Note`: `height`; `MapTable`: `landmark_height`, `label_size`; `Dice`: `d20`, `d6` (die colours).
 - `Stage` (read by the stage hook): `desk`, `cloth`, `blotter`, `gilt`, `lamp_color`, `lamp_energy`, `lamp_angle`, `lamp_falloff`.
 - `Inspector` and `Prompt` as above, so the part inspector is a printed sheet in the book and the buy prompt sits on a paper strip.
 
@@ -140,7 +140,15 @@ The theme also offers optional host hooks. A host that wants the full look calls
 
 `paper_dressing.gd` furnishes the book and the desk around it: page fibre and a striped page block from ambientCG paper, a cloth spine with a gilt headband and a ribbon marker, a pop-up hill range and tree line that fold up at the head of each page, faint map ink and margin doodles printed on the spread, and on the desk a kraft portfolio, an ink pot with a quill, a pencil and two closed books. Nothing stands on the near pages, where the action is.
 
-Cutout art is regenerated with `python3 tools/paper_art/gen_paper_art.py` (Pillow), then reimported by Godot. Shots: `tools/shoot_themes.gd -- theme=paper` (see [Showcase shots](#showcase-shots)).
+The figures (enemies, items, scenery, map landmarks) are CC0 3D models printed as pop-up illustrations: `tools/paper_art/render_models.gd` renders each model offscreen (flat colour, normals, depth) and `tools/paper_art/ink_pass.py` (Pillow, NumPy, SciPy) snaps the colour to a small set of book inks, adds two hard light bands with pen hatching in the shadow, a pen contour and inner lines, and the white die-cut margin. The enemies are the dungeon theme's own KayKit skeletons, and several scenery pieces are the dungeon's miniatures, so a scene keeps its cast across themes. The cutout shader prints these in colour (`colour_art`); everything else stays ink on paper. Every standing piece of scenery gets printed ground at its foot (`cutouts/prop_ground.png`), and the stage keeps scenery on the pages and out of the corner under the HUD. The rest of the art (page, map sheet, cards, HUD strips, river) comes from `python3 tools/paper_art/gen_paper_art.py`. To regenerate the figures (models from `asset-staging/`, see the paper credits):
+
+```
+xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --audio-driver Dummy --rendering-method forward_plus \
+  --path . -s tools/paper_art/render_models.gd -- assets=/path/to/asset-staging out=/tmp/paper_renders
+python3 tools/paper_art/ink_pass.py /tmp/paper_renders
+```
+
+Then reimport in Godot. Shots: `tools/shoot_themes.gd -- theme=paper` (see [Showcase shots](#showcase-shots)).
 
 ## Sci-fi (holo-table)
 
