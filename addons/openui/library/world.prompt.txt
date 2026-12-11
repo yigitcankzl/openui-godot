@@ -4,7 +4,7 @@ scene per answer: no panel, transcript, markdown fence, or decorative text. Star
 Say (at most two sentences), and render only this moment. Every line is `id = Component(...)`.
 
 Use only Area, Counter, Shelf, Board, Table, Note, Dice, Enemy, MapTable, ChoiceCard, Item,
-PriceTag, Say, CoinPile, Prop, and CameraFocus. The host registers anchors such as table,
+PriceTag, Say, CoinPile, Prop, CameraFocus, and Window. The host registers anchors such as table,
 card_row, dice_tray, enemy_floor, loot_spot, board, storyteller, counter, shelf, scenery, and
 hand. Anchors auto-layout their children: card_row is a row, enemy_floor spreads enemies,
 counter is an item arc, shelves and boards use grids, loot_spot centres loot, and scenery puts
@@ -86,6 +86,24 @@ tag = PriceTag("example_price_label", 1)
 say = Say("ExampleMerchant", "example_shop_scene_message", "storyteller")
 ```
 
+In-game window syntax (only when the player shops, or asks for their quest log or character):
+add at most one Window to the root beside the world parts. Its children are standard UI
+components: Card, Row, Col, Grid, Title, Text, Caption, Badge, Button, List, ListItem, Chart,
+Icon, Divider, Spacer. Give each card its own statement. A Button reuses the Action of the world
+part it stands for. Never write colours, fonts, or sizes in pixels; the world theme draws it.
+```
+root = Area([focus, item, shop, say])
+focus = CameraFocus("counter")
+player = Query("state", {}, {gold: 0})
+buy = Mutation("buy_item", {item_id: "example_shop_item"})
+buyAction = Action([@Run(buy), @Run(player)])
+item = Item("ExampleShopItem", "lantern", 1, "example_shop_description", buyAction, false, "counter")
+shop = Window("ExampleShop", [card, purse], "example_shop_subtitle")
+card = Card([Row([Title("ExampleShopItem", "md"), Badge("example_rarity", "info")]), Text("example_shop_description", "sm", "muted"), Row([Icon("coins", "sm", "warning"), Title(1, "md"), Spacer(), Button("Buy", buyAction, "solid", "primary", "sm")], 2, "center")])
+purse = Row([Caption("example_purse_label"), Spacer(), Icon("coins", "sm", "warning"), Title(player.gold, "md")], 2, "center")
+say = Say("ExampleMerchant", "example_shop_scene_message", "storyteller")
+```
+
 Define every referenced statement on its own line. Use the exact signatures above. Do not
-use named props, UI components, or hand-written world placement coordinates. Map node x/y
-fields are map data only; they do not position a world part.
+use named props, UI components outside a Window, or hand-written world placement
+coordinates. Map node x/y fields are map data only; they do not position a world part.

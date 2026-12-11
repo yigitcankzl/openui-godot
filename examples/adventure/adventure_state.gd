@@ -15,6 +15,9 @@ var note_count := 0
 var last_roll := 0
 var last_damage := 0
 var loot_available := true
+## Prices the host charges; the program only names the item. Unknown ids keep the old rule
+## (a sword 60, anything else 25).
+const CATALOGUE := {"fen_blade": 60, "lamp_tonic": 25, "bailiffs_helm": 70}
 var enemies: Dictionary = {
 	"skeleton_a": {"id": "skeleton_a", "name": "Fen Castellan", "hp": 8, "max_hp": 8},
 	"skeleton_b": {"id": "skeleton_b", "name": "Keep Skirmisher", "hp": 8, "max_hp": 8},
@@ -31,7 +34,16 @@ func snapshot() -> Dictionary:
 		"note_count": note_count,
 		"last_roll": last_roll,
 		"enemies": [enemies["skeleton_a"].duplicate(true), enemies["skeleton_b"].duplicate(true)],
+		"owned": owned(),
 	}
+
+
+## {item_id: true/false} for every catalogue item and anything else in the pack.
+func owned() -> Dictionary:
+	var out := {}
+	for id in CATALOGUE: out[id] = false
+	for entry in inventory: out[str(entry.get("id", ""))] = true
+	return out
 
 
 func travel(node: String) -> Dictionary:
@@ -99,7 +111,8 @@ func accept_quest(id: String) -> Dictionary:
 
 
 func buy_item(item_id: String) -> Dictionary:
-	var price := 60 if item_id.to_lower().contains("sword") else 25
+	var price := int(CATALOGUE.get(item_id, 60 if item_id.to_lower().contains("sword") else 25))
+	if owned().get(item_id, false): return {"ok": false, "reason": "already owned", "gold": gold, "item_id": item_id}
 	if item_id.is_empty() or gold < price:
 		return {"ok": false, "reason": "not enough gold", "gold": gold, "item_id": item_id}
 	gold -= price

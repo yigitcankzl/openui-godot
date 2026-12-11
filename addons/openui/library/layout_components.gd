@@ -147,7 +147,7 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 		grid.add_theme_constant_override("v_separation", gap_value)
 		grid.fit_columns()
 	if type_name == "Card":
-		var card_box := palette.panel(str(props.get("variant", "outline")) == "soft")
+		var card_box := palette.card_box(str(props.get("variant", "outline")) == "soft")
 		var card_padding := int(float(props.get("padding", 0)) * palette.gap)
 		if card_padding > 0:
 			card_box.content_margin_left = card_padding; card_box.content_margin_right = card_padding; card_box.content_margin_top = card_padding; card_box.content_margin_bottom = card_padding

@@ -100,6 +100,8 @@ func push(chunk: String) -> Dictionary:
 		var previous_state := _program.state.duplicate(true) if _program != null else {}
 		_stream = OpenUIStreamParser.new(library.spec, library.functions, true)
 		_stream.program().state = previous_state
+		# a new program starts with no query values, so every Query fetches again
+		_query_args.clear()
 		_source = ""
 		_streaming = true
 		_emitted_completed.clear()
@@ -135,6 +137,7 @@ func set_program(text: String) -> Dictionary:
 	_streaming = false
 	_program = OpenUIProgram.new(library.spec, library.functions, true)
 	_program.state = previous_state
+	_query_args.clear()
 	last_result = _program.parse(_source)
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
@@ -277,6 +280,16 @@ func current_theme() -> OpenUIWorldTheme:
 	return theme
 
 
+## True while an answer is being pushed (between the first push() and end_stream()).
+func is_streaming() -> bool:
+	return _streaming
+
+
+## True once a statement's line has completed in the current answer (always true outside a stream).
+func is_statement_complete(statement_id: String) -> bool:
+	return not _streaming or _emitted_completed.has(statement_id)
+
+
 ## Seconds a full animated theme switch takes for the current scene (0 when nothing animates).
 func theme_transition_length() -> float:
 	var count := 0
@@ -296,7 +309,7 @@ func _reskin_part(part: Node3D) -> void:
 
 func _flippable(part: Node3D) -> bool:
 	var type_name := str(part.get_meta("openui_type", ""))
-	return not type_name in ["Area", "Counter", "Shelf", "Board", "Table", "Say", "CameraFocus", "PriceTag"]
+	return not type_name in ["Area", "Counter", "Shelf", "Board", "Table", "Say", "CameraFocus", "PriceTag", "Window"]
 
 
 func _parts_in_screen_order() -> Array[Node3D]:
@@ -859,7 +872,8 @@ func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: 
 	var raw_props: Variant = data.get("props", {})
 	var props: Dictionary = raw_props if raw_props is Dictionary else {}
 	var children: Array[Dictionary] = []
-	_collect_components(props, path, children)
+	# A part that renders its own children (Window: standard UI components as Controls) keeps them.
+	if not part.has_method("owns_children"): _collect_components(props, path, children)
 	var child_parts: Array[Node3D] = []
 	var child_keys: Array[String] = []
 	for child in children:

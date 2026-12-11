@@ -101,6 +101,7 @@ In the bundled Live 2D example a recorded model answer streams the default libra
 - **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember.
 - **T** opens the storyteller prompt.
 - **X** toggles the stream X-ray.
+- **B** opens Brom's shop window, **C** the character sheet and quest log (hand-authored programs, no model call).
 - **Esc** releases the mouse or closes the part inspector.
 
 ## Why OpenUI Lang instead of tool calls?
@@ -133,6 +134,12 @@ palette = { "bg": <Color>, "surface": <Color>, "ink": <Color>, "accent": <Color>
 display_font = <FontFile: DMSerifDisplay-Regular.ttf>
 ui_font = <FontFile: Karla.ttf>
 ```
+
+### In-game windows
+
+![The same shop window in dungeon, paper, and sci-fi, with one in-scene shot each](docs/shots/gameui-3themes.jpg)
+
+The model writes what, the theme decides how, for the world and for the menus. A world program may add one `Window(title, children, subtitle?, side?)` beside its world parts. Its children are standard OpenUI components (`Card`, `Row`, `Title`, `Text`, `Badge`, `Button`, `Chart`, `Icon`, ...). They become native Godot Controls in a frame the active theme draws: a die-cut printed card (paper), a chamfered holo panel (sci-fi), a stitched leather ledger (dungeon). Cards appear as their statements complete, **Y** restyles the window with the world without touching the program, and a `Button` reuses the world part's `Action`, so **Buy** runs the same `buy_item` Mutation as the 3D ware. In the adventure press **B** or **C**; the programs are `examples/adventure/recordings/window-shop.oui` and `window-character.oui`, shown as `PREVIEW · HAND-AUTHORED PROGRAM`.
 
 See [World themes](docs/THEMES.md) for the complete Ember resource, folder contract, animated skin themes, and custom-part hooks.
 

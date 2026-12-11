@@ -25,6 +25,18 @@ var display_font: Font
 var body_font: Font
 var text_scale := 1.0
 var writes_in := false
+## Optional heavier face for buttons and badges (defaults to body_font).
+var bold_font: Font
+## Title colour; transparent keeps the preset's own choice (ink).
+var title_color := Color(0, 0, 0, 0)
+## Hand-made looks a host or a world theme supplies (OpenUIWindowFrame.panel_theme). All
+## optional StyleBoxFlat templates: "panel", "panel_soft" (cards), "button" (shape, margins and
+## border widths; colours come from the button's colour and variant), "badge" (same, for pills),
+## "divider" (a StyleBoxLine for Divider). Colours: "button_ink" (text on a solid button),
+## "chart_grid", "chart_ink". Flags: "badge_mode" = "dark" (filled pill, the default) | "stamp"
+## (outlined, coloured text: ink on paper) | "glow" (tinted fill and rule), "tint_icons" (Icon is
+## drawn in its colour instead of the SVG's own).
+var styles: Dictionary = {}
 
 
 static func preset(name: String) -> OpenUITheme:
@@ -140,7 +152,90 @@ func build() -> Theme:
 	for type_name in ["LineEdit", "TextEdit", "OptionButton"]:
 		result.set_stylebox("normal", type_name, _outlined_box(surface.lightened(0.04), faint, radius, 9))
 		result.set_stylebox("focus", type_name, _outlined_box(surface.lightened(0.04), chart1, radius, 9))
+	if bold_font != null:
+		result.set_font("font", "Button", bold_font)
+	if styles.get("divider") is StyleBox:
+		result.set_stylebox("separator", "HSeparator", styles.divider)
+		result.set_constant("separation", "HSeparator", 10)
 	return result
+
+
+## Card background: the "panel" / "panel_soft" template when the theme supplies one.
+func card_box(soft := false) -> StyleBoxFlat:
+	var key := "panel_soft" if soft and styles.has("panel_soft") else "panel"
+	if styles.get(key) is StyleBoxFlat: return (styles[key] as StyleBoxFlat).duplicate() as StyleBoxFlat
+	return panel(soft)
+
+
+## A Button state ("normal", "hover", "pressed", "disabled") for a colour and variant. With a
+## "button" template the shape comes from the template and the colours from color and variant.
+func button_box(state: String, color_value: Color, variant: String) -> StyleBoxFlat:
+	if not styles.get("button") is StyleBoxFlat:
+		match state:
+			"hover": return _outlined_box(color_value.lightened(0.16), color_value, radius, 8)
+			"pressed": return _box(color_value.darkened(0.15), radius, 8)
+		match variant:
+			"outline": return _outlined_box(Color.TRANSPARENT, color_value, radius, 8)
+			"soft": return _box(Color(color_value, 0.2), radius, 8)
+			"ghost": return _box(Color.TRANSPARENT, radius, 8)
+		return _box(color_value, radius, 8)
+	var box := (styles.button as StyleBoxFlat).duplicate() as StyleBoxFlat
+	var fill := color_value
+	var line := color_value.darkened(0.3)
+	match variant:
+		"outline":
+			fill = Color(color_value, 0.0)
+			line = color_value
+		"soft":
+			fill = Color(color_value, 0.16)
+			line = Color(color_value, 0.55)
+		"ghost":
+			fill = Color(color_value, 0.0)
+			line = Color(color_value, 0.0)
+	match state:
+		"hover":
+			fill = fill.lightened(0.14) if fill.a > 0.5 else Color(color_value, 0.24)
+			line = color_value.lightened(0.25)
+		"pressed":
+			fill = fill.darkened(0.18) if fill.a > 0.5 else Color(color_value, 0.34)
+		"disabled":
+			fill = Color(muted, 0.12)
+			line = Color(muted, 0.5)
+	box.bg_color = fill
+	box.border_color = line
+	return box
+
+
+## Text colour on a button in that variant and state.
+func button_ink(color_value: Color, variant: String, state := "normal") -> Color:
+	if not styles.get("button") is StyleBoxFlat: return ink
+	if state == "disabled": return muted
+	if variant == "solid" or state == "hover" and variant != "ghost" and variant != "outline":
+		return styles.get("button_ink", ink if color_value.get_luminance() < 0.5 else background) as Color
+	return color_value if variant == "outline" or variant == "ghost" else ink
+
+
+## A Badge pill in a colour, by styles.badge_mode.
+func badge_box(color_value: Color) -> StyleBoxFlat:
+	var mode := str(styles.get("badge_mode", "dark"))
+	var box: StyleBoxFlat = (styles.badge as StyleBoxFlat).duplicate() as StyleBoxFlat if styles.get("badge") is StyleBoxFlat else _box(color_value.darkened(0.55), radius * 2.0, 6)
+	match mode:
+		"stamp":
+			box.bg_color = Color(color_value, 0.08)
+			box.border_color = color_value
+		"glow":
+			box.bg_color = Color(color_value, 0.16)
+			box.border_color = Color(color_value, 0.8)
+		_:
+			box.bg_color = color_value.darkened(0.55)
+	return box
+
+
+func badge_ink(color_value: Color) -> Color:
+	match str(styles.get("badge_mode", "dark")):
+		"stamp": return color_value.darkened(0.15)
+		"glow": return color_value.lightened(0.35)
+	return color_value.lightened(0.3)
 
 
 func color(name: Variant, fallback: Color = Color.TRANSPARENT) -> Color:

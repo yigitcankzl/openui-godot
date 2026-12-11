@@ -27,6 +27,8 @@ var _record_started_ms := 0
 var _record_prompt := ""
 var _record_label := ""
 var _record_chunks: Array[Dictionary] = []
+## Hand-authored programs (play_program) stream through this transport, never a model.
+var _preview_transport: OpenUIReplayTransport
 
 
 func setup(world_view: OpenUIWorldView, adventure_state: AdventureState, force_replay := false, record_live_session := true) -> void:
@@ -91,6 +93,26 @@ func free_prompt(message: String) -> bool:
 	else:
 		_record_label = "free-" + _slug(clean)
 	return _start_turn(clean)
+
+
+## Streams a hand-authored program (a bundled .oui file) through the same session, stream
+## parser and world view as a model answer, with no model call, live key or not. It is never
+## saved as a live recording, and the host labels it PREVIEW (recording_loaded).
+func play_program(path: String, message: String) -> bool:
+	if not FileAccess.file_exists(path):
+		failed.emit("missing preview program: " + path)
+		return false
+	var transport := replay
+	if transport == null:
+		if _preview_transport == null:
+			_preview_transport = OpenUIReplayTransport.new()
+			_preview_transport.chunk_size = 18
+		transport = _preview_transport
+	transport.timed_chunks.clear()
+	transport.program = FileAccess.get_file_as_string(path)
+	current_recording_metadata = {"model": "hand-authored", "date": "bundled", "prompt": "", "path": path}
+	recording_loaded.emit(current_recording_metadata)
+	return _start_turn(message, transport if replay == null else null)
 
 
 func is_replay() -> bool:
@@ -249,20 +271,20 @@ func _ask_beat(message: String) -> bool:
 	return _start_turn(message)
 
 
-func _start_turn(message: String) -> bool:
+func _start_turn(message: String, preview: OpenUIReplayTransport = null) -> bool:
 	# Every adventure turn replaces the physical scene and must stream through push(),
 	# including timed replays; patch mode buffers chunks until the end.
 	session.current_program = ""
 	session.history.clear()
 	if replay == null:
-		if _request_count > 0:
+		if _request_count > 0 or preview != null:
 			client.cancel()
-			client.set_transport(null)
+			client.set_transport(preview)
 	_request_count += 1
 	model_turn_started.emit(_request_count, message)
 	_record_prompt = message
 	_record_chunks.clear()
-	_record_started_ms = Time.get_ticks_msec() if replay == null and _record_live else 0
+	_record_started_ms = Time.get_ticks_msec() if replay == null and _record_live and preview == null else 0
 	var accepted := session.ask(message, {"beat": beat, "state": state.snapshot()})
 	if not accepted:
 		_record_started_ms = 0

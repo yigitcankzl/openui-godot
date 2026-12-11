@@ -7,6 +7,15 @@ const TABLE_HEIGHT := 0.62
 const TABLE_Z := 0.5
 const FONT := "res://assets/fonts/im_fell_english/IMFellEnglish-Regular.ttf"
 const FONT_SC := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
+## Hand-authored scenes whose program also writes an in-game Window of standard OpenUI
+## components (B: Brom's shop, C: the character sheet and quest log). No model is called.
+const WINDOW_PREVIEWS := {
+	"shop": {"path": "res://examples/adventure/recordings/window-shop.oui", "message": "Show me Brom's wares."},
+	"character": {"path": "res://examples/adventure/recordings/window-character.oui", "message": "Show me my character sheet and quest log."},
+}
+## The shop preview opens with this much in the purse when the tale has not paid out yet, so its
+## Buy buttons have something to spend. The host owns gold; the program never sets it.
+const PREVIEW_PURSE := 120
 const VIGNETTE := """
 shader_type canvas_item;
 void fragment() {
@@ -185,6 +194,13 @@ func _process(delta: float) -> void:
 	if _scan_clock > 0.2:
 		_scan_clock = 0.0
 		_scan_subtitle()
+		# a docked Window covers the right of the lower third: centre the line in what is left
+		var viewport := get_viewport().get_visible_rect().size
+		var covered := viewport.x - _window_edge(viewport)
+		_subtitle.offset_right = -150.0 if covered <= 0.0 else -(covered + 24.0)
+		_subtitle.offset_left = 150.0 if covered <= 0.0 else 40.0
+		_speaker_label.offset_right = _subtitle.offset_right
+		_speaker_label.offset_left = _subtitle.offset_left
 	if camera == null: return
 	var room_pose := {"target": cam_target, "dist": cam_dist * _room_zoom * _fit_zoom, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}
 	PreviewStage.frame(camera, room_pose.target, room_pose.dist, cam_pitch + _look_pitch, cam_yaw + _look_yaw, cam_fov)
@@ -199,8 +215,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
 		_open_free_prompt()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_B, KEY_C]:
+		open_window_preview("shop" if event.keycode == KEY_B else "character")
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		# with a Window open the pointer stays free for its buttons
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not window_shown(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -214,6 +234,32 @@ func _on_model_turn_started(number: int, _message: String) -> void:
 	_turn_started_ms = Time.get_ticks_msec()
 	_first_object_shown = false
 	if gm.replay == null: ModeChip.set_text(_mode_chip, "LIVE · %s · waiting for first object" % gm.session.model_name())
+
+
+## Streams one of the hand-authored window scenes (WINDOW_PREVIEWS) through the normal session
+## and world view. The mode chip says PREVIEW.
+func open_window_preview(which: String) -> bool:
+	var entry: Dictionary = WINDOW_PREVIEWS.get(which, {})
+	if entry.is_empty(): return false
+	if which == "shop" and state.gold < PREVIEW_PURSE / 2:
+		state.gold = PREVIEW_PURSE
+		state.changed.emit()
+	return gm.play_program(str(entry.path), str(entry.message))
+
+
+## True while a Window part is on screen.
+func window_shown() -> bool:
+	return window_rect().size.x > 0.0
+
+
+## Screen rect of the Window on screen (empty when there is none).
+func window_rect() -> Rect2:
+	for key in view._nodes:
+		var part: Variant = view._nodes[key]
+		if is_instance_valid(part) and (part as Node3D).has_method("screen_rect"):
+			var rect: Rect2 = (part as Node3D).call("screen_rect")
+			if rect.size.x > 0.0: return rect
+	return Rect2()
 
 
 func _on_recording_loaded(metadata: Dictionary) -> void:
@@ -243,6 +289,8 @@ static func program_source_text(kind: String, metadata: Dictionary = {}) -> Stri
 func _on_statement_completed(id: String) -> void:
 	# a map in the opening program widens the opening frame to hold it beside the cards
 	var landed := view.statement_node(id)
+	if landed != null and str(landed.get_meta("openui_type", "")) == "Window" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if opening_active and landed != null and str(landed.get_meta("openui_type", "")) == "MapTable":
 		focus_on(_focus_target if not _focus_target.is_empty() else "card_row", {"glide": 0.9})
 	if gm.replay != null or _first_object_shown or _turn_started_ms <= 0: return
@@ -759,11 +807,13 @@ func _make_room(delta: float) -> void:
 			var left := union.position.x - _room_px
 			var right := union.end.x - _room_px
 			var need := strip.end.x + 28.0 - left
-			var spare := viewport.x - 16.0 - right
+			var spare := _window_edge(viewport) - 16.0 - right
 			# while the answer is still arriving the camera never slides back toward the strip
 			var floor_px := strip.end.x * 0.4 if stream_view.is_streaming() else 0.0
 			want = clampf(maxf(need, floor_px), 0.0, maxf(spare, need)) * room
-			if need > spare + 4.0: _room_zoom = minf(_room_zoom + delta * 0.35, 1.3)
+			# a docked Window leaves less room, so the table may pull back further and faster
+			var windowed := _window_edge(viewport) < viewport.x
+			if need > spare + 4.0: _room_zoom = minf(_room_zoom + delta * (0.9 if windowed else 0.35), 1.8 if windowed else 1.3)
 			elif need < spare - 60.0: _room_zoom = maxf(_room_zoom - delta * 0.2, 1.0)
 	else:
 		_room_zoom = move_toward(_room_zoom, 1.0, delta * 0.4)
@@ -802,6 +852,7 @@ func _fit_scenery(delta: float, viewport: Vector2, strip_up: bool) -> void:
 			var centre := viewport * 0.5
 			var right_edge := viewport.x - 14.0
 			if _edit_overlay != null and _edit_overlay.inspector.is_open(): right_edge = viewport.x - OpenUIPartInspector.PANEL_WIDTH - 36.0
+			right_edge = minf(right_edge, _window_edge(viewport) - 24.0)
 			var safe := Rect2(14.0, viewport.y * 0.1, right_edge - 14.0, viewport.y)
 			# where the parts would be with no fit applied (pulling back shrinks the picture
 			# toward its centre; the slide moves it sideways)
@@ -818,7 +869,7 @@ func _fit_scenery(delta: float, viewport: Vector2, strip_up: bool) -> void:
 					if rect.position.x < block.end.x and rect.end.x > block.position.x and rect.position.y < block.end.y:
 						limit = maxf(limit, block.end.y + 6.0)
 				if top < limit: want_zoom = maxf(want_zoom, (centre.y - top) / maxf(centre.y - limit, 1.0))
-			want_zoom = minf(want_zoom, FIT_MAX_ZOOM)
+			want_zoom = minf(want_zoom, FIT_MAX_ZOOM if _window_edge(viewport) >= viewport.x else 1.9)
 			var l := centre.x + (left - centre.x) / want_zoom
 			var r := centre.x + (right - centre.x) / want_zoom
 			if r - l > safe.size.x: want_px = safe.get_center().x - (l + r) * 0.5
@@ -829,6 +880,12 @@ func _fit_scenery(delta: float, viewport: Vector2, strip_up: bool) -> void:
 	_fit_px = lerpf(_fit_px, want_px, k)
 	# the figures' nameplates shrink with the pulled-back view, so two plates never overlap
 	if camera != null: camera.set_meta("openui_nameplate_scale", 1.0 / _fit_zoom)
+
+
+## Left edge of a Window docked on the right (the viewport's right edge when there is none).
+func _window_edge(viewport: Vector2) -> float:
+	var rect := window_rect()
+	return rect.position.x if rect.size.x > 0.0 and rect.get_center().x > viewport.x * 0.5 else viewport.x
 
 
 ## The title, HP and gold readouts in the top-left corner, as the theme dressed them.

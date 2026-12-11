@@ -87,7 +87,8 @@ class ChartControl:
 		var data: Array = props.get("data", []); if data.is_empty(): draw_string(ThemeDB.fallback_font, Vector2(12, 28), "No chart data", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, palette.muted); return
 		var chart_type := str(props.get("type", "bar")); var series := _series(); var plot := Rect2(48, 14, maxf(40, size.x - 66), maxf(40, size.y - 66))
 		if chart_type == "pie" or chart_type == "donut": _draw_polar(data, series, plot, chart_type == "donut"); return
-		draw_line(Vector2(plot.position.x, plot.end.y), plot.end, palette.faint, 1); draw_line(plot.position, Vector2(plot.position.x, plot.end.y), palette.faint, 1)
+		var axis: Color = palette.styles.get("chart_grid", palette.faint)
+		draw_line(Vector2(plot.position.x, plot.end.y), plot.end, axis, 1); draw_line(plot.position, Vector2(plot.position.x, plot.end.y), axis, 1)
 		var maximum := _maximum(data, series); var count := data.size(); var step := plot.size.x / maxf(1, count)
 		_draw_axes(data, plot, maximum, step, chart_type != "scatter")
 		for s in series.size():
@@ -106,15 +107,16 @@ class ChartControl:
 				if points.size() > 1: draw_polyline(points, color, 2.5, true)
 				for point in points: draw_circle(point, 3, color)
 		var legend_x := plot.position.x
-		for s in series.size(): draw_rect(Rect2(legend_x, size.y - 22, 10, 10), _chart_color(s)); draw_string(ThemeDB.fallback_font, Vector2(legend_x + 14, size.y - 12), str(series[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, palette.muted); legend_x += 18 + str(series[s]).length() * 8
+		if _themed() and series.size() < 2: return
+		for s in series.size(): draw_rect(Rect2(legend_x, size.y - 22, 10, 10), _chart_color(s)); draw_string(_font(), Vector2(legend_x + 14, size.y - 12), str(series[s]), HORIZONTAL_ALIGNMENT_LEFT, -1, _size(12), _muted()); legend_x += 18 + str(series[s]).length() * 8
 	## Category labels come from the declared x key (else the first non-series string field); light value axis with 3 gridlines.
 	func _draw_axes(data: Array, plot: Rect2, maximum: float, step: float, categorical: bool) -> void:
-		var font := ThemeDB.fallback_font
+		var font := _font()
 		for tick in 4:
 			var fraction := float(tick) / 3.0; var y := plot.end.y - plot.size.y * fraction
-			if tick > 0: draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), Color(palette.faint, 0.35), 1)
+			if tick > 0: draw_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), Color(palette.styles.get("chart_grid", palette.faint), 0.35), 1)
 			var text := _compact(maximum * fraction)
-			draw_string(font, Vector2(plot.position.x - 6 - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x, y + 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, palette.muted)
+			draw_string(font, Vector2(plot.position.x - 6 - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(11)).x, y + 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(11), _muted())
 		if not categorical: return
 		var key := str(props.get("x", "")); var series := _series()
 		if key.is_empty() and not data.is_empty(): for field in data[0]: if not series.has(field) and data[0][field] is String: key = field; break
@@ -123,8 +125,13 @@ class ChartControl:
 			if i % every != 0: continue
 			var label := str(data[i].get(key, i + 1)) if data[i].get(key) != null else ""
 			label = label.left(10)
-			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			draw_string(font, Vector2(plot.position.x + step * (i + 0.5) - width * 0.5, plot.end.y + 16), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, palette.muted)
+			var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(12)).x
+			draw_string(font, Vector2(plot.position.x + step * (i + 0.5) - width * 0.5, plot.end.y + 16 + (_size(12) - 12) * 0.8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(12), _muted())
+	## A world theme's chart (palette.styles has "chart_ink") letters axes in the theme's body face.
+	func _themed() -> bool: return palette.styles.has("chart_ink")
+	func _font() -> Font: return palette.body_font if _themed() and palette.body_font != null else ThemeDB.fallback_font
+	func _size(base: int) -> int: return palette.font_size(base) if _themed() else base
+	func _muted() -> Color: return palette.styles.chart_ink if _themed() else palette.muted
 	func _compact(value: float) -> String:
 		if value >= 1000000.0: return "%sM" % String.num(value / 1000000.0, 1).trim_suffix(".0")
 		if value >= 1000.0: return "%sk" % String.num(value / 1000.0, 1).trim_suffix(".0")
@@ -180,6 +187,6 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 	if type_name == "Image":
 		var picture := control as ImageControl; picture.placeholder.text = str(props.get("alt", "Image")); picture.image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if str(props.get("fit", "cover")) == "cover" else TextureRect.STRETCH_KEEP_ASPECT_CENTERED; picture.custom_minimum_size.y = picture.custom_minimum_size.x / maxf(0.1, float(props.get("aspectRatio", 1.6))); picture.load_source(str(props.get("src", "")))
 	elif type_name == "Icon":
-		var icon := control as IconControl; var name := str(props.get("name", "circle-help")); var path := "res://addons/openui/icons/%s.svg" % name; var amount := {"sm": 16, "md": 24, "lg": 32, "xl": 48}.get(str(props.get("size", "md")), 24); icon.custom_minimum_size = Vector2(amount, amount); icon.texture.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null; icon.texture.visible = icon.texture.texture != null; icon.fallback.visible = not icon.texture.visible; icon.fallback.text = "?"; icon.fallback.add_theme_color_override("font_color", palette.color(props.get("color", "ink"), palette.ink))
+		var icon := control as IconControl; var name := str(props.get("name", "circle-help")); var path := "res://addons/openui/icons/%s.svg" % name; var amount := {"sm": 16, "md": 24, "lg": 32, "xl": 48}.get(str(props.get("size", "md")), 24); icon.custom_minimum_size = Vector2(amount, amount); icon.texture.custom_minimum_size = Vector2(amount, amount); icon.texture.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null; icon.texture.visible = icon.texture.texture != null; icon.texture.self_modulate = palette.color(props.get("color", "ink"), palette.ink) if palette.styles.get("tint_icons", false) else Color.WHITE; icon.fallback.visible = not icon.texture.visible; icon.fallback.text = "?"; icon.fallback.add_theme_color_override("font_color", palette.color(props.get("color", "ink"), palette.ink))
 	elif type_name == "Table": (control as TableControl).populate(props.get("columns", []), props.get("rows", []))
 	elif type_name == "Chart": (control as ChartControl).set_data(props, palette)

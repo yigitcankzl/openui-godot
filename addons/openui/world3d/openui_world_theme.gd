@@ -63,6 +63,8 @@ extends Resource
 ## hp (HUD label), speaker ({speaker}), speaker_case ("upper", "lower" or "none").
 @export var lexicon: Dictionary = {}
 
+const WINDOW_FRAME := preload("res://addons/openui/world3d/openui_window_frame.gd")
+
 const LEXICON_DEFAULTS := {
 	"title": "",
 	"currency": "GOLD",
@@ -161,6 +163,16 @@ func make_stream_view() -> Control:
 	var stream_view: Object = (script as Script).new() if script is Script else OpenUIStreamView.new()
 	stream_view.set("world_theme", self)
 	return stream_view as Control
+
+
+## How this world frames an in-game Window (shop, quest log, character sheet) and styles the
+## standard components inside it: an OpenUIWindowFrame. part_styles.Window.script picks a subclass
+## (a theme can also override this method); without one, a plain panel in the palette and fonts.
+func make_window_frame() -> Control:
+	var script: Variant = style("Window", "script", null)
+	var frame: Object = (script as Script).new() if script is Script else WINDOW_FRAME.new()
+	frame.call("setup", self)
+	return frame as Control
 
 
 ## A sound of this world (keys: tick, complete, spawn, roll, switch, click), or null.

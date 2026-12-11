@@ -104,12 +104,16 @@ static func _apply_button_variant(button: Button, props: Dictionary, palette: Op
 		"danger": color = palette.danger
 		"success": color = palette.success
 	var variant := str(props.get("variant", "solid"))
-	var normal := palette._box(color, palette.radius, 8)
-	if variant == "outline": normal = palette._outlined_box(Color.TRANSPARENT, color, palette.radius, 8)
-	elif variant == "soft": normal = palette._box(Color(color, 0.2), palette.radius, 8)
-	elif variant == "ghost": normal = palette._box(Color.TRANSPARENT, palette.radius, 8)
-	button.add_theme_stylebox_override("normal", normal); button.add_theme_stylebox_override("hover", palette._outlined_box(color.lightened(0.16), color, palette.radius, 8)); button.add_theme_stylebox_override("pressed", palette._box(color.darkened(0.15), palette.radius, 8))
-	button.add_theme_color_override("font_color", palette.ink)
+	for state in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, palette.button_box(state, color, variant))
+	button.add_theme_color_override("font_color", palette.button_ink(color, variant))
+	if palette.styles.has("button"):
+		button.add_theme_stylebox_override("disabled", palette.button_box("disabled", color, variant))
+		button.add_theme_stylebox_override("hover_pressed", palette.button_box("pressed", color, variant))
+		button.add_theme_color_override("font_hover_color", palette.button_ink(color, variant, "hover"))
+		button.add_theme_color_override("font_pressed_color", palette.button_ink(color, variant, "hover"))
+		button.add_theme_color_override("font_disabled_color", palette.button_ink(color, variant, "disabled"))
+		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
 static func field(control: Control) -> Control:

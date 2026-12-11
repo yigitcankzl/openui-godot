@@ -26,7 +26,10 @@ static func supports(type_name: String) -> bool:
 
 static func create(type_name: String) -> Control:
 	if type_name == "Link": return LinkButton.new()
-	if type_name == "Text": return StyledTextControl.new()
+	if type_name == "Text":
+		# same as Title/Caption: in a Row the text takes the free width instead of collapsing to nothing
+		var styled := StyledTextControl.new(); styled.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return styled
 	if type_name == "Badge": return BadgeControl.new()
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -44,7 +47,9 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 		var icon_name := str(props.get("icon", "")); var icon_path := "res://addons/openui/icons/%s.svg" % icon_name
 		badge.icon.texture = load(icon_path) as Texture2D if not icon_name.is_empty() and ResourceLoader.exists(icon_path) else null
 		badge.icon.visible = badge.icon.texture != null
-		badge.add_theme_stylebox_override("panel", palette._box(badge_color.darkened(0.55), palette.radius * 2.0, 6)); badge.label.add_theme_color_override("font_color", badge_color.lightened(0.3)); return
+		badge.add_theme_stylebox_override("panel", palette.badge_box(badge_color)); badge.label.add_theme_color_override("font_color", palette.badge_ink(badge_color))
+		if palette.bold_font != null: badge.label.add_theme_font_override("font", palette.bold_font)
+		return
 	if control is LinkButton:
 		(control as LinkButton).text = text
 		control.set_meta("openui_url", str(props.get("url", "")))
@@ -63,9 +68,9 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 			var font := SystemFont.new(); font.font_names = ["DejaVu Sans", "Noto Sans"]
 			font.font_weight = {"normal": 400, "medium": 500, "semibold": 600}.get(str(props.get("weight", "normal")), 400)
 			font.font_italic = bool(props.get("italic", false)); styled.add_theme_font_override("font", font)
-		styled.line_through = bool(props.get("lineThrough", false)); styled.max_lines_visible = maxi(0, int(props.get("maxLines", 0))); styled.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		styled.line_through = bool(props.get("lineThrough", false)); var max_lines := int(props.get("maxLines")) if props.get("maxLines") != null else 0; styled.max_lines_visible = max_lines if max_lines > 0 else -1  # 0 would hide every line; styled.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if type_name == "Title":
-		control.add_theme_color_override("font_color", palette.faint if palette.preset_name == "tavern_board" else palette.ink)
+		control.add_theme_color_override("font_color", palette.title_color if palette.title_color.a > 0.0 else palette.faint if palette.preset_name == "tavern_board" else palette.ink)
 		if palette.display_font != null: control.add_theme_font_override("font", palette.display_font)
 
 
