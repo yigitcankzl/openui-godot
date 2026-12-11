@@ -1,0 +1,688 @@
+// Demo video v10: the OpenUI for Godot story told in the grammar of a calm product film.
+// Warm paper background with a faint grid, one thing on screen at a time, words that resolve
+// out of a blur, a typed request in a floating pill that grows into the game window, spring
+// entrances, a slow camera push on every floating card and cross-blurs instead of cuts.
+// All game footage is native 1920x1080 and only ever shown at or below 1:1.
+import React from 'react';
+import {
+	AbsoluteFill,
+	Easing,
+	OffthreadVideo,
+	Sequence,
+	continueRender,
+	delayRender,
+	interpolate,
+	spring,
+	staticFile,
+	useCurrentFrame,
+	useVideoConfig,
+} from 'remotion';
+
+const FPS = 30;
+const W = 1920;
+const H = 1080;
+const s2f = (s: number) => Math.round(s * FPS);
+const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+const OUT = Easing.bezier(0.16, 1, 0.3, 1);
+const IN = Easing.bezier(0.5, 0, 0.75, 0);
+const INOUT = Easing.bezier(0.45, 0, 0.25, 1);
+
+const INK = '#16130f';
+const MUTED = '#8c8478';
+const PAPER = '#fbf9f5';
+const YELLOW = '#f6cd52';
+const SANS = 'Geist, sans-serif';
+const MONO = '"Geist Mono", monospace';
+
+// Seconds in the source recordings, read from their logs by tools/record_demo_v10.sh.
+export type Marks = {
+	request: string;
+	model: string;
+	firstObject: number;
+	ask: number; // take: Ask storyteller pressed
+	done: number; // take: the stream finished
+	swap: number; // take: model minion -> mage
+	baked: number; // take: Bake .tscn done
+	yPaper: number; // worlds: Y to the paper theme
+	yScifi: number; // worlds: Y to the sci-fi theme
+	shop: number; // menus: B opens the shop
+	buy: number; // menus: Buy clicked
+	yMenus: number; // menus: Y
+	city: number; // integration clip start (s)
+	tps: number;
+	rpg: number;
+	editor: number; // editor capture: first frame worth showing
+};
+
+export const defaultMarks: Marks = {
+	request: 'Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike.',
+	model: 'qwen3-next-80b-instruct',
+	firstObject: 2.7,
+	ask: 5.267,
+	done: 24.467,
+	swap: 37.833,
+	baked: 39.8,
+	yPaper: 14.0,
+	yScifi: 17.1,
+	shop: 0.833,
+	buy: 2.833,
+	yMenus: 4.4,
+	city: 0.8,
+	tps: 0.9,
+	rpg: 0.9,
+	editor: 0.4,
+};
+
+// ---------------------------------------------------------------- timeline (frames)
+const T = {
+	hook: [0, 66],
+	pill: [60, 186],
+	typeFrom: 74,
+	typeTo: 160,
+	enter: 170,
+	morph: [184, 204],
+	build: [184, 520],
+	worlds: [520, 780],
+	menus: [780, 990],
+	games: [990, 1470],
+	nodes: [1470, 1700],
+	outro: [1700, 1770],
+	logo: [1770, 1900],
+};
+export const DEMO_FRAMES = 1900;
+export const XCLIP_FRAMES = 360;
+
+// ---------------------------------------------------------------- fonts
+const FONTS: [string, string, string][] = [
+	['Geist', 'fonts/Geist-Regular.woff2', '400'],
+	['Geist', 'fonts/Geist-Medium.woff2', '500'],
+	['Geist', 'fonts/Geist-SemiBold.woff2', '600'],
+	['Geist Mono', 'fonts/GeistMono-Regular.woff2', '400'],
+	['Geist Mono', 'fonts/GeistMono-Medium.woff2', '500'],
+];
+let fontsLoading: Promise<void> | null = null;
+const useFonts = () => {
+	const [handle] = React.useState(() => delayRender('fonts'));
+	React.useEffect(() => {
+		fontsLoading =
+			fontsLoading ??
+			Promise.all(
+				FONTS.map(([family, file, weight]) => {
+					const face = new FontFace(family, `url(${staticFile(file)})`, {weight});
+					return face.load().then((f) => {
+						document.fonts.add(f);
+					});
+				}),
+			).then(() => undefined);
+		fontsLoading.then(() => continueRender(handle));
+	}, [handle]);
+};
+
+// ---------------------------------------------------------------- motion helpers
+// Blur-to-sharp in, sharp-to-blur out: the reference's only transition.
+const blurInOut = (f: number, a: number, b: number, o: {inDur?: number; outDur?: number; blur?: number; rise?: number} = {}) => {
+	const {inDur = 14, outDur = 10, blur = 16, rise = 12} = o;
+	const pin = interpolate(f, [a, a + inDur], [0, 1], {...CLAMP, easing: OUT});
+	const pout = interpolate(f, [b - outDur, b], [0, 1], {...CLAMP, easing: IN});
+	return {
+		opacity: Math.min(pin * 1.4, 1) * (1 - pout),
+		filter: `blur(${(blur * (1 - pin) + blur * 0.9 * pout).toFixed(2)}px)`,
+		transform: `translateY(${(rise * (1 - pin)).toFixed(2)}px) scale(${(1 + 0.025 * (1 - pin) - 0.02 * pout).toFixed(4)})`,
+	};
+};
+
+const pop = (f: number, at: number, fps: number, damping = 12) =>
+	spring({frame: f - at, fps, config: {damping, stiffness: 140, mass: 0.8}});
+
+// ---------------------------------------------------------------- background
+const Backdrop: React.FC = () => {
+	const f = useCurrentFrame();
+	const t = f / FPS;
+	// the grid lives in the world: it drifts and breathes with the camera, slower than the cards
+	const gs = 1 + 0.035 * Math.sin(t / 7);
+	const gx = -t * 6;
+	const gy = Math.sin(t / 5) * 10;
+	const yx = 8 + Math.sin(t / 6) * 5;
+	const px = 96 + Math.sin(t / 8 + 1) * 4;
+	return (
+		<AbsoluteFill style={{background: '#f2ece3'}}>
+			<AbsoluteFill
+				style={{
+					background: [
+						`radial-gradient(42% 52% at ${yx}% 104%, rgba(246,208,104,0.55), rgba(246,208,104,0) 72%)`,
+						`radial-gradient(40% 48% at ${px}% 106%, rgba(236,186,170,0.42), rgba(236,186,170,0) 70%)`,
+						`radial-gradient(38% 42% at 72% -6%, rgba(255,255,255,0.55), rgba(255,255,255,0) 70%)`,
+					].join(','),
+				}}
+			/>
+			<AbsoluteFill
+				style={{
+					transform: `translate(${gx}px, ${gy}px) scale(${gs})`,
+					backgroundImage:
+						'linear-gradient(to right, rgba(70,50,30,0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(70,50,30,0.085) 1px, transparent 1px)',
+					backgroundSize: '330px 330px',
+					backgroundPosition: '-40px -60px',
+					inset: -200,
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+// ---------------------------------------------------------------- mascot: a d20, drawn by hand
+const D20_PATHS = [
+	'M50 4 L90 27 L90 73 L50 96 L10 73 L10 27 Z', // outline
+	'M50 22 L76 66 L24 66 Z', // front face
+	'M50 4 L50 22 M90 27 L50 22 M90 27 L76 66 M90 73 L76 66 M50 96 L76 66 M50 96 L24 66 M10 73 L24 66 M10 27 L24 66 M10 27 L50 22',
+];
+export const D20: React.FC<{size: number; draw?: number; fill?: number; style?: React.CSSProperties}> = ({size, draw = 1, fill = 1, style}) => (
+	<svg width={size} height={size} viewBox="0 0 100 100" style={{overflow: 'visible', ...style}}>
+		<path d={D20_PATHS[0]} fill={YELLOW} fillOpacity={fill} />
+		<path d={D20_PATHS[1]} fill="#fbe08a" fillOpacity={fill} />
+		{D20_PATHS.map((d, i) => (
+			<path
+				key={i}
+				d={d}
+				fill="none"
+				stroke={INK}
+				strokeWidth={i === 0 ? 5.5 : 4}
+				strokeLinejoin="round"
+				strokeLinecap="round"
+				pathLength={1}
+				strokeDasharray={1}
+				strokeDashoffset={1 - draw}
+			/>
+		))}
+		<text x="50" y="56" textAnchor="middle" fontFamily={SANS} fontWeight={600} fontSize="17" fill={INK} opacity={fill}>
+			20
+		</text>
+	</svg>
+);
+
+// ---------------------------------------------------------------- words that resolve one by one
+const Words: React.FC<{
+	lines: string[];
+	start: number;
+	end: number;
+	size: number;
+	mascot?: boolean;
+	align?: 'left' | 'center';
+	stagger?: number;
+	style?: React.CSSProperties;
+}> = ({lines, start, end, size, mascot, align = 'center', stagger = 5, style}) => {
+	const f = useCurrentFrame();
+	const {fps} = useVideoConfig();
+	const words = lines.flatMap((l, li) => l.split(' ').map((w) => ({w, li})));
+	const n = words.length;
+	let k = 0;
+	const m = pop(f, start - 2, fps, 11);
+	const mout = interpolate(f, [end - 10, end], [0, 1], {...CLAMP, easing: IN});
+	return (
+		<div style={{display: 'flex', alignItems: 'flex-start', gap: size * 0.28, ...style}}>
+			{mascot ? (
+				<div
+					style={{
+						opacity: Math.min(1, m * 1.5) * (1 - mout),
+						transform: `translateY(${size * 0.1}px) scale(${0.5 + 0.5 * m}) rotate(${(1 - m) * -18}deg)`,
+						filter: `blur(${(mout * 12).toFixed(2)}px)`,
+					}}
+				>
+					<D20 size={size * 0.86} />
+				</div>
+			) : null}
+			<div style={{fontFamily: SANS, fontWeight: 500, fontSize: size, letterSpacing: '-0.035em', lineHeight: 1.08, color: INK, textAlign: align}}>
+				{lines.map((l, li) => (
+					<div key={li} style={{whiteSpace: 'nowrap'}}>
+						{l.split(' ').map((w, wi) => {
+							const i = k++;
+							const st = blurInOut(f, start + i * stagger, end - i * 2, {inDur: 11, outDur: 9, blur: 18, rise: 0});
+							return (
+								<span key={wi} style={{display: 'inline-block', marginRight: wi < l.split(' ').length - 1 ? '0.25em' : 0, ...st}}>
+									{w}
+								</span>
+							);
+						})}
+					</div>
+				))}
+			</div>
+		</div>
+	);
+};
+
+// ---------------------------------------------------------------- the typed request
+const wrap = (text: string, cols: number) => {
+	const out: string[] = [];
+	let line = '';
+	for (const w of text.split(' ')) {
+		if (line && (line + ' ' + w).length > cols) {
+			out.push(line);
+			line = w;
+		} else line = line ? line + ' ' + w : w;
+	}
+	if (line) out.push(line);
+	return out;
+};
+
+const PILL = {w: 1300, font: 40, padX: 44, padY: 30, lineH: 60};
+const pillHeight = (lines: number) => PILL.padY * 2 + lines * PILL.lineH;
+
+// the pill's layout for frame f: its height, the Enter press and the typed lines
+const pillLayout = (text: string, f: number) => {
+	const fps = FPS;
+	const cols = Math.floor((PILL.w - PILL.padX * 2 - PILL.font * 1.2) / (PILL.font * 0.6));
+	const full = wrap(text, cols);
+	const typed = Math.round(interpolate(f, [T.typeFrom, T.typeTo], [0, text.length], CLAMP));
+	// lay the typed characters out on the same lines as the full text
+	const shown: string[] = [];
+	let left = typed;
+	full.forEach((l, i) => {
+		const take = Math.max(0, Math.min(l.length + (i < full.length - 1 ? 1 : 0), left));
+		left -= take;
+		if (take > 0 || i === 0) shown.push(l.slice(0, take));
+	});
+	const typing = f >= T.typeFrom && f < T.typeTo + 4;
+	const caretOn = typing || Math.floor(f / 16) % 2 === 0;
+	// the pill grows a line at a time with a soft spring, like the reference's terminal
+	let h = pillHeight(1);
+	for (let i = 2; i <= full.length; i++) {
+		const at = T.typeFrom + ((full.slice(0, i - 1).join(' ').length + 1) / text.length) * (T.typeTo - T.typeFrom);
+		h += PILL.lineH * spring({frame: f - at, fps, config: {damping: 16, stiffness: 170}});
+	}
+	const press = f >= T.enter ? 1 - 0.015 * Math.sin(Math.min(1, (f - T.enter) / 8) * Math.PI) : 1;
+	return {
+		h,
+		press,
+		node: (
+			<div style={{fontFamily: MONO, fontSize: PILL.font, lineHeight: `${PILL.lineH}px`, color: INK, padding: `${PILL.padY}px ${PILL.padX}px`}}>
+				{shown.map((l, i) => (
+					<div key={i} style={{whiteSpace: 'pre'}}>
+						<span style={{color: MUTED}}>{i === 0 ? '› ' : '  '}</span>
+						{l}
+						{i === shown.length - 1 && caretOn ? (
+							<span style={{display: 'inline-block', width: '0.6em', height: '1.05em', background: INK, verticalAlign: '-0.17em'}} />
+						) : null}
+					</div>
+				))}
+			</div>
+		),
+	};
+};
+
+// ---------------------------------------------------------------- floating cards
+const SHADOW =
+	'0 1px 2px rgba(60,40,20,0.06), 0 6px 16px rgba(60,40,20,0.08), 0 24px 60px rgba(60,40,20,0.12), 0 60px 120px rgba(60,40,20,0.08)';
+
+type Clip = {src: string; from: number; dur: number; at: number; rate?: number; label?: string; zoom?: [number, number]; origin?: string};
+
+// Horizontal motion blur for the swipes: CSS blur is round, an SVG filter can blur one axis.
+const HBlur: React.FC<{id: string; x: number}> = ({id, x}) => (
+	<svg width={0} height={0} style={{position: 'absolute'}}>
+		<filter id={id} x="-20%" y="-5%" width="140%" height="110%">
+			<feGaussianBlur stdDeviation={`${x.toFixed(2)} 0`} />
+		</filter>
+	</svg>
+);
+
+// One floating card that plays a list of clips back to back; clip changes swipe sideways with
+// motion blur, like the reference's carousel of failure cards.
+const Card: React.FC<{
+	id: string;
+	enter: number;
+	exit: number;
+	cx: number;
+	cy: number;
+	w: [number, number]; // width at enter and at exit (slow push-in)
+	clips: Clip[];
+	f: number;
+}> = ({id, enter, exit, cx, cy, w, clips, f}) => {
+	const {fps} = useVideoConfig();
+	const sp = pop(f, enter, fps, 13);
+	const out = interpolate(f, [exit - 10, exit], [0, 1], {...CLAMP, easing: IN});
+	const width = interpolate(f, [enter, exit], w, {...CLAMP, easing: INOUT});
+	const height = (width * 9) / 16;
+	const blur = 14 * (1 - interpolate(f, [enter, enter + 13], [0, 1], {...CLAMP, easing: OUT})) + 14 * out;
+	const drift = Math.sin((f - enter) / 70) * 6;
+	return (
+		<div
+			style={{
+				position: 'absolute',
+				left: cx - width / 2,
+				top: cy - height / 2 + drift,
+				width,
+				height,
+				borderRadius: 18,
+				overflow: 'hidden',
+				background: '#111',
+				boxShadow: SHADOW,
+				outline: '1.5px solid rgba(40,32,24,0.42)',
+				opacity: Math.min(1, sp * 1.6) * (1 - out),
+				transform: `translateY(${(1 - sp) * 46}px) scale(${0.9 + 0.1 * sp - 0.02 * out})`,
+				filter: `blur(${blur.toFixed(2)}px)`,
+			}}
+		>
+			{clips.map((c, i) => {
+				const swipeIn = i === 0 ? 1 : interpolate(f, [c.at - 3, c.at + 9], [0, 1], {...CLAMP, easing: OUT});
+				const next = clips[i + 1];
+				const swipeOut = next ? interpolate(f, [next.at - 6, next.at + 3], [0, 1], {...CLAMP, easing: IN}) : 0;
+				if (f < c.at - 3 || (next && f > next.at + 3)) return null;
+				const x = (1 - swipeIn) * 38 - swipeOut * 38;
+				const mb = (1 - swipeIn) * 60 + swipeOut * 60;
+				const z = c.zoom ? interpolate(f, [c.at, c.at + c.dur], c.zoom, {...CLAMP, easing: INOUT}) : 1;
+				return (
+					<div key={i} style={{position: 'absolute', inset: 0, transform: `translateX(${x}%)`, opacity: Math.min(swipeIn * 2, 1) * (1 - swipeOut * 0.6), filter: mb > 0.3 ? `url(#${id}-mb${i})` : undefined}}>
+						{mb > 0.3 ? <HBlur id={`${id}-mb${i}`} x={mb} /> : null}
+						<div style={{position: 'absolute', inset: 0, transform: `scale(${z})`, transformOrigin: c.origin ?? '50% 50%'}}>
+							<Sequence from={c.at - 3} durationInFrames={c.dur + 6} layout="none">
+								<OffthreadVideo src={staticFile(c.src)} trimBefore={Math.max(0, s2f(c.from) - 3 * (c.rate ?? 1))} playbackRate={c.rate ?? 1} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+							</Sequence>
+						</div>
+					</div>
+				);
+			})}
+		</div>
+	);
+};
+
+// A caption under a card naming the game it shows; swaps with a cross-blur.
+const CardLabel: React.FC<{f: number; x: number; y: number; items: {at: number; until: number; text: string}[]}> = ({f, x, y, items}) => (
+	<>
+		{items.map((it, i) => (
+			<div key={i} style={{position: 'absolute', left: x, top: y, fontFamily: MONO, fontSize: 21, color: '#6f675b', whiteSpace: 'nowrap', ...blurInOut(f, it.at, it.until, {blur: 10, rise: 6, inDur: 12, outDur: 8})}}>
+				{it.text}
+			</div>
+		))}
+	</>
+);
+
+// ---------------------------------------------------------------- keycap
+const Keycap: React.FC<{f: number; x: number; y: number; enter: number; exit: number; presses: {at: number; key: string}[]}> = ({f, x, y, enter, exit, presses}) => {
+	const {fps} = useVideoConfig();
+	let key = presses[0]?.key ?? '';
+	let last = -999;
+	for (const p of presses) if (f >= p.at - 8) key = p.key;
+	for (const p of presses) if (f >= p.at) last = p.at;
+	const since = f - last;
+	const down = since >= 0 && since < 30 ? Math.max(0, 1 - spring({frame: since - 5, fps, config: {damping: 10, stiffness: 200}})) : 0;
+	const lit = since >= 0 && since < 26 ? interpolate(since, [0, 3, 18, 26], [0, 1, 1, 0], CLAMP) : 0;
+	const swap = presses.find((p) => f >= p.at - 8 && f < p.at);
+	const keyBlur = swap && presses.indexOf(swap) > 0 ? interpolate(f, [swap.at - 8, swap.at - 4], [8, 0], CLAMP) : 0;
+	const size = 100;
+	return (
+		<div
+			style={{
+				position: 'absolute',
+				left: x,
+				top: y,
+				width: size,
+				height: size,
+				borderRadius: 8,
+				border: `3px solid ${INK}`,
+				background: `color-mix(in srgb, ${YELLOW} ${Math.round(lit * 100)}%, ${PAPER})`,
+				boxShadow: `0 ${6 - 5 * down}px 0 ${INK}`,
+				transform: `translateY(${5 * down}px)`,
+				display: 'flex',
+				alignItems: 'center',
+				justifyContent: 'center',
+				fontFamily: SANS,
+				fontWeight: 500,
+				fontSize: 56,
+				color: INK,
+				...{opacity: blurInOut(f, enter, exit, {blur: 12}).opacity, filter: blurInOut(f, enter, exit, {blur: 12}).filter},
+			}}
+		>
+			<span style={{filter: `blur(${keyBlur}px)`}}>{key}</span>
+		</div>
+	);
+};
+
+// ---------------------------------------------------------------- camera
+// Every beat gets a slow push-in and a little lateral drift; beats meet under a cross-blur so
+// the camera never visibly jumps.
+const Camera: React.FC<{f: number; a: number; b: number; push?: number; dx?: number; dy?: number; children: React.ReactNode}> = ({f, a, b, push = 0.04, dx = -14, dy = -6, children}) => {
+	const p = interpolate(f, [a, b], [0, 1], {...CLAMP, easing: Easing.bezier(0.33, 0, 0.67, 1)});
+	return <AbsoluteFill style={{transform: `translate(${dx * p}px, ${dy * p}px) scale(${1 + push * p})`}}>{children}</AbsoluteFill>;
+};
+
+// ---------------------------------------------------------------- scenes
+const Hook: React.FC<{f: number; a: number; b: number; lines: string[]; mascot?: boolean; size?: number}> = ({f, a, b, lines, mascot = true, size = 112}) =>
+	f < a - 6 || f > b ? null : (
+		<Camera f={f} a={a} b={b} push={0.035} dx={-8} dy={0}>
+			<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center'}}>
+				<Words lines={lines} start={a - 2} end={b} size={size} mascot={mascot} stagger={3} />
+			</AbsoluteFill>
+		</Camera>
+	);
+
+const Opening: React.FC<{f: number; marks: Marks; rate: number; buildEnd: number}> = ({f, marks, rate, buildEnd}) => {
+	if (f < T.pill[0] || f > buildEnd) return null;
+	const pill = pillLayout(marks.request, f);
+	const cardW0 = PILL.w;
+	const m = interpolate(f, [T.morph[0], T.morph[1]], [0, 1], {...CLAMP, easing: OUT});
+	const pIn = interpolate(f, [T.pill[0], T.pill[0] + 14], [0, 1], {...CLAMP, easing: OUT});
+	// pill -> card: one box whose height springs from the pill to 16:9, then pushes in slowly
+	const g = spring({frame: f - T.morph[0], fps: FPS, config: {damping: 15, stiffness: 95, mass: 1}});
+	const push = interpolate(f, [T.morph[1], buildEnd], [0, 1], {...CLAMP, easing: INOUT});
+	const width = interpolate(push, [0, 1], [cardW0, 1640]);
+	const height = interpolate(g, [0, 1], [pill.h, (width * 9) / 16]);
+	const out = interpolate(f, [buildEnd - 11, buildEnd], [0, 1], {...CLAMP, easing: IN});
+	const textOut = interpolate(f, [T.morph[0] - 2, T.morph[0] + 7], [0, 1], {...CLAMP, easing: IN});
+	const vidIn = interpolate(f, [T.morph[0] + 4, T.morph[0] + 18], [0, 1], {...CLAMP, easing: OUT});
+	const cy = 540 + Math.sin((f - T.morph[0]) / 80) * 5 * m;
+	const chip = `replay of a live answer · ${marks.model} · ${rate.toFixed(1).replace(/\.0$/, '')}×`;
+	return (
+		<AbsoluteFill>
+			<div
+				style={{
+					position: 'absolute',
+					left: 960 - width / 2,
+					top: cy - height / 2 - (1 - pIn) * -14,
+					width,
+					height,
+					borderRadius: interpolate(m, [0, 1], [10, 18]),
+					background: interpolate(m, [0, 1], [0, 1]) > 0.5 ? '#111' : PAPER,
+					boxShadow: SHADOW,
+					outline: '1.5px solid rgba(40,32,24,0.42)',
+					overflow: 'hidden',
+					opacity: Math.min(1, pIn * 1.5) * (1 - out),
+					filter: `blur(${(14 * (1 - pIn) + 14 * out).toFixed(2)}px)`,
+					transform: `scale(${pill.press * (1 + 0.02 * (1 - pIn))})`,
+				}}
+			>
+				<div style={{position: 'absolute', inset: 0, background: PAPER, opacity: 1 - vidIn}} />
+				<div style={{position: 'absolute', left: 0, top: 0, width: PILL.w, opacity: 1 - textOut, filter: `blur(${(textOut * 12).toFixed(2)}px)`}}>{pill.node}</div>
+				{f >= T.morph[0] ? (
+					<div style={{position: 'absolute', inset: 0, opacity: vidIn, filter: `blur(${((1 - vidIn) * 16).toFixed(2)}px)`, transform: `scale(${1.04 - 0.04 * vidIn})`}}>
+						<Sequence from={T.morph[0]} durationInFrames={buildEnd - T.morph[0] + 1} layout="none">
+							<OffthreadVideo src={staticFile('take.mp4')} trimBefore={s2f(marks.ask + 0.15)} playbackRate={rate} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+						</Sequence>
+					</div>
+				) : null}
+			</div>
+			{f >= T.morph[1] ? (
+				<div style={{position: 'absolute', left: 960 - width / 2 + 6, top: cy + (width * 9) / 32 + 22, fontFamily: MONO, fontSize: 21, color: '#6f675b', whiteSpace: 'nowrap', ...blurInOut(f, T.morph[1] + 6, buildEnd, {blur: 10, rise: 6})}}>
+					{chip}
+				</div>
+			) : null}
+		</AbsoluteFill>
+	);
+};
+
+// text on one side, a floating card on the other, a keycap under the text
+const Split: React.FC<{
+	f: number;
+	a: number;
+	b: number;
+	lines: string[];
+	side: 'left' | 'right'; // where the text goes
+	card: Omit<React.ComponentProps<typeof Card>, 'f' | 'cx' | 'cy'>;
+	keys?: {at: number; key: string}[];
+	labels?: {at: number; until: number; text: string}[];
+	cardW?: number;
+}> = ({f, a, b, lines, side, card, keys, labels, cardW = 1280}) => {
+	if (f < a - 8 || f > b) return null;
+	const textX = side === 'left' ? 96 : 70 + cardW + 76;
+	const cardCx = side === 'left' ? 1920 - 70 - card.w[1] / 2 : 70 + card.w[1] / 2;
+	return (
+		<Camera f={f} a={a} b={b} push={0.02} dx={side === 'left' ? 10 : -10} dy={-4}>
+			<div style={{position: 'absolute', left: textX, top: 400}}>
+				<Words lines={lines} start={a - 4} end={b} size={58} mascot align="left" stagger={3} />
+			</div>
+			{keys ? <Keycap f={f} x={textX + 58 * 0.86 + 58 * 0.28} y={580} enter={a + 18} exit={b} presses={keys} /> : null}
+			<Card {...card} f={f} cx={cardCx} cy={540} />
+			{labels ? <CardLabel f={f} x={cardCx - card.w[1] / 2 + 6} y={540 + (card.w[1] * 9) / 32 + 30} items={labels} /> : null}
+		</Camera>
+	);
+};
+
+const Logo: React.FC<{f: number; a: number; b: number}> = ({f, a, b}) => {
+	if (f < a - 6) return null;
+	const draw = interpolate(f, [a - 2, a + 22], [0, 1], {...CLAMP, easing: Easing.bezier(0.6, 0, 0.3, 1)});
+	const fill = interpolate(f, [a + 20, a + 32], [0, 1], CLAMP);
+	const line = interpolate(f, [a + 8, a + 36], [0, 1], {...CLAMP, easing: OUT});
+	return (
+		<Camera f={f} a={a} b={b + 40} push={0.03} dx={0} dy={-4}>
+			<AbsoluteFill style={{alignItems: 'center', justifyContent: 'center'}}>
+				<div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', transform: 'translateY(-30px)'}}>
+					<div style={{display: 'flex', alignItems: 'center', gap: 34, paddingBottom: 18, position: 'relative'}}>
+						<D20 size={150} draw={draw} fill={fill} />
+						<div style={{fontFamily: SANS, fontWeight: 600, fontSize: 132, letterSpacing: '-0.045em', color: INK, lineHeight: 1}}>
+							{['OpenUI', 'for', 'Godot'].map((w, i) => (
+								<span key={w} style={{display: 'inline-block', marginRight: i < 2 ? '0.24em' : 0, ...blurInOut(f, a + 10 + i * 5, b + 999, {blur: 18, rise: 0})}}>
+									{w}
+								</span>
+							))}
+						</div>
+						<div style={{position: 'absolute', left: -10, right: -10, bottom: 0, height: 4, borderRadius: 2, background: INK, transform: `scaleX(${line})`, transformOrigin: 'left'}} />
+					</div>
+					<div style={{marginTop: 40, fontFamily: MONO, fontSize: 40, color: '#3b352d', ...blurInOut(f, a + 28, b + 999, {blur: 12, rise: 8})}}>github.com/yigitcankzl/openui-godot</div>
+					<div style={{marginTop: 16, fontFamily: MONO, fontSize: 28, color: MUTED, ...blurInOut(f, a + 36, b + 999, {blur: 12, rise: 8})}}>@openuidev</div>
+				</div>
+			</AbsoluteFill>
+		</Camera>
+	);
+};
+
+// ---------------------------------------------------------------- the film
+// The build plays from Ask to 1.5 s after the last statement, sped up to fit its window; the
+// rate is shown under the card.
+const buildRate = (M: Marks) => Math.round(((M.done + 1.5 - (M.ask + 0.15)) / ((T.build[1] - T.morph[0]) / FPS)) * 10) / 10;
+export const Demo: React.FC<{marks: Marks}> = ({marks}) => {
+	useFonts();
+	const f = useCurrentFrame();
+	const M = marks;
+	const G = T.games[0] + 14;
+	const GL = 156; // frames per game
+	const N0 = T.nodes[0] + 10;
+	const NL = 128;
+	return (
+		<AbsoluteFill style={{background: '#f2ece3'}}>
+			<Backdrop />
+			<Hook f={f} a={T.hook[0]} b={T.hook[1]} lines={['A model answers in text.']} />
+			<Opening f={f} marks={M} rate={buildRate(M)} buildEnd={T.build[1]} />
+			<Split
+				f={f}
+				a={T.worlds[0]}
+				b={T.worlds[1]}
+				side="right"
+				lines={['Same answer.', 'Any world.']}
+				keys={[
+					{at: T.worlds[0] + 14 + s2f(1.4), key: 'Y'},
+					{at: T.worlds[0] + 14 + s2f(1.4 + M.yScifi - M.yPaper), key: 'Y'},
+				]}
+				card={{id: 'w', enter: T.worlds[0] + 10, exit: T.worlds[1], w: [1220, 1280], clips: [{src: 'worlds.mp4', from: M.yPaper - 1.4 - 0.13, dur: T.worlds[1] - T.worlds[0], at: T.worlds[0] + 14}]}}
+			/>
+			<Split
+				f={f}
+				a={T.menus[0]}
+				b={T.menus[1]}
+				side="left"
+				lines={['Menus too.']}
+				keys={[
+					{at: T.menus[0] + 14 + s2f(0.5), key: 'B'},
+					{at: T.menus[0] + 14 + s2f(0.5 + M.yMenus - M.shop), key: 'Y'},
+				]}
+				card={{id: 'm', enter: T.menus[0] + 10, exit: T.menus[1], w: [1220, 1280], clips: [{src: 'menus.mp4', from: M.shop - 0.5 - 0.13, dur: T.menus[1] - T.menus[0], at: T.menus[0] + 14}]}}
+			/>
+			<Split
+				f={f}
+				a={T.games[0]}
+				b={T.games[1]}
+				side="left"
+				lines={['Drops into', 'your game.']}
+				card={{
+					id: 'g',
+					enter: T.games[0] + 10,
+					exit: T.games[1],
+					w: [1220, 1280],
+					clips: [
+						{src: 'city.mp4', from: M.city, dur: GL, at: G},
+						{src: 'tps.mp4', from: M.tps, dur: GL, at: G + GL},
+						{src: 'rpg.mp4', from: M.rpg, dur: GL, at: G + 2 * GL},
+					],
+				}}
+				labels={[
+					{at: G + 4, until: G + GL + 2, text: 'Starter Kit City Builder · recorded replay'},
+					{at: G + GL + 4, until: G + 2 * GL + 2, text: 'Godot TPS demo · recorded replay'},
+					{at: G + 2 * GL + 4, until: T.games[1], text: 'Godot Open RPG · recorded replay'},
+				]}
+			/>
+			<Split
+				f={f}
+				a={T.nodes[0]}
+				b={T.nodes[1]}
+				side="right"
+				lines={['Every part is', 'a Godot node.']}
+				card={{
+					id: 'n',
+					enter: T.nodes[0] + 8,
+					exit: T.nodes[1],
+					w: [1220, 1280],
+					clips: [
+						{src: 'take.mp4', from: M.swap - 1.6, dur: NL, at: N0},
+						{src: 'editor.mp4', from: M.editor, dur: T.nodes[1] - N0 - NL, at: N0 + NL, zoom: [1.0, 1.32], origin: '8% 30%'},
+					],
+				}}
+				labels={[
+					{at: N0 + 4, until: N0 + NL + 2, text: 'edit a part · bake it to a .tscn'},
+					{at: N0 + NL + 4, until: T.nodes[1], text: 'the baked scene in the Godot editor'},
+				]}
+			/>
+			<Hook f={f} a={T.outro[0]} b={T.outro[1]} lines={['Text in. World out.']} mascot={false} size={120} />
+			<Logo f={f} a={T.logo[0]} b={T.logo[1]} />
+		</AbsoluteFill>
+	);
+};
+
+// 12 s cut for X: the hook, the scene building at 3x, one game, the name
+export const XClip: React.FC<{marks: Marks}> = ({marks}) => {
+	useFonts();
+	const f = useCurrentFrame();
+	const M = marks;
+	return (
+		<AbsoluteFill style={{background: '#f2ece3'}}>
+			<Backdrop />
+			<Hook f={f} a={0} b={48} lines={['A model answers in text.']} />
+			<Card
+				id="xb"
+				f={f}
+				enter={46}
+				exit={196}
+				cx={960}
+				cy={540}
+				w={[1300, 1560]}
+				clips={[{src: 'take.mp4', from: M.ask + 0.15, dur: 150, at: 48, rate: 3}]}
+			/>
+			<CardLabel f={f} x={960 - 1560 / 2 + 6} y={540 + (1560 * 9) / 32 + 22} items={[{at: 62, until: 196, text: `replay of a live answer · ${M.model} · 3×`}]} />
+			<Split
+				f={f}
+				a={196}
+				b={312}
+				side="left"
+				lines={['Drops into', 'your game.']}
+				card={{id: 'xg', enter: 204, exit: 312, w: [1220, 1280], clips: [{src: 'city.mp4', from: M.city + 1.9, dur: 108, at: 206}]}}
+				labels={[{at: 210, until: 312, text: 'Starter Kit City Builder · recorded replay'}]}
+			/>
+			<Logo f={f} a={312} b={360} />
+		</AbsoluteFill>
+	);
+};
