@@ -1,39 +1,56 @@
 #!/usr/bin/env bash
+# Packages the two addons into dist/ and prints both zip paths (core first, then world).
+#   openui-godot-addon-<version>.zip        addons/openui (core renderer, UI only)
+#   openui-godot-world-addon-<version>.zip  addons/openui_world (3D world, themes, assets; needs core)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ADDON_DIR="$ROOT/addons/openui"
-PLUGIN_CFG="$ADDON_DIR/plugin.cfg"
 DIST_DIR="$ROOT/dist"
+STAGE_ROOT="$(mktemp -d)"
+trap 'rm -rf "$STAGE_ROOT"' EXIT
+mkdir -p "$DIST_DIR"
 
-if [[ ! -f "$PLUGIN_CFG" ]]; then
-	echo "plugin.cfg not found at $PLUGIN_CFG" >&2
-	exit 1
-fi
+addon_version() {
+	local cfg="$ROOT/addons/$1/plugin.cfg"
+	if [[ ! -f "$cfg" ]]; then
+		echo "plugin.cfg not found at $cfg" >&2
+		exit 1
+	fi
+	local version
+	version="$(awk -F'"' '/^version=/{print $2; exit}' "$cfg")"
+	if [[ -z "$version" ]]; then
+		echo "Could not read version from $cfg" >&2
+		exit 1
+	fi
+	echo "$version"
+}
 
-VERSION="$(awk -F'"' '/^version=/{print $2; exit}' "$PLUGIN_CFG")"
-if [[ -z "$VERSION" ]]; then
-	echo "Could not read version from plugin.cfg" >&2
-	exit 1
-fi
+# package <addon dir name> <zip base name> <excerpt text>
+package() {
+	local addon="$1" base="$2" excerpt="$3"
+	local version stage zip_path
+	version="$(addon_version "$addon")"
+	stage="$STAGE_ROOT/$addon"
+	zip_path="$DIST_DIR/$base-$version.zip"
+	mkdir -p "$stage/addons"
+	cp -R "$ROOT/addons/$addon" "$stage/addons/$addon"
+	cp "$ROOT/LICENSE" "$stage/LICENSE"
+	printf '%s\n' "$excerpt" > "$stage/README_ASSET_EXCERPT.md"
+	rm -f "$zip_path"
+	(cd "$stage" && zip -qr "$zip_path" addons LICENSE README_ASSET_EXCERPT.md)
+	echo "$zip_path"
+}
 
-ZIP_PATH="$DIST_DIR/openui-godot-addon-$VERSION.zip"
-STAGE_DIR="$(mktemp -d)"
-trap 'rm -rf "$STAGE_DIR"' EXIT
+package openui openui-godot-addon "# OpenUI for Godot (Core Addon Package)
 
-mkdir -p "$DIST_DIR" "$STAGE_DIR/addons"
-cp -R "$ADDON_DIR" "$STAGE_DIR/addons/openui"
-cp "$ROOT/LICENSE" "$STAGE_DIR/LICENSE"
+This package contains only \`addons/openui\` plus the project license: the OpenUI Lang renderer for Godot UI.
+For 3D worlds and themes, also install the OpenUI World package (\`addons/openui_world\`).
 
-EXCERPT_PATH="$STAGE_DIR/README_ASSET_EXCERPT.md"
-cat > "$EXCERPT_PATH" <<'EOF'
-# OpenUI for Godot (Addon Package)
+For installation, quick start, and links to full docs, see \`addons/openui/README.md\`."
 
-This package contains only `addons/openui` plus the project license.
+package openui_world openui-godot-world-addon "# OpenUI for Godot (World Addon Package)
 
-For installation, quick start, and links to full docs, see `addons/openui/README.md`.
-EOF
+This package contains only \`addons/openui_world\` plus the project license: the 3D world view, world parts,
+themes and their CC0 assets. It needs the core package (\`addons/openui\`) installed next to it.
 
-rm -f "$ZIP_PATH"
-(cd "$STAGE_DIR" && zip -qr "$ZIP_PATH" addons LICENSE README_ASSET_EXCERPT.md)
-echo "$ZIP_PATH"
+For installation, quick start, and credits, see \`addons/openui_world/README.md\`."

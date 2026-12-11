@@ -30,7 +30,14 @@ OPENUI_LLM_API_KEY
 OPENUI_LLM_MODEL
 ```
 
-To use the renderer in another project, copy `addons/openui` into that project's `addons/` folder, then enable **OpenUI** under **Project > Project Settings > Plugins**.
+The renderer ships as two addons:
+
+| Addon | What it holds | Size |
+|---|---|---|
+| `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
+| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 48 MB |
+
+Copy `addons/openui` into another project's `addons/` folder for UI, then enable **OpenUI** under **Project > Project Settings > Plugins**. Add `addons/openui_world` as well for 3D worlds and themes; it depends on the core addon.
 
 Panel (`main.gd` on a `Control` root):
 
@@ -43,7 +50,7 @@ func _ready() -> void:
     view.set_program('root = Text("Panel path works")')
 ```
 
-World (`main.gd` on a `Node3D` root):
+World (`main.gd` on a `Node3D` root, needs `addons/openui_world`):
 
 ```gdscript
 extends Node3D
@@ -53,10 +60,10 @@ func _ready() -> void:
     var table := Marker3D.new(); add_child(table)
     view.register_anchor("table", table)
     view.set_program(FileAccess.get_file_as_string(
-        "res://addons/openui/world3d/recordings/smoke_world.oui"))
+        "res://addons/openui_world/recordings/smoke_world.oui"))
 ```
 
-Both paths are exercised from a packaged addon in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh).
+Both paths are exercised from the packaged addons in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh): first with the core addon alone (panel + streaming), then with both addons (panel + world).
 
 ## Run the tests
 
@@ -66,7 +73,7 @@ Headless, from the repository root after `source tools/env.sh`. Each test exits 
 $GODOT --headless --path . -s tests/run_conformance.gd        # L1 conformance: 59/59, L2 conformance: 12/12
 $GODOT --headless --path . -s tests/readme_streaming_smoke.gd # README streaming snippet: OK
 $GODOT --headless --path . -s tests/stream_fuzz.gd            # stream fuzz: 14240 streams, 0 mismatches (~6 min)
-tools/verify_blank_project.sh                                 # packaged addon in a blank project: OK
+tools/verify_blank_project.sh                                 # packaged addons in a blank project (core only, core + world): OK
 ```
 
 Every other `tests/*.gd` file runs the same way (`tests/live_smoke.gd -- replay` for the offline replay check).
@@ -119,7 +126,7 @@ In the bundled Live 2D example a recorded model answer streams the default libra
 A theme is a folder. The bundled `ember` example is a small, data-only `theme.tres`: it changes the palette and fonts and swaps model resources without touching the renderer.
 
 ```text
-addons/openui/world3d/themes/ember/
+addons/openui_world/themes/ember/
   theme.tres
   fonts/DMSerifDisplay-Regular.ttf
   fonts/Karla.ttf
@@ -168,7 +175,7 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 - [Live-model evaluation method and results](docs/EVALS.md)
 - [Component and function coverage](docs/COVERAGE.md)
 - [Web export and proxy setup](docs/WEB.md)
-- [Addon-only installation notes](addons/openui/README.md)
+- Addon-only installation notes: [core](addons/openui/README.md), [world](addons/openui_world/README.md)
 
 ## Limitations
 
@@ -182,4 +189,4 @@ Recorded replays work offline; live answer quality depends on the selected model
 
 ## License and credits
 
-[MIT](LICENSE), Copyright (c) 2026 Yigitcan Kizil. OpenUI Lang conformance fixtures retain their upstream MIT notice in [`tests/fixtures/LICENSE.openui`](tests/fixtures/LICENSE.openui). Third-party models, textures, fonts, and sounds are listed in the [world asset credits](addons/openui/world3d/assets/CREDITS.md), [paper credits](addons/openui/world3d/themes/paper/assets/CREDITS.md), [sci-fi credits](addons/openui/world3d/themes/scifi/assets/CREDITS.md), and [audio credits](assets/audio/CREDITS.md).
+[MIT](LICENSE), Copyright (c) 2026 Yigitcan Kizil. OpenUI Lang conformance fixtures retain their upstream MIT notice in [`tests/fixtures/LICENSE.openui`](tests/fixtures/LICENSE.openui). Third-party models, textures, fonts, and sounds are listed in the [world asset credits](addons/openui_world/assets/CREDITS.md), [paper credits](addons/openui_world/themes/paper/assets/CREDITS.md), [sci-fi credits](addons/openui_world/themes/scifi/assets/CREDITS.md), and [audio credits](assets/audio/CREDITS.md).
