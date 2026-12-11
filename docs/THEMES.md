@@ -175,7 +175,7 @@ xvfb-run -a -s "-screen 0 1280x720x24" nice -n 10 $GODOT --rendering-method forw
   --fixed-fps 30 --resolution 1280x720 --path . -s tools/shoot_themes.gd -- theme=<dungeon|paper|scifi|ember>
 ```
 
-It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the switch into `<id>` (dungeon → paper → sci-fi → dungeon), `theme-switch-<id>-mid.png` and `theme-switch-<id>-after.png`. `docs/shots/themes-3x3.jpg` is the contact sheet (rows paper, sci-fi, dungeon; columns map, ambush, shop; 640x360 tiles of the full-size shots, 1920x1080, built with Pillow). The adventure opens in paper; Y cycles only through paper, sci-fi, and dungeon. Ember remains available by clicking the theme chip or calling `set_theme("ember")`.
+It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the switch into `<id>` (dungeon → paper → sci-fi → dungeon), `theme-switch-<id>-mid.png` and `theme-switch-<id>-after.png`. `docs/shots/themes-3x3.jpg` is the contact sheet (rows paper, sci-fi, dungeon; columns map, ambush, shop; 640x360 tiles of the full-size shots, 1920x1080, built with Pillow). The adventure opens in dungeon; Y cycles only through paper, sci-fi, and dungeon. Ember remains available by clicking the theme chip or calling `set_theme("ember")`.
 
 ## Streaming inside a theme
 

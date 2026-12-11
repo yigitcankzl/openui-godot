@@ -43,6 +43,10 @@ func _run() -> void:
 		return
 	_check(bridge.name == "Prop_bridge", "prop node is not readable: %s" % bridge.name)
 	_check(bridge.interaction_label() == "", "scenery shows an interaction prompt")
+	var saved_label = bridge._props.get("label", "")
+	bridge._props["label"] = "StoneBridge"
+	_check(bridge.prop_label() == "Stone Bridge", "CamelCase label not split: %s" % bridge.prop_label())
+	bridge._props["label"] = saved_label
 	var sent: Array = []
 	view.action.connect(func(event: Dictionary) -> void: sent.append(event))
 	bridge.activate()

@@ -28,7 +28,7 @@ const POSES := {
 
 @export var force_replay := false
 ## World theme the table opens in; Y cycles through every installed theme.
-@export var start_theme := "paper"
+@export var start_theme := "dungeon"
 @export var auto_begin := true
 @export var record_live := true
 

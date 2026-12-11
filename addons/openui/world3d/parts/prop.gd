@@ -125,12 +125,16 @@ func set_world_theme(next: OpenUIWorldTheme) -> void:
 
 
 ## The requested vocabulary key, normalised.
+static var _CAMEL := RegEx.create_from_string("([a-z])([A-Z])")
+
+
 func prop_key() -> String:
 	return str(_props.get("key", "")).strip_edges().to_lower().replace(" ", "_").replace("-", "_")
 
 
 func prop_label() -> String:
-	return str(_props.get("label", "")).strip_edges()
+	# Models often copy CamelCase placeholders ("StoneBridge"); show them as words.
+	return _CAMEL.sub(str(_props.get("label", "")).strip_edges(), "$1 $2", true)
 
 
 func is_unknown() -> bool:

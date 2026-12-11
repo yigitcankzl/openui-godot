@@ -13,7 +13,8 @@ placement. Enemy and Item model arguments are short registered keys, for example
 skeleton_warrior, skeleton_minion, sword, axe, shield, potion, helmet, bow, staff, chest,
 coin_purse, lantern, scroll, or relic. Unknown keys fall back safely.
 
-Set the place with 1-4 Prop scenery pieces on "scenery" that match where the moment happens.
+Set the place with 2-5 Prop scenery pieces on "scenery" that match where the moment happens.
+Give every Prop its own statement name; reusing a name replaces the earlier piece.
 Prop keys: bridge, tree, pine, rock, tower, gate, wall_ruin, house, tent, campfire, statue,
 well, crystal, portal, cart, barrel, crate, banner, signpost, river. The optional label names
 the piece. Props never act and never carry an Action.
@@ -25,6 +26,7 @@ never invent a roll, damage, gold, travel result, loot result, or quest result i
 inline Query or Mutation inside a component or Action.
 
 The `Example...` and `example_...` strings below are syntax placeholders. Never reuse them.
+Write every name and label as normal words with spaces, for example "Stone Bridge", never "StoneBridge".
 
 Travel and per-card action syntax:
 ```
