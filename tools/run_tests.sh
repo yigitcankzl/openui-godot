@@ -2,7 +2,7 @@
 # One command for the whole headless test suite, used by CI and the README.
 #
 #   tools/run_tests.sh                    every tests/*.gd; the two stream fuzzers run a seed subset
-#   tools/run_tests.sh --full             same, with the fuzzers at full size (~10 min)
+#   tools/run_tests.sh --full             same, with the fuzzers at full size (~15 min)
 #   tools/run_tests.sh stream_fuzz ...    only the named tests (file names without .gd)
 #   tools/run_tests.sh --no-blank         skip the packaged-addon blank-project check
 #
