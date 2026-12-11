@@ -220,8 +220,20 @@ static func part_screen_rect(part: Node3D, camera: Camera3D) -> Rect2:
 		var box := geometry.get_aabb()
 		if box.size == Vector3.ZERO or box.size.length() > 6.0: continue
 		var xf := geometry.global_transform
-		for i in 8:
-			var corner := xf * box.get_endpoint(i)
+		var corners: Array[Vector3] = []
+		if geometry is Label3D and (geometry as Label3D).billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			# a billboard's AABB is padded into a cube so it culls from any side; measure the text
+			# itself, facing the camera
+			var label := geometry as Label3D
+			var font := label.font if label.font != null else ThemeDB.fallback_font
+			var half := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size) * label.pixel_size * 0.5 * xf.basis.get_scale().x
+			var across := camera.global_basis.x * half.x
+			var up := (camera.global_basis.y if label.billboard == BaseMaterial3D.BILLBOARD_ENABLED else Vector3.UP) * half.y
+			var centre := xf.origin + xf.basis * (Vector3(label.offset.x, label.offset.y, 0.0) * label.pixel_size)
+			corners = [centre - across - up, centre + across - up, centre - across + up, centre + across + up]
+		else:
+			for i in 8: corners.append(xf * box.get_endpoint(i))
+		for corner in corners:
 			if camera.is_position_behind(corner): continue
 			var p := camera.unproject_position(corner)
 			if not have:

@@ -542,7 +542,8 @@ func _build_prop(props: Dictionary) -> void:
 	var holder := Node3D.new()
 	holder.name = "Scenery"
 	_root.add_child(holder)
-	var size_scale := float(_knob("height", 1.0))
+	# scale_<key>: a few pieces read small as a flat cut-out (a statue on its plinth)
+	var size_scale := float(_knob("height", 1.0)) * float(_knob("scale_" + key, 1.0))
 	if str(shape.get("kind", "")) == "flat" and art != null:
 		var ribbon := KIT.flat(art, Vector2(float(shape.get("length", 5.6)), float(shape.get("width", 0.7))), theme, 0.003)
 		ribbon.name = "PrintedRiver"
@@ -894,11 +895,18 @@ func _follow(delta: float) -> void:
 	match kind:
 		"Enemy", "Prop":
 			# paper figures turn to the reader like the dungeon miniatures do, with a small skew;
-			# a printed river lies in the page and never turns
+			# scenery stands square to the page's view instead (parallel to the camera), so a
+			# cut-out in a back corner reads as a flat pop-up, not a card seen edge-on; a printed
+			# river lies in the page and never turns
 			var cam := get_viewport().get_camera_3d()
 			if cam != null and not _dead and _figure_hinge != null:
-				var local := part.to_local(cam.global_position)
-				var yaw := atan2(local.x, local.z) + _yaw_offset
+				var yaw: float
+				if kind == "Prop":
+					var back := part.global_basis.orthonormalized().inverse() * cam.global_basis.z
+					yaw = atan2(back.x, back.z)
+				else:
+					var local := part.to_local(cam.global_position)
+					yaw = atan2(local.x, local.z) + _yaw_offset
 				_root.rotation.y = lerp_angle(_root.rotation.y, yaw, 1.0 - exp(-delta * 6.0))
 		"Item":
 			var visual := part.get("_visual") as Node3D

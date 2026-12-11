@@ -87,6 +87,36 @@ func _process(delta: float) -> void:
 	for i in _status_lights.size():
 		var on := int(_time * 2.0 + i * 1.7) % 5 != 0
 		_status_lights[i].visible = on
+	_yield_readouts(delta)
+
+
+## The rim readouts are dressing: when the program's scenery (a keep, a stall) stands in front
+## of one, the readout collapses like a screen switching off and comes back once the corner is
+## clear, so a tall hologram and its name never sit on top of a data board.
+func _yield_readouts(delta: float) -> void:
+	var view := _view() if host != null else null
+	var props: Array[Node3D] = []
+	if view != null:
+		for key in view._nodes:
+			var part: Variant = view._nodes[key]
+			if not is_instance_valid(part) or not part is Node3D: continue
+			var node := part as Node3D
+			if node.get_meta("openui_type", "") != "Prop" or not node.is_visible_in_tree(): continue
+			if node.has_method("prop_shape") and str(node.call("prop_shape").get("kind", "")) == "flat": continue
+			props.append(node)
+	for board in get_tree().get_nodes_in_group(DRESSING.READOUT_GROUP):
+		var stand := board as Node3D
+		if stand == null or not is_ancestor_of(stand): continue
+		var blocked := false
+		for prop in props:
+			var d := prop.global_position - stand.global_position
+			# beside it (x) and on the glass in front of it (toward the reader)
+			if absf(d.x) < 0.5 and d.z > -0.2 and d.z < 0.95: blocked = true
+		var shown := float(stand.get_meta("readout_shown", 1.0))
+		shown = move_toward(shown, 0.0 if blocked else 1.0, delta * 5.0)
+		stand.set_meta("readout_shown", shown)
+		stand.scale = Vector3(1.0, maxf(shown, 0.02), 1.0)
+		stand.visible = shown > 0.03
 
 
 # ------------------------------------------------------------------ room

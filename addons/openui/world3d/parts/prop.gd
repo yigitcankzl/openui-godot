@@ -386,12 +386,15 @@ static func _fit(l: Label3D, max_size: int, max_width: float) -> void:
 
 
 func _style_caption() -> void:
-	_caption.pixel_size = 0.0034
+	_caption.pixel_size = 0.0044
 	_caption.font_size = 58
 	_caption.outline_size = 16
 	_caption.shaded = false
 	_caption.double_sided = false
 	_caption.render_priority = 2
+	# drawn in the opaque pass, so a theme's depth of field reads the caption's own depth and
+	# keeps it sharp instead of blurring it with the far wall behind
+	_caption.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
 	_caption.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_caption.set_meta("openui_font_role", "display")
 	_caption.set_meta("openui_theme_keep_color", true)

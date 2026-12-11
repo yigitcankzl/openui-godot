@@ -1503,24 +1503,41 @@ def draw_p_signpost(a):
 
 
 def prop_river():
-    """The river lies flat on the page: a long band of inked ripples between two banks, the
-    ends fading out (no die-cut), so it reads as printed into the book."""
+    """The river lies flat on the page: a long band of inked water between two heavy banks,
+    a grey wash with flow lines along it, ripple ticks and a few paper-white glints, so it
+    reads from the 3/4 view as a printed stream, not a faint smudge."""
     a = Art(1400, 260, seed=47, stroke=8.0, margin=0)
-    band = [(0.0, 0.22), (0.2, 0.18), (0.4, 0.24), (0.6, 0.17), (0.8, 0.23), (1.0, 0.2), (1.0, 0.8), (0.8, 0.77), (0.6, 0.84), (0.4, 0.76), (0.2, 0.82), (0.0, 0.78)]
-    a.shape(band, tone=SHADE, outline=False)
-    a.line(Art.smooth(band[:6]), width=0.8)
-    a.line(Art.smooth(band[6:]), width=0.8)
+    band = [(0.0, 0.2), (0.2, 0.15), (0.4, 0.22), (0.6, 0.14), (0.8, 0.21), (1.0, 0.17), (1.0, 0.83), (0.8, 0.79), (0.6, 0.86), (0.4, 0.78), (0.2, 0.85), (0.0, 0.8)]
+    a.shape(band, tone=118, outline=False)
+    a.line(Art.smooth(band[:6]), width=1.5)
+    a.line(Art.smooth(band[6:]), width=1.5)
     r = a.rng
-    for i in range(26):
-        x = 0.04 + 0.92 * i / 25 + r.uniform(-0.01, 0.01)
-        y = r.uniform(0.34, 0.66)
-        a.line([(x, y), (x + 0.012, y - 0.05), (x + 0.024, y), (x + 0.036, y - 0.05)], width=0.4)
-    for i in range(10):
-        x = r.uniform(0.05, 0.95)
-        y = r.choice((0.12, 0.88))
-        a.line([(x, y + 0.05), (x - 0.006, y - 0.08)], width=0.4)
-        a.line([(x + 0.01, y + 0.05), (x + 0.016, y - 0.06)], width=0.35)
-    a.hatch([(0.0, 0.5), (1.0, 0.5), (1.0, 0.8), (0.0, 0.8)], angle=10, gap=0.08, width=0.22)
+    # pen strokes of current along the stream, denser toward the far bank (the shadow side)
+    for row in range(9):
+        y = 0.26 + row * 0.065
+        x = r.uniform(-0.05, 0.05)
+        while x < 1.0:
+            l = r.uniform(0.08, 0.22)
+            if r.random() < (0.85 if row < 4 else 0.55):
+                pts = [(x + l * t / 6, y + 0.018 * math.sin((x + l * t / 6) * 40.0 + row)) for t in range(7)]
+                a.line(pts, width=0.32)
+            x += l + r.uniform(0.02, 0.07)
+    # paper-white glints on the water, cut through the ink
+    for i in range(16):
+        x = 0.03 + 0.94 * i / 15 + r.uniform(-0.015, 0.015)
+        y = r.uniform(0.4, 0.66)
+        l = r.uniform(0.025, 0.05)
+        a.shape([(x, y), (x + l * 0.5, y - 0.035), (x + l, y), (x + l * 0.5, y + 0.02)], tone=240, outline=False, cover=True)
+    for i in range(22):
+        x = 0.03 + 0.94 * i / 21 + r.uniform(-0.01, 0.01)
+        y = r.uniform(0.34, 0.68)
+        a.line([(x, y), (x + 0.01, y - 0.05), (x + 0.02, y), (x + 0.03, y - 0.05)], width=0.5)
+    # reeds on both banks
+    for i in range(14):
+        x = r.uniform(0.04, 0.96)
+        y = r.choice((0.1, 0.9))
+        a.line([(x, y + 0.06), (x - 0.006, y - 0.09)], width=0.5)
+        a.line([(x + 0.01, y + 0.06), (x + 0.018, y - 0.07)], width=0.45)
     a.save("prop_river", flat_bottom=False, keep_canvas=True)
 
 

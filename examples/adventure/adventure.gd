@@ -87,6 +87,11 @@ var _stream_layer: CanvasLayer
 ## it pulled back when the scene was too wide for the space left.
 var _room_px := 0.0
 var _room_zoom := 1.0
+## How far the camera slid (pixels) and pulled back to keep the program's scenery in frame
+## (see _fit_scenery). Capped so the miniatures stay readable.
+const FIT_MAX_ZOOM := 1.5
+var _fit_px := 0.0
+var _fit_zoom := 1.0
 ## The first choice frames the choices, not the whole empty table (see _opening_pose), and a
 ## one-line hint says what to do. Both end with the first move.
 var opening_active := false
@@ -181,7 +186,7 @@ func _process(delta: float) -> void:
 		_scan_clock = 0.0
 		_scan_subtitle()
 	if camera == null: return
-	var room_pose := {"target": cam_target, "dist": cam_dist * _room_zoom, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}
+	var room_pose := {"target": cam_target, "dist": cam_dist * _room_zoom * _fit_zoom, "pitch": cam_pitch, "yaw": cam_yaw, "fov": cam_fov}
 	PreviewStage.frame(camera, room_pose.target, room_pose.dist, cam_pitch + _look_pitch, cam_yaw + _look_yaw, cam_fov)
 	_make_room(delta)
 	if opening_active: _place_hint()
@@ -763,8 +768,89 @@ func _make_room(delta: float) -> void:
 	else:
 		_room_zoom = move_toward(_room_zoom, 1.0, delta * 0.4)
 	_room_px = lerpf(_room_px, want, 1.0 - exp(-7.0 * delta))
-	var world_per_px := 2.0 * cam_dist * _room_zoom * tan(deg_to_rad(cam_fov) * 0.5) / maxf(viewport.y, 1.0)
-	camera.h_offset = -_room_px * world_per_px
+	_fit_scenery(delta, viewport, room > 0.0)
+	var world_per_px := 2.0 * cam_dist * _room_zoom * _fit_zoom * tan(deg_to_rad(cam_fov) * 0.5) / maxf(viewport.y, 1.0)
+	camera.h_offset = -(_room_px + _fit_px) * world_per_px
+
+
+## The program's scenery (Prop parts) can stand wider or taller than the pose was framed for:
+## a keep at the back of the table, a bridge beside the fight. While the stream strip is down,
+## slide the view sideways and pull back a little until every part, scenery included, is in
+## frame under the HUD (and beside the part inspector when it is open). A scene without
+## scenery keeps its pose exactly; the pull-back is capped so the miniatures stay readable.
+func _fit_scenery(delta: float, viewport: Vector2, strip_up: bool) -> void:
+	var want_zoom := 1.0
+	var want_px := 0.0
+	var union := Rect2()
+	var tops: Array[Rect2] = []
+	if not strip_up and _scenery_shown():
+		var have := false
+		for key in view._nodes:
+			var part: Variant = view._nodes[key]
+			if not is_instance_valid(part) or not part is Node3D: continue
+			var node := part as Node3D
+			var type_name := str(node.get_meta("openui_type", ""))
+			if OpenUIStreamView.FRAME_TYPES.has(type_name) or type_name == "MapTable": continue
+			# a river runs on past the table's edge on purpose
+			if type_name == "Prop" and node.has_method("prop_shape") and str(node.call("prop_shape").get("kind", "")) == "flat": continue
+			var rect := OpenUIStreamView.part_screen_rect(node, camera)
+			if rect.size.x <= 0.0 or rect.size.y <= 0.0: continue
+			union = rect if not have else union.merge(rect)
+			tops.append(rect)
+			have = true
+		if have:
+			var centre := viewport * 0.5
+			var right_edge := viewport.x - 14.0
+			if _edit_overlay != null and _edit_overlay.inspector.is_open(): right_edge = viewport.x - OpenUIPartInspector.PANEL_WIDTH - 36.0
+			var safe := Rect2(14.0, viewport.y * 0.1, right_edge - 14.0, viewport.y)
+			# where the parts would be with no fit applied (pulling back shrinks the picture
+			# toward its centre; the slide moves it sideways)
+			var left := centre.x + (union.position.x - _fit_px - centre.x) * _fit_zoom
+			var right := centre.x + (union.end.x - _fit_px - centre.x) * _fit_zoom
+			want_zoom = maxf(1.0, (right - left) / safe.size.x)
+			# nothing reaches over the top edge, and a piece standing mostly under the HUD block in the
+			# top-left corner stays below it
+			var hud := _hud_rects()
+			for rect in tops:
+				var top := centre.y + (rect.position.y - centre.y) * _fit_zoom
+				var limit := safe.position.y
+				for block in hud:
+					if rect.position.x < block.end.x and rect.end.x > block.position.x and rect.position.y < block.end.y:
+						limit = maxf(limit, block.end.y + 6.0)
+				if top < limit: want_zoom = maxf(want_zoom, (centre.y - top) / maxf(centre.y - limit, 1.0))
+			want_zoom = minf(want_zoom, FIT_MAX_ZOOM)
+			var l := centre.x + (left - centre.x) / want_zoom
+			var r := centre.x + (right - centre.x) / want_zoom
+			if r - l > safe.size.x: want_px = safe.get_center().x - (l + r) * 0.5
+			elif l < safe.position.x: want_px = safe.position.x - l
+			elif r > safe.end.x: want_px = safe.end.x - r
+	var k := 1.0 - exp(-4.0 * delta)
+	_fit_zoom = lerpf(_fit_zoom, want_zoom, k)
+	_fit_px = lerpf(_fit_px, want_px, k)
+	# the figures' nameplates shrink with the pulled-back view, so two plates never overlap
+	if camera != null: camera.set_meta("openui_nameplate_scale", 1.0 / _fit_zoom)
+
+
+## The title, HP and gold readouts in the top-left corner, as the theme dressed them.
+func _hud_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var layer := get_node_or_null("MinimalHUD")
+	if layer == null: return rects
+	var screen := get_viewport().get_visible_rect().size
+	for node in layer.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not control.is_visible_in_tree() or control.size.x <= 0.0: continue
+		var rect := control.get_global_rect()
+		if rect.position.x > screen.x * 0.5 or rect.end.y > screen.y * 0.4: continue
+		rects.append(rect)
+	return rects
+
+
+func _scenery_shown() -> bool:
+	for key in view._nodes:
+		var part: Variant = view._nodes[key]
+		if is_instance_valid(part) and part is Node3D and (part as Node3D).get_meta("openui_type", "") == "Prop" and (part as Node3D).is_visible_in_tree(): return true
+	return false
 
 
 # ------------------------------------------------------------------ the opening
