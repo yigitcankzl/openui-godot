@@ -22,6 +22,10 @@ extends RefCounted
 ##     joins the group KEEPOUT_GROUP with an `openui_keepout` meta (Vector2: half width and half
 ##     depth in metres around the node); scenery keeps off that area and off the strip in front of
 ##     it (`openui_keepout_reach`, metres toward the reader), where a tall piece would hide it.
+##     With `openui_keepout_open` set the area is only kept clear (screen chrome or a prompt sits
+##     over it, nothing on the table there needs to stay in sight);
+##   - a part whose look grows or folds into place (a pop-up cut-out lying flat at first) can
+##     declare its finished footprint as an `openui_footprint` meta (AABB in the part's space).
 
 const PROP_SCRIPT := preload("res://addons/openui/world3d/parts/prop.gd")
 ## How strongly each kind of piece avoids standing in front of the action (toward the reader),
@@ -95,10 +99,9 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 	# a shop counter or a loot spot keeps a clear margin round the wares
 	if not hero.is_empty() and not by_type.has("Enemy") and (by_type.has("Item") or by_type.has("CoinPile")):
 		obstacles.append(hero_box.grow(WARES_CLEAR * s).grow_side(SIDE_TOP, WARES_BACK * s))
-	# the host's dressing is both kept clear and kept in sight (nothing tall stands in front of it)
-	for rect in keepouts(anchor, basis, origin):
-		obstacles.append(rect)
-		parts_rects.append(rect)
+	# the host's dressing is kept clear, and kept in sight (nothing tall in front) unless open
+	for rect in keepouts(anchor, basis, origin): obstacles.append(rect)
+	parts_rects.append_array(keepouts(anchor, basis, origin, true))
 	var ordered := props.duplicate()
 	ordered.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		var ra := _rank(a)
@@ -181,6 +184,12 @@ static func footprint(part: Node3D, basis: Basis, origin: Vector3) -> Variant:
 	var inverse := basis.inverse()
 	var rect := Rect2()
 	var first := true
+	if part.has_meta("openui_footprint"):
+		var declared: AABB = part.global_transform * (part.get_meta("openui_footprint") as AABB)
+		for i in 8:
+			var corner := inverse * (declared.get_endpoint(i) - origin)
+			rect = Rect2(Vector2(corner.x, corner.z), Vector2.ZERO) if i == 0 else rect.expand(Vector2(corner.x, corner.z))
+		return rect
 	for mesh_node in part.find_children("*", "MeshInstance3D", true, false):
 		var mesh := mesh_node as MeshInstance3D
 		if mesh.mesh == null or mesh.layers == 0 or not _shown_below(mesh, part): continue
@@ -342,13 +351,14 @@ static func _widest_gap(rects: Array) -> Variant:
 
 
 ## Areas the host's own dressing needs to stay seen, as rects on the anchor plane (see the header).
-static func keepouts(anchor: Node3D, basis: Basis, origin: Vector3) -> Array[Rect2]:
+static func keepouts(anchor: Node3D, basis: Basis, origin: Vector3, kept_in_sight := false) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if not anchor.is_inside_tree(): return out
 	var inverse := basis.inverse()
 	for node in anchor.get_tree().get_nodes_in_group(KEEPOUT_GROUP):
 		var marker := node as Node3D
 		if marker == null or marker.is_queued_for_deletion() or not marker.is_visible_in_tree() or not marker.has_meta("openui_keepout"): continue
+		if kept_in_sight and marker.get_meta("openui_keepout_open", false): continue
 		var half: Vector2 = marker.get_meta("openui_keepout")
 		var reach := float(marker.get_meta("openui_keepout_reach", 0.0))
 		var at := inverse * (marker.global_position - origin)

@@ -17,8 +17,8 @@ const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag",
 const SILENT := ["Area", "Counter", "Shelf", "Board", "Table", "CameraFocus"]
 
 ## Where the book sits in the host's world and how far the reader leans over it.
-@export var camera_target := Vector3(0.0, 0.74, 0.34)
-@export var camera_distance := 2.95
+@export var camera_target := Vector3(0.0, 0.74, 0.42)
+@export var camera_distance := 2.45
 @export var camera_pitch := 46.0
 @export var camera_fov := 38.0
 

@@ -8,6 +8,8 @@ extends Node3D
 
 const KIT := preload("res://addons/openui/world3d/themes/paper/paper_kit.gd")
 const HIDDEN_META := "paper_hidden_layers"
+## Read by OpenUISceneryLayout.footprint (see _declare_footprint).
+const FOOTPRINT_META := "openui_footprint"
 const HIDDEN_LIGHT_META := "paper_hidden_cull"
 ## Shared with the other skins: a die visual's own transform before a theme scaled it.
 const DIE_BASE_META := "openui_die_base"
@@ -185,6 +187,7 @@ func _finish_release() -> void:
 	_free_external()
 	if part != null and is_instance_valid(part):
 		if part.has_meta("paper_skin") and part.get_meta("paper_skin") == self: part.remove_meta("paper_skin")
+		part.remove_meta(FOOTPRINT_META)
 	if get_parent() != null: get_parent().remove_child(self)
 	queue_free()
 
@@ -334,11 +337,32 @@ func _rebuild(props: Dictionary) -> void:
 		"CoinPile": _build_coins(props)
 		"Dice": _build_dice(props)
 		"Prop": _build_prop(props)
-	if _folded_up:
-		for hinge in _hinges: hinge.rotation.x = 0.0
-	else:
+	for hinge in _hinges: hinge.rotation.x = 0.0
+	_declare_footprint()
+	if not _folded_up:
 		for hinge in _hinges: hinge.rotation.x = -PI * 0.5
 	_apply_accent()
+
+
+## The scenery layout measures parts from their meshes, and a piece lying flat before it folds
+## up reaches far behind its foot: tell it the footprint of the standing pose instead.
+func _declare_footprint() -> void:
+	if part == null: return
+	var box := AABB()
+	var first := true
+	for mesh_node in _root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mesh_node as MeshInstance3D
+		if mesh.mesh == null or not mesh.visible: continue
+		var xform := Transform3D.IDENTITY
+		var node: Node = mesh
+		while node != null and node != part:
+			if node is Node3D: xform = (node as Node3D).transform * xform
+			node = node.get_parent()
+		var piece := xform * mesh.get_aabb()
+		box = piece if first else box.merge(piece)
+		first = false
+	if first: part.remove_meta(FOOTPRINT_META)
+	else: part.set_meta(FOOTPRINT_META, box)
 
 
 func _add_hinge(hinge: Node3D, parent: Node3D = null) -> Node3D:
@@ -362,8 +386,8 @@ func _apply_accent() -> void:
 
 
 ## Figure sheet split along a jagged seam into two halves that look whole until the piece dies.
-func _figure(art: Texture2D, height: float, parent: Node3D) -> Node3D:
-	var built := KIT.sheet(art, height, theme, 0.008)
+func _figure(art: Texture2D, height: float, parent: Node3D, max_width := 0.0) -> Node3D:
+	var built := KIT.sheet(art, height, theme, 0.008, max_width)
 	# The inspector's colour swatches (the part's tint) print the figure on coloured stock.
 	var tint_text := str(part.get_meta("openui_props", {}).get("tint", "")).strip_edges()
 	if not tint_text.is_empty():
@@ -516,7 +540,8 @@ func _build_item(props: Dictionary) -> void:
 	_root.add_child(holder)
 	var height := float(_knob("height", 0.58))
 	if art != null:
-		_figure_hinge = _figure(art, height, holder)
+		# wide wares (a helm, a chest) keep to the mount instead of towering over the counter
+		_figure_hinge = _figure(art, height, holder, float(_knob("max_width", 0.0)))
 	else:
 		_figure_hinge = _standee(KIT.humanize(model), height * 1.04, holder)
 	var price := int(props.get("price", 0))
@@ -554,6 +579,7 @@ func _build_prop(props: Dictionary) -> void:
 		if str(shape.get("kind", "")) == "span":
 			height = float(shape.get("length", 2.6)) * float(art.get_height()) / float(art.get_width())
 		_figure_hinge = _figure(art, height, holder)
+		_ground(holder, height * float(art.get_width()) / float(art.get_height()), height)
 	else:
 		_figure_hinge = _standee(KIT.humanize(key if not key.is_empty() else "unknown"), 1.0 * size_scale, holder)
 	var text := str(props.get("label", "")).strip_edges()
@@ -567,6 +593,19 @@ func _build_prop(props: Dictionary) -> void:
 		plate_holder.position = Vector3(0, 0, depth * 0.6 + 0.1)
 		_root.add_child(plate_holder)
 		_nameplate(text, float(_knob("plate_width", 0.5)), Vector3.ZERO, plate_holder)
+
+
+## Printed ground round the foot of a standing piece (a hatched shadow, grass, pebbles), so it
+## stands in a place instead of on blank paper. Drawn by the theme, not part of the figure.
+func _ground(holder: Node3D, width: float, height: float) -> void:
+	var art := KIT.tex("prop_ground")
+	if art == null: return
+	var w := maxf(width * 1.5, height * 0.8)
+	var patch := KIT.flat(art, Vector2(w, w * float(art.get_height()) / float(art.get_width())), theme, 0.0025)
+	patch.name = "PrintedGround"
+	patch.position.z = -w * 0.06
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(patch)
 
 
 func _build_tag(props: Dictionary, parent: Node3D, at: Vector3) -> void:

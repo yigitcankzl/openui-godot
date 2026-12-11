@@ -16,6 +16,11 @@ const SHADOW_PAPER := Color("d8cbb0")
 const INK := Color("1b1a17")
 const VERMILION := Color("d9381e")
 
+## Cut-outs rendered from models in colour (tools/paper_art/render_models.gd + ink_pass.py);
+## everything else is drawn in ink and paper only.
+const COLOUR_ART := ["enemy_", "item_", "prop_", "land_"]
+const INK_ONLY := ["prop_river", "prop_ground", "land_river", "land_pawn"]
+
 static var _textures: Dictionary = {}
 static var _plain: ImageTexture
 
@@ -48,7 +53,17 @@ static func material(art: Texture2D, world_size: Vector2, theme: Resource = null
 	mat.set_shader_parameter("back_color", color(theme, "paper_shadow", SHADOW_PAPER))
 	mat.set_shader_parameter("ink_color", color(theme, "ink", INK))
 	mat.set_shader_parameter("accent_color", color(theme, "accent", VERMILION))
+	mat.set_shader_parameter("colour_art", 1.0 if is_colour_art(art) else 0.0)
 	return mat
+
+
+static func is_colour_art(art: Texture2D) -> bool:
+	if art == null: return false
+	var file := art.resource_path.get_file().get_basename()
+	if INK_ONLY.has(file): return false
+	for prefix in COLOUR_ART:
+		if file.begins_with(prefix): return true
+	return false
 
 
 static func color(theme: Resource, key: String, fallback: Color) -> Color:

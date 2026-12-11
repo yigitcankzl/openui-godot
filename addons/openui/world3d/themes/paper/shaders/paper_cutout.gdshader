@@ -1,4 +1,6 @@
 // Paper cutout: art luminance decides paper vs ink, alpha is the die-cut line.
+// colour_art: the art is a printed colour illustration (figures rendered from models); it is
+// printed as is on the theme's paper, white margins taking the paper tone.
 // Front faces show the printed art, back faces plain card; `edge` turns a quad into
 // the darker cut edge that peeks out behind the front sheet.
 shader_type spatial;
@@ -12,6 +14,7 @@ uniform vec3 back_color : source_color = vec3(0.847, 0.796, 0.690);
 uniform vec3 ink_color : source_color = vec3(0.106, 0.102, 0.090);
 uniform vec3 accent_color : source_color = vec3(0.851, 0.220, 0.118);
 uniform float accent = 0.0;
+uniform float colour_art = 0.0;
 uniform float edge = 0.0;
 uniform float glow = 0.0;
 uniform vec2 world_size = vec2(1.0, 1.0);
@@ -46,8 +49,20 @@ void fragment() {
 	float paper_amount = a.r;
 	vec3 ink = mix(ink_color, accent_color, accent);
 	vec3 col;
+	if (colour_art > 0.5) paper_amount = dot(a.rgb, vec3(0.299, 0.587, 0.114));
 	if (edge > 0.5) {
 		col = back_color * 0.72;
+	} else if (FRONT_FACING && colour_art > 0.5) {
+		vec3 c = a.rgb;
+		vec3 printed = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) * paper_color;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		// the web build tonemaps linearly (PaperStage._compat_grade), which leaves mid inks
+		// muddy next to Forward+'s AgX; lift them so the print reads the same
+		printed = pow(printed, vec3(0.5));
+#endif
+		// focus turns the pen lines vermilion, as it does on the ink drawings
+		float line = 1.0 - smoothstep(0.08, 0.22, paper_amount);
+		col = mix(printed, ink, line * accent);
 	} else if (FRONT_FACING) {
 		col = mix(ink, paper_color, paper_amount);
 	} else {

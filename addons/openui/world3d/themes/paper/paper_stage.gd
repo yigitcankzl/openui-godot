@@ -24,21 +24,26 @@ const ANCHORS := {
 	# book behind it, so their hints never sit on top of the map's pop-up landmarks
 	"table": [Vector3(0.0, BOOK_TOP, 0.56), 1.0],
 	"card_row": [Vector3(0.0, BOOK_TOP, -0.27), 0.72],
-	"enemy_floor": [Vector3(-0.18, BOOK_TOP, 0.2), 0.82],
-	"dice_tray": [Vector3(0.8, BOOK_TOP, 0.52), 0.9],
-	"loot_spot": [Vector3(-0.05, BOOK_TOP, 0.4), 1.15],
+	"enemy_floor": [Vector3(-0.18, BOOK_TOP, 0.34), 0.82],
+	"dice_tray": [Vector3(0.8, BOOK_TOP, 0.58), 0.9],
+	"loot_spot": [Vector3(-0.05, BOOK_TOP, 0.5), 1.15],
 	"purse": [Vector3(0.95, BOOK_TOP, 0.88), 0.9],
 	"board": [Vector3(0.42, BOOK_TOP, 0.32), 1.0],
-	"counter": [Vector3(0.0, BOOK_TOP, 0.42), 1.0],
+	"counter": [Vector3(0.0, BOOK_TOP, 0.5), 0.8],
 	"shelf": [Vector3(0.0, BOOK_TOP, 0.1), 0.9],
-	"scenery": [Vector3(0.0, BOOK_TOP, 0.42), 0.3],
+	"scenery": [Vector3(0.0, BOOK_TOP, 0.26), 0.38],
 }
+## Where scenery may stand on the spread (half width, half depth in metres round the scenery
+## anchor): inside the pages, so no piece hangs off the book; stored on the anchor in prop units.
+const SCENERY_EXTENT := Vector2(1.24, 0.6)
+const EXTENT_META := "openui_scenery_extent"
 
 var host: Node
 var theme: Resource
 var dressed := false
 var _hidden: Dictionary = {}       # node -> previous visible
 var _anchor_saved: Dictionary = {} # name -> Transform3D
+var _extent_saved: Variant = null   # the host's own scenery extent meta, if it had one
 var _camera_env: Environment
 var _env: Environment
 var _camera_attributes: CameraAttributes
@@ -107,6 +112,25 @@ func _hide_room() -> void:
 
 
 func _build_set() -> void:
+	# The far left corner of the spread sits under the title and readouts in the screen's top
+	# left: scenery standing there would be hidden or would make the host pull the view back.
+	var corner := Marker3D.new()
+	corner.name = "HudCornerKeepout"
+	corner.position = Vector3(-0.98, BOOK_TOP, -0.5)
+	corner.set_meta("openui_keepout", Vector2(0.4, 0.36))
+	corner.set_meta("openui_keepout_open", true)
+	corner.add_to_group("openui_scenery_keepout")
+	_set.add_child(corner)
+	# the middle of the spread toward its head: the buy/take prompt floats over the centre ware
+	# there, and a tall cut-out behind the action reaches the top of the frame; scenery frames
+	# the action from the sides instead
+	var middle := Marker3D.new()
+	middle.name = "BackMiddleKeepout"
+	middle.position = Vector3(0.0, BOOK_TOP, -0.2)
+	middle.set_meta("openui_keepout", Vector2(0.5, 0.25))
+	middle.set_meta("openui_keepout_open", true)
+	middle.add_to_group("openui_scenery_keepout")
+	_set.add_child(middle)
 	# desk: dark, ink-stained board that falls off into the dark
 	var desk := MeshInstance3D.new()
 	var desk_plane := PlaneMesh.new()
@@ -271,6 +295,9 @@ func _move_anchors() -> void:
 		_anchor_saved[anchor_name] = marker.global_transform
 		var spec: Array = ANCHORS[anchor_name]
 		marker.global_transform = Transform3D(Basis().scaled(Vector3.ONE * float(spec[1])), spec[0])
+		if anchor_name == "scenery":
+			_extent_saved = marker.get_meta(EXTENT_META) if marker.has_meta(EXTENT_META) else null
+			marker.set_meta(EXTENT_META, SCENERY_EXTENT / float(spec[1]))
 		last = marker
 		last_name = anchor_name
 	if last != null: view.call("register_anchor", last_name, last)
@@ -293,6 +320,9 @@ func _restore_anchors() -> void:
 		var marker := anchors.get(anchor_name) as Node3D
 		if marker == null or not is_instance_valid(marker): continue
 		marker.global_transform = _anchor_saved[anchor_name]
+		if anchor_name == "scenery":
+			if _extent_saved == null: marker.remove_meta(EXTENT_META)
+			else: marker.set_meta(EXTENT_META, _extent_saved)
 		last = marker
 		last_name = anchor_name
 	_anchor_saved.clear()
