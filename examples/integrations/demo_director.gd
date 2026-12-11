@@ -7,6 +7,7 @@ extends CanvasLayer
 const DEMO_ENV := "OPENUI_DEMO"
 const BEFORE_ENV := "OPENUI_SHOT_BEFORE"
 const AFTER_ENV := "OPENUI_SHOT_AFTER"
+const LEAD_ENV := "OPENUI_DEMO_LEAD"
 
 
 class Pointer:
@@ -45,6 +46,11 @@ func set_pointer_scale(value: float) -> void:
 
 func wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## The game on its own before the panel appears: 0.4 s, or OPENUI_DEMO_LEAD seconds when longer.
+func lead_in() -> void:
+	await wait(maxf(0.4, OS.get_environment(LEAD_ENV).to_float()))
 
 
 func show_pointer_at(position: Vector2) -> void:

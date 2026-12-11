@@ -1,7 +1,7 @@
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
-const EnemyPart := preload("res://addons/openui/world3d/parts/enemy.gd")
+const EnemyPart := preload("res://addons/openui_world/parts/enemy.gd")
 
 var _enemy: Node3D
 

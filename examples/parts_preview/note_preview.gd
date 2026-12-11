@@ -1,7 +1,7 @@
 extends Node3D
 
 const PreviewStage := preload("res://examples/parts_preview/preview_stage.gd")
-const NotePart := preload("res://addons/openui/world3d/parts/note.gd")
+const NotePart := preload("res://addons/openui_world/parts/note.gd")
 const BOARD_Z := -2.4
 
 var _note: Node3D

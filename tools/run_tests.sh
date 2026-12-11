@@ -127,7 +127,7 @@ done
 if ((blank)); then
 	start=$SECONDS
 	if out="$(tools/verify_blank_project.sh 2>&1)"; then
-		record blank_project PASS $((SECONDS - start)) "packaged addon runs in a blank project"
+		record blank_project PASS $((SECONDS - start)) "packaged addons run in a blank project (core alone, core + world)"
 	else
 		record blank_project FAIL $((SECONDS - start)) "$(tail -1 <<< "$out" | cut -c1-90)"
 	fi

@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/barrel_large.gltf.glb" id="1_7xqxq"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/models/dungeon/barrel_small.gltf.glb" id="2_ifjet"]
+
+[node name="Barrel" type="Node3D" unique_id=1106862420]
+
+[node name="Barrel" type="Node3D" parent="." unique_id=45598692 instance=ExtResource("1_7xqxq")]
+transform = Transform3D(0.28011847, 0, 0.07505752, 0, 0.29, 0, -0.07505752, 0, 0.28011847, -0.06, -2.7656554e-07, 0)
+
+[node name="Keg" type="Node3D" parent="." unique_id=267277278 instance=ExtResource("2_ifjet")]
+transform = Transform3D(0.2552981, 0, -0.14739643, 0, 0.29479286, 0, 0.14739643, 0, 0.2552981, 0.3, 3.4318406e-10, 0.16)

@@ -1,9 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="PackedScene" path="res://addons/openui/world3d/themes/scifi/models/Prop_AccessPoint.gltf" id="1_t1afu"]
-
-[node name="Item_scroll" type="Node3D" unique_id=1175326711]
-metadata/source = "Prop_AccessPoint.gltf"
-
-[node name="Model" type="Node3D" parent="." unique_id=288893942 instance=ExtResource("1_t1afu")]
-transform = Transform3D(0.4628693, 0, 0, 0, 0.4628693, 0, 0, 0, 0.4628693, -2.9802322e-08, -0.51460505, 0.004242182)

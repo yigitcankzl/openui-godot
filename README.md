@@ -38,10 +38,12 @@ OPENUI_LLM_MODEL
 
 ### Install
 
-1. Copy `addons/openui` into your project's `addons/` folder. Panels need nothing else.
-2. Optional: enable **OpenUI** under **Project > Project Settings > Plugins** for the editor dock (live preview and **Bake to scene**).
+Copy `addons/openui` into your project's `addons/` folder for UI; add `addons/openui_world` as well for 3D worlds and themes (it depends on the core addon). Enabling **OpenUI** under **Project > Project Settings > Plugins** is only needed for the editor dock (live preview and **Bake to scene**).
 
-The 3D world renderer (`OpenUIWorldView`), its themes and models live in `addons/openui/world3d/`. Leave that folder out if you only render panels.
+| Addon | What it holds | Size |
+|---|---|---|
+| `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
+| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 48 MB |
 
 ### 60-second quick start
 
@@ -67,7 +69,7 @@ root = Card([Text("Streaming inventory"), Button("Save", Action([@Run(save), @Ru
     view.end_stream()
 ```
 
-The 3D version is the same calls on a `Node3D` root; anchors tell the model's parts where to stand:
+The 3D version (needs `addons/openui_world`) is the same calls on a `Node3D` root; anchors tell the model's parts where to stand:
 
 ```gdscript
 extends Node3D
@@ -78,10 +80,10 @@ func _ready() -> void:
     var table := Marker3D.new(); add_child(table)
     view.register_anchor("table", table)
     view.set_program(FileAccess.get_file_as_string(
-        "res://addons/openui/world3d/recordings/smoke_world.oui"))
+        "res://addons/openui_world/recordings/smoke_world.oui"))
 ```
 
-Both paths are exercised from a packaged addon in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh).
+Both paths are exercised from the packaged addons in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh): first with the core addon alone (panel + streaming), then with both addons (panel + world).
 
 ### API
 
@@ -115,7 +117,7 @@ tools/run_tests.sh --full      # same, with the stream fuzzers at full size (14,
 tools/run_tests.sh run_conformance readme_streaming_smoke   # pick tests by file name
 ```
 
-CI runs the same script on every push ([workflow](.github/workflows/tests.yml)): the whole suite with a fuzz subset and the packaged-addon blank-project check, plus the full-size fuzzers in a second job. No test calls a live model. Full logs are written to `.home/test-logs/`.
+CI runs the same script on every push ([workflow](.github/workflows/tests.yml)): the whole suite with a fuzz subset and the blank-project check of both packaged addons, plus the full-size fuzzers in a second job. No test calls a live model. Full logs are written to `.home/test-logs/`.
 
 ## Panel path
 
@@ -148,7 +150,7 @@ In the bundled Live 2D example a recorded model answer streams the default libra
 A theme is a folder. The bundled `ember` example is a small, data-only `theme.tres`: it changes the palette and fonts and swaps model resources without touching the renderer.
 
 ```text
-addons/openui/world3d/themes/ember/
+addons/openui_world/themes/ember/
   theme.tres
   fonts/DMSerifDisplay-Regular.ttf
   fonts/Karla.ttf
@@ -197,7 +199,7 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 - [Live-model evaluation method and results](docs/EVALS.md)
 - [Component and function coverage](docs/COVERAGE.md)
 - [Web export and proxy setup](docs/WEB.md)
-- [Addon-only installation notes](addons/openui/README.md)
+- Addon-only installation notes: [core](addons/openui/README.md), [world](addons/openui_world/README.md)
 
 ## Limitations
 
@@ -211,4 +213,4 @@ Recorded replays work offline; live answer quality depends on the selected model
 
 ## License and credits
 
-[MIT](LICENSE), Copyright (c) 2026 Yigitcan Kizil. OpenUI Lang conformance fixtures retain their upstream MIT notice in [`tests/fixtures/LICENSE.openui`](tests/fixtures/LICENSE.openui). Third-party models, textures, fonts, and sounds are listed in the [world asset credits](addons/openui/world3d/assets/CREDITS.md), [paper credits](addons/openui/world3d/themes/paper/assets/CREDITS.md), [sci-fi credits](addons/openui/world3d/themes/scifi/assets/CREDITS.md), and [audio credits](assets/audio/CREDITS.md).
+[MIT](LICENSE), Copyright (c) 2026 Yigitcan Kizil. OpenUI Lang conformance fixtures retain their upstream MIT notice in [`tests/fixtures/LICENSE.openui`](tests/fixtures/LICENSE.openui). Third-party models, textures, fonts, and sounds are listed in the [world asset credits](addons/openui_world/assets/CREDITS.md), [paper credits](addons/openui_world/themes/paper/assets/CREDITS.md), [sci-fi credits](addons/openui_world/themes/scifi/assets/CREDITS.md), and [audio credits](assets/audio/CREDITS.md).

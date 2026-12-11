@@ -2,7 +2,7 @@ extends SceneTree
 ## Bakes the live adventure ambush beat (with table/floor scenery) to a .tscn.
 ## godot --path . --script tools/bake_adventure_scene.gd -- res://baked/adventure_ambush.tscn
 
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 
 
 func _initialize() -> void:

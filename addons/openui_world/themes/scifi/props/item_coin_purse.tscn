@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Prop_Ammo_Small.gltf" id="1_4ai3g"]
+
+[node name="Item_coin_purse" type="Node3D" unique_id=1445024924]
+metadata/source = "Prop_Ammo_Small.gltf"
+
+[node name="Model" type="Node3D" parent="." unique_id=1387156229 instance=ExtResource("1_4ai3g")]
+transform = Transform3D(0.691388, 0, 0.25164464, 0, 0.73575974, 0, -0.25164464, 0, 0.691388, 1.4901161e-08, -0.0062621166, 6.2033534e-05)

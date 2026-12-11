@@ -1,14 +1,93 @@
 # Demo video
 
-`video/demo-v7.mp4` (62.8 s, 1280x720, H.264 + AAC, no voice-over) and `video/x-clip-v7.mp4` (12 s) are the current cut, made by `tools/record_demo_v7.sh` and `tools/demo_v7.gd`. v7 opens on a 3-second hook: the finished scene in dungeon, paper and sci-fi under "One model answer. Three game worlds." Then comes a new live take that starts in dungeon (the adventure's default theme), with the Bake in dungeon and `Y` → paper → sci-fi at the end. The editor, Game view, panel path, end card and music bed are shot as in v6. `video/` is gitignored; the tools are the source of truth.
+`video/demo-v9.mp4` (63 s, 1920x1080 30 fps, H.264 crf 16 + AAC 192k) and `video/x-clip-v9.mp4` (12 s) are the current cut, made by `tools/record_demo_v9.sh`, `tools/demo_v9.gd` and `tools/make_v9_cards.py`. Every game shot in v9 is rendered natively at 1920x1080 from replays (Godot Movie Maker, 2D UI at 1.5x); nothing is upscaled from 720p and nothing is cropped and pushed in. There are no burned-in captions: the voice-over and the YouTube subtitles carry the words. No model is called: the live part is the committed v7 recording replayed with its recorded arrival times. `video/` is gitignored; the tools are the source of truth.
 
 ```bash
+tools/record_demo_v9.sh                          # v9: every step but vo; no network, no key
+VO_DIR=<folder with vo2/> STEPS=vo tools/record_demo_v9.sh   # drop the voice-over in (vo2/<key>.wav: openai.fm + level.sh)
+SKIP_SETUP=1 SYNC=1 RES=1920x1080 LEAD=1.2 SHOTS=0 OUT=<dir> tools/record_integration_clips.sh <game>   # one game clip at 1080p
+tools/record_demo_v8.sh                          # v8 (64 s, re-cut of the v7 take)
 SOURCE=live STEPS=take tools/record_demo_v7.sh   # v7 take: one real model call, needs OPENUI_LLM_* in .env
-tools/record_demo_v7.sh                          # every other v7 step and the assembly; no network, no key
+tools/record_demo_v7.sh                          # every other v7 step and the assembly
 tools/record_demo_v6.sh                          # v6 (paper opening, 72 s)
 tools/record_demo_v5.sh                          # v5: re-cut of video/demo-v4.mp4 plus new shots
 tools/record_demo_v4.sh live                     # v4: one real model call
 ```
+
+## demo-v9 shot list
+
+Chips are the game's own, at the game's normal size: "REPLAY of a live answer · qwen3-next-80b-instruct · first object 2.7 s" on the take (`demo_v9.gd` sets it from the recording; 2.7 s is the real latency of the v7 call), RECORDED REPLAY on the game panels, PREVIEW · hand-authored program on the menus. The only text added on top of game footage is a small "2×" badge and the Y / B / C keycaps.
+
+| Time | Shot | Source |
+|---|---|---|
+| 0:00-0:04 | Title card: "Your AI answers in text.", then "What if it answered with a *game world*?" fades in. | `make_v9_cards.py` |
+| 0:04-0:16 | The storyteller dialog (0.43 s at 1x), then the request typed, Ask, the wait and the whole stream into the dungeon at **2x** under the "2×" badge. | `demo_v9.gd part=main7 source=replay`: the committed v7 `.ouirec` (`examples/adventure/recordings/live/20261211T160850_free-skeleton-knights-guard-stone.ouirec`) at its recorded arrival times; take `typing`-0.43 s to `stream_done` |
+| 0:16-0:22 | Triptych: the same answer in dungeon, pop-up book and holo-table, all three panels from the first frame. The game's 2D layers are hidden for these panels; a small note reads "REPLAY of a live answer · one program, three world themes". | `part=worlds clean=1 hold=7`; each panel is a crop of its own 1080p render (no upscaling: 800-864 px wide crops shown at 620 px) |
+| 0:22-0:26 | Full frame: `Y` switches paper → sci-fi; the program strip does not change. Y keycap. | `part=worlds`, from `y_scifi` - 0.7 s |
+| 0:26-0:32 | Starter Kit City Builder: the game alone, the City Advisor panel streams in, Build on Corner Homes, -$60 and the new building. | `record_integration_clips.sh` at 1920x1080, `UI_SCALE=1.5`, from 0.8 s |
+| 0:32-0:38 | tps-demo: the Armory upgrade panel streams in, Rapid Coil is bought, the weapon stats go 30 → 45. | same, from 0.9 s |
+| 0:38-0:44 | godot-open-rpg: Smith's Counter streams in, Ruby Wand (3 G) is bought, coins 20 → 17. | same, from 0.9 s |
+| 0:44-0:52 | Menus: the shop window already on screen (B keycap), Buy (gold 120 → 60, button Owned), Y to paper, C opens the character sheet. | `part=menus` from `shop_done` + 0.05 s (the empty table before the shop is not shown) |
+| 0:52-0:54 | Code card: `var view := OpenUIWorldView.new()`, `add_child(view)`, `view.push(chunk)`. | `make_v9_cards.py` |
+| 0:54-0:56.7 | Inspector: model minion → mage (1.5 s), then Bake .tscn (1.2 s). The 0.5 s between the two is cut. | take `model_swapped` - 1.3 to + 0.2, `baked` - 0.9 to + 0.3 |
+| 0:56.7-0:59 | The baked `part_inspector_dungeon.tscn` open in a real Godot editor at 1920x1080, `Enemy_foe_b` (Keep Skirmisher, now `Skeleton_Mage`) selected. | `editor` step, 2.6-4.9 s of the capture |
+| 0:59-1:03 | End card: OpenUI for Godot, github.com/yigitcankzl/openui-godot, @openuidev. | `make_v9_cards.py` |
+
+### What is sped up, cut or hand-authored
+
+- The stream is shown at 2x (badge on screen the whole time); everything else is 1x.
+- The integration clips start 0.8-0.9 s into each recording and run 6 s; a 1.2 s lead-in (`OPENUI_DEMO_LEAD`) keeps the game on its own before its panel opens. The panels are recorded replays (RECORDED REPLAY chip in frame); the clicks and their effects are real game code.
+- The menus are a hand-authored program (PREVIEW chip in frame).
+- Between the model swap and Bake, 0.5 s is cut. The editor needs about 75 s to load the scene; only 2.3 s of it is used.
+
+### Sound
+
+Game sound from the take, the worlds and the menus, under the generated music bed; the game clips and cards carry the bed only. Mixed to -16 LUFS. `demo-v9-novo.mp4` is the music-only cut; the `vo` step lays `s1_hook` … `s7_end` at 0.25, 4.3, 16.3, 26.3, 44.3, 52.3 and 59.3 s, speeds a line up to 1.12x if it is longer than its segment, and ducks the music under it.
+
+### X clip (12 s)
+
+Hook card (3 s) → triptych (3.5 s) → the city builder from the streamed panel to the click and -$60 (3.5 s) → end card (2 s). No captions; music bed from 0:16 of the generated track.
+
+## demo-v8 shot list
+
+One caption style throughout (Noto Sans Bold, white on a near-black box, bottom centre). Where a shot is cropped, the game's own mode chip is cut out of its corner and shown enlarged top right, so the source of every game shot stays readable: LIVE on the live take, REPLAY on replays, PREVIEW on the hand-authored Windows.
+
+| Time | Shot | Source | Caption |
+|---|---|---|---|
+| 0:00-0:05.0 | Title cards: "Your AI answers in text." over a plain chat bubble, then "What if it answered with a game world?" (fade through black). | `make_v8_cards.py` | |
+| 0:05.0-0:06.5 | The request typed into the storyteller dialog, pushed in on the dialog. **2x**, with a "2× speed" badge. | v7 live take 1.33-4.37 s | Ask for a scene |
+| 0:06.5-0:10.7 | The pointer clicks Ask storyteller; the wait (0.9 s to the first chunk) and the first object at **1x**. Pushed in on the scroll and the table. The game's chip, enlarged top right, goes from "waiting for first object" to "first object 2.7 s" (the real latency). | take 4.37-8.57 s | Live model → OpenUI Lang → Godot nodes |
+| 0:10.7-0:18.8 | The rest of the stream: the tower, the campfire, both knights, the die and the Say. **2x**, with the "2× speed" badge; the LIVE chip stays up. | take 8.57-24.67 s | same |
+| 0:18.8-0:20.0 | The finished scene, full frame, 1x. | take 24.67-25.90 s | |
+| 0:20.0-0:28.0 | Triptych: the same answer in dungeon, pop-up book and holo-table, panels coming in 0.35 s apart. The game's 2D layers (HUD, strip, chip) are hidden for these panels; the frame is labelled "REPLAY of the live answer". | `demo_v8.gd part=worlds clean=1 hold=8.5` (the take's `.ouirec` replayed) | One answer. Any style. (title) |
+| 0:28.0-0:33.0 | Full frame: `Y` switches paper → sci-fi; the program strip on the left does not change. | `part=worlds` (HUD on, chip REPLAY) | `Y` next theme (key cap) |
+| 0:33.0-0:36.0 | Code card: `var view := OpenUIWorldView.new()`, `add_child(view)`, `view.push(chunk)`. These are the real names (`addons/openui/world3d/openui_world_view.gd`); a real host also registers its anchors (README). | `make_v8_cards.py` | A few lines of GDScript |
+| 0:36.0-0:38.2 | Part inspector on Keep Skirmisher: Health 4 → 1. Pushed in on the table and the inspector. | take 34.30-36.50 s | Edit any part |
+| 0:38.2-0:40.7 | Model minion → mage, then Bake .tscn. 1.35 s between the two (take 36.50-37.85) is cut. | take 37.85-40.35 s | Edit any part · Bake it to a real scene file |
+| 0:40.7-0:44.0 | The baked `part_inspector_dungeon.tscn` in the Godot 4.7 editor, pushed in on the scene tree and the viewport: `Enemy_foe_b` selected and framed. | `record_demo_v7.sh` editor step, re-shot for v8 (no burned-in caption) | Open it in the Godot editor |
+| 0:44.0-0:54.0 | In-game Windows: `B` streams Brom's shop window; the pointer clicks Buy on the Fen Blade (purse 120 → 60, the button reads Owned, the blade on the counter reads SOLD); `Y` switches world and window to paper together; `C` streams the character sheet and quest log. Full frame, real time. | `demo_v8.gd part=menus`; chip PREVIEW · hand-authored program (`window-shop.oui`, `window-character.oui`) | Menus too. · They follow the theme · Shops, quest logs, character sheets |
+| 0:54.0-1:00.0 | 2 s of each integration clip: Starter Kit City Builder (Build, -$60), TPS Demo (Rapid Coil, 30 → 45 rounds), Godot Open RPG (the smith's counter streaming in). Each clip's own RECORDED REPLAY chip is in frame. | `video/integrations/*.mp4` 4.2-6.2 / 4.0-6.0 / 1.2-3.2 s | Drops into your Godot game |
+| 1:00.0-1:04.0 | End card: OpenUI for Godot, github.com/yigitcankzl/openui-godot, @openuidev, over a blurred frame of the sci-fi scene. | `make_v8_cards.py` | |
+
+### What is sped up, cut or hand-authored
+
+- Sped up, always under a "2× speed" badge: the typing (scripted input, not the model) and the stream after the first object. The stream at 2x is the paced live stream played twice as fast; nothing in it is re-ordered or dropped. The click, the wait and the first object play at 1x, so the first-object time on the chip is the real one.
+- Cut: the take before the typing, 1.35 s of the inspector between the Health clicks and the model swap, and everything after the Bake (rolls and the take's own theme switches are not used). Each other shot is one continuous piece.
+- Replays: the triptych and the `Y` moment replay the take's committed recording (`20261211T160850_free-skeleton-knights-guard-stone.ouirec`).
+- Hand-authored: the shop and character windows (`examples/adventure/recordings/window-*.oui`); the chip says so.
+- Cropped: the take shots are cropped and scaled up from 1280x720 (they were shot at 720p for v7); the v7 take's own captions are outside the crops. Every other game shot is rendered at 1920x1080.
+
+### Sound
+
+The music bed (`tools/make_music_bed.py`, 70 s) under the game's own sound; mixed to -16 LUFS integrated. `video/demo-v8-novo.mp4` is that mix. The `vo` step lays the voice-over over it: each line (from `level.sh`, -22 LUFS) starts at its segment (0.3, 5.3, 20.3, 33.3, 44.3, 54.2, 60.3 s), a line longer than its segment is sped up to fit (at most 12 %), the rest is ducked under the voice (sidechain), the mix goes to -16 LUFS, and the step prints the loudness of every segment. It needs only `demo-v8-novo.mp4`, so the voice can be dropped in later. The lines are in `video-v8-vo/vo.json` (outside the repo).
+
+### X clip (12 s)
+
+Title card "What if it answered with a game world?" (2 s) → the triptych (4 s) → Buy and `Y` in the shop window (4 s) → end card (2 s). Cut from the same segment files; same sound recipe.
+
+# Demo video v7 (previous cut)
+
+`video/demo-v7.mp4` (62.8 s, 1280x720, H.264 + AAC, no voice-over) and `video/x-clip-v7.mp4` (12 s) were the cut before v8, made by `tools/record_demo_v7.sh` and `tools/demo_v7.gd`. v7 opens on a 3-second hook: the finished scene in dungeon, paper and sci-fi under "One model answer. Three game worlds." Then comes a new live take that starts in dungeon (the adventure's default theme), with the Bake in dungeon and `Y` → paper → sci-fi at the end. The editor, Game view, panel path, end card and music bed are shot as in v6. `video/` is gitignored; the tools are the source of truth.
 
 ## demo-v7 shot list
 

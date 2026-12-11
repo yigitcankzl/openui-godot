@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/models/Prop_HealthPack_Tube.gltf" id="1_wmqcv"]
+
+[node name="Item_potion" type="Node3D" unique_id=1145359175]
+metadata/source = "Prop_HealthPack_Tube.gltf"
+
+[node name="Model" type="Node3D" parent="." unique_id=550355385 instance=ExtResource("1_wmqcv")]
+transform = Transform3D(1.0808415, 0, 0, 0, 1.0808415, 0, 0, 0, 1.0808415, -7.450581e-09, 0.15007287, 0)

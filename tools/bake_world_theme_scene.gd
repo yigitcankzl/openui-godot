@@ -1,6 +1,6 @@
 extends SceneTree
 
-const WORLD_BAKER := preload("res://addons/openui/world3d/openui_world_baker.gd")
+const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 const SHOWCASE := preload("res://tools/shoot_themes.gd")
 
 

@@ -5,13 +5,13 @@
 `ember` is the smallest useful example: one `theme.tres`, two OFL font files, a warm palette, and model swaps. It has no GDScript and does not edit the reconciler. Copy the folder, change the colours or resource paths, and keep the model vocabulary stable:
 
 ```text
-addons/openui/world3d/themes/ember/
+addons/openui_world/themes/ember/
   theme.tres
   fonts/DMSerifDisplay-Regular.ttf
   fonts/Karla.ttf
 ```
 
-The important pieces of [ember/theme.tres](../addons/openui/world3d/themes/ember/theme.tres) are:
+The important pieces of [ember/theme.tres](../addons/openui_world/themes/ember/theme.tres) are:
 
 ```ini
 id = "ember"
@@ -28,14 +28,14 @@ That is the “theme is a folder” path: data, fonts, recolour, and two or thre
 `OpenUIWorldTheme` is the data contract for the 3D renderer. A theme is a folder, so another contributor can add a world without editing the reconciler:
 
 ```text
-addons/openui/world3d/themes/<id>/
+addons/openui_world/themes/<id>/
   theme.tres
   props/                 # optional PackedScenes and materials
   sounds/                # optional CC0 audio
 ```
 
-The baseline implementation is [dungeon/theme.tres](../addons/openui/world3d/themes/dungeon/theme.tres). Its `dungeon_theme.gd` keeps the host's room and adds a `DungeonStage` set to it through `dress_stage` / `undress_stage`: a game-master's tavern corner (a stack of books with a triple candle, scrolls, coin stacks, a dice tower and a dice bag, a skull candle), a wet-erase dungeon drawn in marker on the battle mat, and a candlelit back wall with shelves, a lantern, a candle bench, a banner and a torch under a hanging lantern, plus a slightly closer camera for the fight and the loot (`camera_pose`).
-[ember/theme.tres](../addons/openui/world3d/themes/ember/theme.tres) is the minimal recolour-and-swap example. A program still says `skeleton_warrior`; only the theme decides which PackedScene is shown.
+The baseline implementation is [dungeon/theme.tres](../addons/openui_world/themes/dungeon/theme.tres). Its `dungeon_theme.gd` keeps the host's room and adds a `DungeonStage` set to it through `dress_stage` / `undress_stage`: a game-master's tavern corner (a stack of books with a triple candle, scrolls, coin stacks, a dice tower and a dice bag, a skull candle), a wet-erase dungeon drawn in marker on the battle mat, and a candlelit back wall with shelves, a lantern, a candle bench, a banner and a torch under a hanging lantern, plus a slightly closer camera for the fight and the loot (`camera_pose`).
+[ember/theme.tres](../addons/openui_world/themes/ember/theme.tres) is the minimal recolour-and-swap example. A program still says `skeleton_warrior`; only the theme decides which PackedScene is shown.
 
 ## Adding a theme
 
@@ -121,13 +121,13 @@ An anchor can carry `openui_item_display = "tabletop"`: items placed there stand
 
 ## Editing a part in game
 
-`OpenUIPartInspector` (addons/openui/world3d/openui_part_inspector.gd) is a themed side panel for one supported part: model picker with rendered thumbnails, colour swatches, size, turn and drag-on-table placement, part fields with human labels (Enemy name/HP/max HP/level, Item name/price/rarity/description, Dice sides/count, Note title/text, ChoiceCard label/hint, CoinPile amount, Say speaker/text, PriceTag text/price, Prop label; a Prop's key is picked from the same thumbnail grid as models), duplicate, delete, bake, and the live OpenUI Lang statement with the changed arguments highlighted. `MapTable` is not currently supported by this inspector.
+`OpenUIPartInspector` (addons/openui_world/openui_part_inspector.gd) is a themed side panel for one supported part: model picker with rendered thumbnails, colour swatches, size, turn and drag-on-table placement, part fields with human labels (Enemy name/HP/max HP/level, Item name/price/rarity/description, Dice sides/count, Note title/text, ChoiceCard label/hint, CoinPile amount, Say speaker/text, PriceTag text/price, Prop label; a Prop's key is picked from the same thumbnail grid as models), duplicate, delete, bake, and the live OpenUI Lang statement with the changed arguments highlighted. `MapTable` is not currently supported by this inspector.
 
 Every control writes through `view.edit_part(id, changes)`. It rewrites only the changed arguments of the statement (bound expressions such as `$hp` survive). Hand placement (`offset`, `yaw`, and `size` for parts without a `scale` parameter) is kept beside the program and shown by `statement_source(id)` as a `# placed by hand:` comment; the lexer treats it as a comment, so the program text stays valid.
 
 ## Paper (pop-up book)
 
-[paper/theme.tres](../addons/openui/world3d/themes/paper/theme.tres) is the second bundled theme. Its `part_visuals` are `Texture2D` cutouts instead of PackedScenes; `paper_theme.gd` extends `OpenUIWorldTheme` and overrides `apply_to_node()` to give each generated part a `PaperSkin` child:
+[paper/theme.tres](../addons/openui_world/themes/paper/theme.tres) is the second bundled theme. Its `part_visuals` are `Texture2D` cutouts instead of PackedScenes; `paper_theme.gd` extends `OpenUIWorldTheme` and overrides `apply_to_node()` to give each generated part a `PaperSkin` child:
 
 - the part's own meshes and lights are hidden through render layers only, so collisions, focus, tweens and program state are untouched;
 - a paper version is built from the same props (standee on a hinge, name plate with an inked HP bar and a vermilion level seal, map sheet with pop-up landmarks, standing choice card, folded letter, paper coins, a real brass d20 in a paper tray, drawn 1.3x its physics body with its numerals in the display serif, and the roll lettered on a folded tent card); item plates print price and rarity, wares stand on a printed mount card that bridges the book's gutter, and a `tint` prints the figure on coloured stock;
@@ -162,7 +162,7 @@ Then reimport in Godot. Shots: `tools/shoot_themes.gd -- theme=paper` (see [Show
 
 ## Sci-fi (holo-table)
 
-[scifi/theme.tres](../addons/openui/world3d/themes/scifi/theme.tres) is the third bundled theme. It uses the same mechanism as paper: `scifi_theme.gd` extends `OpenUIWorldTheme`, gives each generated part a `ScifiSkin` child, and offers the same optional `dress_stage` / `undress_stage` / `camera_pose` hooks. Its `part_visuals` for `Enemy` and `Item` are small scenes (`props/enemy_<key>.tscn`, `props/item_<key>.tscn`) that place a CC0 model from `models/` (Quaternius sci-fi kits, Kenney Space Kit); the vocabulary keys stay the same and a contributor can swap one `.tscn`. `Prop` visuals are baked hologram meshes (`props/prop_<key>.res`).
+[scifi/theme.tres](../addons/openui_world/themes/scifi/theme.tres) is the third bundled theme. It uses the same mechanism as paper: `scifi_theme.gd` extends `OpenUIWorldTheme`, gives each generated part a `ScifiSkin` child, and offers the same optional `dress_stage` / `undress_stage` / `camera_pose` hooks. Its `part_visuals` for `Enemy` and `Item` are small scenes (`props/enemy_<key>.tscn`, `props/item_<key>.tscn`) that place a CC0 model from `models/` (Quaternius sci-fi kits, Kenney Space Kit); the vocabulary keys stay the same and a contributor can swap one `.tscn`. `Prop` visuals are baked hologram meshes (`props/prop_<key>.res`).
 
 Colour has one grammar: cyan is the table's own data, ice white is lettering, and the single warm colour, amber, means hostile or warning (enemy projections, HP segments, threat level, a hard brief, the console's hazard strip). Type is Chakra Petch Bold for names and titles (`display_font`, also `ui_font_bold`), JetBrains Mono for readouts (`ui_font`), and Chakra Petch Regular for prose on cards and briefs.
 
@@ -197,7 +197,7 @@ It writes `docs/shots/theme-<id>-{map,ambush,loot,shop,edit}.png` and, for the s
 
 ## Streaming inside a theme
 
-The model's answer arrives as OpenUI Lang, and each theme shows that text arriving in its own material. `OpenUIWorldTheme.make_stream_view()` returns an `OpenUIStreamView` (addons/openui/world3d/openui_stream_view.gd) that listens to the world view's real stream: `chunk_pushed` adds characters, `source_changed` starts a new answer, `statement_completed` marks a statement done, and `stream_finished` ends it. Nothing in it is scripted. Every line appears as the model writes it. The statement being parsed is highlighted. When a statement completes and spawns a part, the part gets a number, and a link is drawn from its line to the part on screen while the theme's own transition plays (the paper fold, the sci-fi scan or the dungeon rise). Statements for data and framing (`Query`, `Mutation`, `Action`, `Area`, `CameraFocus`, `Say`) are ticked, not linked. The strip grows with the answer up to about a sixth of the screen, stays up for a few seconds after the answer ends, then tucks away.
+The model's answer arrives as OpenUI Lang, and each theme shows that text arriving in its own material. `OpenUIWorldTheme.make_stream_view()` returns an `OpenUIStreamView` (addons/openui_world/openui_stream_view.gd) that listens to the world view's real stream: `chunk_pushed` adds characters, `source_changed` starts a new answer, `statement_completed` marks a statement done, and `stream_finished` ends it. Nothing in it is scripted. Every line appears as the model writes it. The statement being parsed is highlighted. When a statement completes and spawns a part, the part gets a number, and a link is drawn from its line to the part on screen while the theme's own transition plays (the paper fold, the sci-fi scan or the dungeon rise). Statements for data and framing (`Query`, `Mutation`, `Action`, `Area`, `CameraFocus`, `Say`) are ticked, not linked. The strip grows with the answer up to about a sixth of the screen, stays up for a few seconds after the answer ends, then tucks away.
 
 | Theme | Strip | Statement being parsed | Completed part |
 |---|---|---|---|
@@ -226,4 +226,4 @@ New live recordings come from `tools/record_adventure_streams.gd` (five beats dr
 
 ## Sounds
 
-`OpenUIWorldSounds` (addons/openui/world3d/openui_world_sounds.gd) plays the active theme's `sounds`: a subtle `tick` per streamed chunk (at most one every 75 ms), `complete` when a data or framing statement completes, `spawn` when a part arrives (delayed by `spawn_delay` so it lands with the theme's transition: a paper fold snap, a hologram hum-in, a miniature set down on wood), `roll` when a die is thrown, `switch` on a theme change, and `click` for the host's buttons. It uses plain `AudioStreamPlayer`s on the Master bus, so tests and headless shots under `--audio-driver Dummy` play nothing. The three showcase themes ship CC0 sounds in `themes/<id>/sounds/`, credited in `addons/openui/world3d/assets/CREDITS.md`; Ember is data-only and uses no bundled sound set.
+`OpenUIWorldSounds` (addons/openui_world/openui_world_sounds.gd) plays the active theme's `sounds`: a subtle `tick` per streamed chunk (at most one every 75 ms), `complete` when a data or framing statement completes, `spawn` when a part arrives (delayed by `spawn_delay` so it lands with the theme's transition: a paper fold snap, a hologram hum-in, a miniature set down on wood), `roll` when a die is thrown, `switch` on a theme change, and `click` for the host's buttons. It uses plain `AudioStreamPlayer`s on the Master bus, so tests and headless shots under `--audio-driver Dummy` play nothing. The three showcase themes ship CC0 sounds in `themes/<id>/sounds/`, credited in `addons/openui_world/assets/CREDITS.md`; Ember is data-only and uses no bundled sound set.

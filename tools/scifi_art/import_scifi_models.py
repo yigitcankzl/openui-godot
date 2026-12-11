@@ -3,7 +3,7 @@
 
   python3 -I tools/scifi_art/import_scifi_models.py [path/to/asset-staging]
 
-Writes addons/openui/world3d/themes/scifi/models/: the glTF/glb/OBJ files the theme's
+Writes addons/openui_world/themes/scifi/models/: the glTF/glb/OBJ files the theme's
 enemies and wares use, with their textures downsized to 512 px JPEG (ORM and emission
 256 px) so the repo stays small. Quaternius Sci-Fi Essentials materials also get the pack's
 emission map, which the free glTF export leaves out. Nothing in the staging folder is executed:
@@ -19,7 +19,7 @@ import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "addons/openui/world3d/themes/scifi/models")
+OUT = os.path.join(ROOT, "addons/openui_world/themes/scifi/models")
 
 ESS = "quaternius/sci-fi-essentials-kit/glTF"
 ESS_TEX = "quaternius/sci-fi-essentials-kit/Textures"
