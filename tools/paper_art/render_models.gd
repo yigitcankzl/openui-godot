@@ -86,7 +86,7 @@ const JOBS := {
 	"item_relic": {"parts": [[FP + "Chalice.gltf"]], "yaw": 20.0, "pitch": 10.0},
 	"item_crate": {"parts": [[MV + "Prop_Crate.gltf"]], "yaw": 30.0, "pitch": 16.0},
 	# ---- scenery (Prop keys)
-	"prop_bridge": {"parts": [[DS + "bridge.tscn"]], "yaw": 15.0, "pitch": 24.0},
+	"prop_bridge": {"parts": [[DS + "bridge.tscn"]], "yaw": 30.0, "pitch": 30.0},
 	"prop_tree": {"parts": [[NAT + "CommonTree_2.gltf"]], "yaw": 0.0, "pitch": 8.0},
 	"prop_pine": {"parts": [[NAT + "Pine_1.gltf"]], "yaw": 0.0, "pitch": 8.0},
 	"prop_rock": {"parts": [[NAT + "Rock_Medium_1.gltf"]], "yaw": 20.0, "pitch": 14.0},

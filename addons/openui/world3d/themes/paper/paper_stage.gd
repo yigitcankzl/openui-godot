@@ -29,13 +29,13 @@ const ANCHORS := {
 	"loot_spot": [Vector3(-0.05, BOOK_TOP, 0.5), 1.15],
 	"purse": [Vector3(0.95, BOOK_TOP, 0.88), 0.9],
 	"board": [Vector3(0.42, BOOK_TOP, 0.32), 1.0],
-	"counter": [Vector3(0.0, BOOK_TOP, 0.5), 1.0],
+	"counter": [Vector3(0.0, BOOK_TOP, 0.5), 0.8],
 	"shelf": [Vector3(0.0, BOOK_TOP, 0.1), 0.9],
 	"scenery": [Vector3(0.0, BOOK_TOP, 0.26), 0.38],
 }
 ## Where scenery may stand on the spread (half width, half depth in metres round the scenery
 ## anchor): inside the pages, so no piece hangs off the book; stored on the anchor in prop units.
-const SCENERY_EXTENT := Vector2(1.12, 0.6)
+const SCENERY_EXTENT := Vector2(1.24, 0.6)
 const EXTENT_META := "openui_scenery_extent"
 
 var host: Node
@@ -118,8 +118,19 @@ func _build_set() -> void:
 	corner.name = "HudCornerKeepout"
 	corner.position = Vector3(-0.98, BOOK_TOP, -0.5)
 	corner.set_meta("openui_keepout", Vector2(0.4, 0.36))
+	corner.set_meta("openui_keepout_open", true)
 	corner.add_to_group("openui_scenery_keepout")
 	_set.add_child(corner)
+	# the middle of the spread toward its head: the buy/take prompt floats over the centre ware
+	# there, and a tall cut-out behind the action reaches the top of the frame; scenery frames
+	# the action from the sides instead
+	var middle := Marker3D.new()
+	middle.name = "BackMiddleKeepout"
+	middle.position = Vector3(0.0, BOOK_TOP, -0.2)
+	middle.set_meta("openui_keepout", Vector2(0.5, 0.25))
+	middle.set_meta("openui_keepout_open", true)
+	middle.add_to_group("openui_scenery_keepout")
+	_set.add_child(middle)
 	# desk: dark, ink-stained board that falls off into the dark
 	var desk := MeshInstance3D.new()
 	var desk_plane := PlaneMesh.new()

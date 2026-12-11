@@ -327,9 +327,13 @@ def coin():
     a.save("coin", margin=0, flat_bottom=False, keep_canvas=True)
 
 
+# Fixed per icon (the seeds the committed icons were drawn with); hash() of a str changes per run.
+ICON_SEEDS = {"star": 16, "moon": 1, "sun": 65, "eye": 17, "key": 5}
+
+
 def icons():
-    for name in ("star", "moon", "sun", "eye", "key"):
-        a = Art(256, 256, seed=hash(name) % 97, stroke=8.0, margin=0)
+    for name, seed in ICON_SEEDS.items():
+        a = Art(256, 256, seed=seed, stroke=8.0, margin=0)
         if name == "star":
             seq = []
             for i in range(10):
@@ -766,23 +770,23 @@ def prop_ground():
     mask = Image.new("L", (a.W, a.H), 0)
     ImageDraw.Draw(mask).polygon(a.pts(oval), fill=255)
     a.fill = mask
-    a.hatch(oval, angle=28, gap=0.024, width=0.26, density=0.85)
+    a.hatch(oval, angle=28, gap=0.018, width=0.36, density=0.95)
     a.fill = Image.new("L", (a.W, a.H), 0)
     # a broken contour along the near edge of the ground
-    for k in range(5):
-        t0 = math.pi * (0.1 + 0.17 * k)
-        seg = [(0.5 + 0.42 * math.cos(t0 + j * 0.05), 0.5 + 0.3 * math.sin(t0 + j * 0.05)) for j in range(5)]
-        a.line(seg, width=0.55)
+    for k in range(6):
+        t0 = math.pi * (0.06 + 0.15 * k)
+        seg = [(0.5 + 0.42 * math.cos(t0 + j * 0.05), 0.5 + 0.3 * math.sin(t0 + j * 0.05)) for j in range(6)]
+        a.line(seg, width=0.75)
     # grass tufts and pebbles scattered round the foot
-    for i in range(16):
+    for i in range(24):
         ang = r.uniform(0, math.tau)
         x = 0.5 + math.cos(ang) * r.uniform(0.18, 0.46)
         y = 0.5 + math.sin(ang) * r.uniform(0.12, 0.34)
         if r.random() < 0.65:
             for k in (-1, 0, 1):
-                a.line([(x + k * 0.008, y), (x + k * 0.016 + r.uniform(-0.004, 0.004), y - r.uniform(0.07, 0.12))], width=0.4)
+                a.line([(x + k * 0.008, y), (x + k * 0.016 + r.uniform(-0.004, 0.004), y - r.uniform(0.07, 0.12))], width=0.55)
         else:
-            a.ellipse(x, y, r.uniform(0.008, 0.014), r.uniform(0.006, 0.01), width=0.45, tone=SHADE)
+            a.ellipse(x, y, r.uniform(0.008, 0.014), r.uniform(0.006, 0.01), width=0.6, tone=SHADE)
     ink = a.ink.resize((a.w, a.h), Image.LANCZOS)
     alpha = ink.point(lambda v: 255 if v > 90 else 0)
     lum = ImageChops.invert(ink)
