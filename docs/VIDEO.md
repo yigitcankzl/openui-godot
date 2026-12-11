@@ -1,13 +1,88 @@
 # Demo video
 
-`video/demo-v6.mp4` (72.1 s, 1280x720, H.264 + AAC, no voice-over) and `video/x-clip-v6.mp4` (12 s) are the current cut, made by `tools/record_demo_v6.sh`. v6 has a new live opening on the current scenes: the stage dressing of every theme, `Prop` scenery on the `scenery` anchor and the adventure camera framing. Everything after the Bake click is shot like v5 (editor, Game view, panel path, end card, music bed). `video/` is gitignored; the tools are the source of truth.
+`video/demo-v7.mp4` (62.8 s, 1280x720, H.264 + AAC, no voice-over) and `video/x-clip-v7.mp4` (12 s) are the current cut, made by `tools/record_demo_v7.sh` and `tools/demo_v7.gd`. v7 opens on a 3-second hook: the finished scene in dungeon, paper and sci-fi under "One model answer. Three game worlds." Then comes a new live take that starts in dungeon (the adventure's default theme), with the Bake in dungeon and `Y` → paper → sci-fi at the end. The editor, Game view, panel path, end card and music bed are shot as in v6. `video/` is gitignored; the tools are the source of truth.
 
 ```bash
-SOURCE=live STEPS=take tools/record_demo_v6.sh   # v6 take: one real model call, needs OPENUI_LLM_* in .env
-tools/record_demo_v6.sh                          # every other v6 step and the assembly; no network, no key
+SOURCE=live STEPS=take tools/record_demo_v7.sh   # v7 take: one real model call, needs OPENUI_LLM_* in .env
+tools/record_demo_v7.sh                          # every other v7 step and the assembly; no network, no key
+tools/record_demo_v6.sh                          # v6 (paper opening, 72 s)
 tools/record_demo_v5.sh                          # v5: re-cut of video/demo-v4.mp4 plus new shots
 tools/record_demo_v4.sh live                     # v4: one real model call
 ```
+
+## demo-v7 shot list
+
+The take is one continuous Movie Maker recording of `tools/demo_v7.gd part=main7 source=live`. Request: "Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike." Model: `qwen3-next-80b-instruct` (the OpenAI-compatible endpoint in `.env`). First chunk 0.91 s after the request, first object (the bridge) 2.7 s on the chip, last chunk 19.2 s; 307 chunks. The stream is committed as `examples/adventure/recordings/live/20261211T160850_free-skeleton-knights-guard-stone.ouirec`. The answer has three scenery props with their own names: `bridge = Prop("bridge", "Stone Bridge", "scenery")`, `tower = Prop("tower", "Ruined Tower", "scenery")`, `campfire = Prop("campfire", "Smoldering Campfire", "scenery")`. It also has two enemies, the die and the Say.
+
+| Time | Shot | Caption |
+|---|---|---|
+| 0:00-0:03.0 | Hook: the take's recording replayed to the finished scene, 1 s each in dungeon, paper and sci-fi (hard cuts). The chip reads `REPLAY · qwen3-next-80b-instruct`. The Say's subtitle is hidden for these frames, and the title sits in its place. | One model answer. Three game worlds. (bottom) |
+| 0:03.0-0:05.9 | The live take, in dungeon: `T` opens the storyteller dialog, and the request is typed (shown at 3x) and sent. Chip: `LIVE · qwen3-next-80b-instruct`, then "waiting for first object". | `T` Ask for a scene |
+| 0:05.9-0:25.3 | The live stream inks into the dungeon scroll. The bridge, the tower and the campfire rise on the scenery anchor (chip: first object 2.7 s, the real latency), then Fen Castellan, Keep Skirmisher, the die and the Say. | Live model writes OpenUI Lang · Each statement becomes a Godot node (bottom centre, gone when the Say's subtitle arrives) |
+| 0:25.3-0:34.9 | The strip tucks away as it does in the game, and the camera frames every part. Two rolls (18, then 11) under the table rule: Fen Castellan flinches, then tears at 0 HP. | Roll: the game's rules apply it |
+| 0:34.9-0:41.6 | Part inspector on Keep Skirmisher: Health 4 → 1, model minion → mage, and the statement highlights the changed argument. Bake .tscn (click at about 0:40.6). | Edits write OpenUI Lang · Bake to a real .tscn |
+| 0:41.6-0:47.7 | `Y` → paper (the CC0 models as ink cut-outs) → sci-fi (holograms in the cargo bay). The edited program is byte-identical in each. | `Y` Same OpenUI Lang · new theme |
+| 0:47.7-0:53.5 | The baked `part_inspector_dungeon.tscn` in the Godot 4.7 editor. Tree: `BakedWorld / Scenery / Area_root / CameraFocus_focus, Prop_bridge, Prop_tower, Prop_campfire, Enemy_foe_a, Enemy_foe_b / Model / Rig / Skeleton_Mage ...`. The pointer selects `Enemy_foe_b`, the view frames it, then Run Current Scene. No Output red dot, no Debugger badge. | A real .tscn with readable nodes |
+| 0:53.5-0:56.0 | The baked scene running in the editor's Game view. | Run the baked scene (bottom, clear of the tower's name) |
+| 0:56.0-1:00.0 | The panel path: Live 2D streams the recorded `sales.oui` (chip: `recorded`) into Controls. | Standard OpenUI components → Godot Controls |
+| 1:00.0-1:02.8 | Paper end card: title, `git clone https://github.com/yigitcankzl/openui-godot`, 59/59 L1 · 12/12 L2 conformance (re-run with `tests/run_conformance.gd` on 2026-12-11), @openuidev. | |
+
+### What v7 cuts and shortens
+
+In the assembly (`record_demo_v7.sh`, on the take's own `V4_MARK` lines):
+
+- 0.0-0.3 s of the static opening frame is dropped.
+- The request being typed (1.33-4.37 s in the take) plays at 3x. Typing is the capture's scripted input, not model output.
+- The wait for the first chunk would be cut down to 1.0 s on screen, but the first chunk came 0.9 s after the click, so nothing is cut there.
+- From the first chunk to the end of the sci-fi switch (5.77-47.03 s in the take) the footage is not cut, sped up or re-timed. The stream on screen moves at the speed it arrived (`PacedTransport`).
+- The take's last 0.4 s (a hold after the caption fades) is dropped.
+
+In the capture script, before the take was shot, `demo_v7.gd` uses shorter scripted pauses than `demo_v4.gd`. These are the capture's own timing; the model's output is never touched:
+
+| Pause | v4/v6 | v7 |
+|---|---|---|
+| hold after the stream ends | max(2.4 s, until 14.5 s) | 1.0 s |
+| after a roll that does not kill / that kills | 1.0 s / 2.2 s | 0.5 s / 0.9 s |
+| inspector open → first edit | 0.9 s | 0.4 s |
+| between Health clicks / after them | 0.3 s / 1.2 s | 0.15 s / 0.6 s |
+| after the model swap / after Bake | 2.0 s / 1.8 s | 0.8 s / 0.7 s |
+| after a theme switch | 0.9-1.2 s | 0.2-0.5 s |
+
+The panel path is 4.0 s and the Game view 2.5 s (4.8 s and 2.8 s in v6).
+
+### Captions and labels
+
+The dungeon camera slides right while the stream strip is up, which puts tall scenery's place names (here "Ruined Tower") at the top of the frame. So while the answer streams, the caption sits bottom centre over the empty table, and it leaves when the Say's subtitle arrives. Later dungeon captions sit left of centre, at x 600; paper and sci-fi keep v6's top centre. The X clip uses the same rule. Place names now read as words in every theme: before this branch, only the dungeon split CamelCase labels; the paper and sci-fi skins now use `Prop.label_words()` too, and `tests/prop_smoke.gd` checks all three.
+
+### Live calls
+
+Five real model calls were made for v7, the cap. Rehearsals replayed a hand-written stand-in recording that was never committed.
+
+1. "Two skeleton knights hold a stone bridge over a river, a campfire and an old tower behind them. Roll to strike." A 32.9 s stream with inline Actions; three props all under the id `scenery`, so each replaced the one before. Not used.
+2. "Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike." A clean answer with three props, but in that take the top-centre caption covered "Ruined Tower" during the stream. The captions are drawn into the take, so the fix (bottom captions while streaming) needed a new take. Not used.
+3. The same request: two props (no bridge), written after the Say. Not used.
+4. "By a campfire and a ruined tower, two skeleton knights guard a stone bridge. Roll to strike." `root` lists only the bridge, so the tower and the campfire never render. Not used.
+5. The request from call 2 again: the take above, used.
+
+Only the used take's recording is committed.
+
+### How the other shots are made
+
+- **Hook.** `demo_v7.gd part=hook` replays the take's recording to the end in dungeon, then holds it in dungeon, paper and sci-fi; each hold starts after the theme's build-up animation. The assembly takes 1 s from each hold, starting 0.15 s after the hold's mark.
+- **Editor and Game view.** As in v6. The folding file comes from the baked `.tscn`, and the enemy's row is computed from its index under `Area_root`.
+- **Audio.** The mix measures -26.0 LUFS integrated, LRA 12.1 LU, peak -1.4 dBFS, with no stretch under -50 dB longer than 1 s. The X clip measures -25.1 LUFS with a peak of -1.1 dBFS.
+
+## X clip v7 (x-clip-v7.mp4)
+
+`tools/demo_v7.gd -- part=xclip7` replays the take's recording in dungeon (chip: `REPLAY · qwen3-next-80b-instruct`). The caption "A recorded live answer streams in" sits bottom centre while the answer streams. The clip opens 5 s before the stream ends, with the bridge, the tower and the campfire standing and the enemies rising. Timing:
+
+- `Y` → paper at about 0:05.5.
+- `Y` → sci-fi at about 0:08.3.
+- The end card runs 0:10.7-0:12.
+
+# Demo video v6 (previous cut)
+
+`video/demo-v6.mp4` (72.1 s) and `video/x-clip-v6.mp4` (12 s) were made by `tools/record_demo_v6.sh`. v6 opened in paper; the adventure now opens in dungeon, so the v6 driver still sets paper itself.
 
 ## demo-v6 shot list
 
@@ -51,7 +126,7 @@ The two unused recordings are not committed, so the game's replay matching never
 
 As in v5 (below), with two changes. The editor's per-scene folding file is now built from the baked `.tscn`: the theme stage (`Scenery`) and every part except the inspected enemy start folded, and so do that enemy's Hitbox, MiniBase and Nameplate. The script clicks that enemy's row from its index under `Area_root` (scene tree rows at y = 104 + 17 * row at 1280x720). The game sounds are normalised to -20 LUFS before the music bed (v5 inherited v4's normalised track). The mix measures -27.4 LUFS integrated, LRA 7.4 LU, peak -1.4 dBFS, and has no stretch under -50 dB longer than 1 s. The bed is generated 80 s long.
 
-## X clip v6 (x-clip-v6.mp4)
+### X clip v6 (x-clip-v6.mp4)
 
 `tools/demo_v6.gd -- part=xclip5` replays the take's recording in paper (chip: `REPLAY · qwen3-next-80b-instruct`, caption "A recorded live answer streams in"). The clip opens 5 s before the stream ends, with the bridge and the campfire already standing and the enemies folding up. `Y` → sci-fi at about 0:05.4, `Y` → dungeon at about 0:08.0, and the end card runs 0:10.2-0:12. Same music bed. It measures -23.3 LUFS.
 
@@ -128,6 +203,6 @@ Times move with how fast the model streams; the take is not sped up or cut befor
 ## Checking a render
 
 ```bash
-ffmpeg -i video/demo-v6.mp4 -vf "fps=1/2,scale=640:-1,tile=4x9" -frames:v 1 /tmp/sheet.jpg
-ffmpeg -i video/demo-v6.mp4 -af volumedetect -f null -
+ffmpeg -i video/demo-v7.mp4 -vf "fps=1/2,scale=640:-1,tile=4x8" -frames:v 1 /tmp/sheet.jpg
+ffmpeg -i video/demo-v7.mp4 -af volumedetect -f null -
 ```
