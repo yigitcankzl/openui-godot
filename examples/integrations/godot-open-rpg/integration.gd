@@ -214,7 +214,7 @@ func _reset_purse() -> void:
 func _run_demo() -> void:
 	panel.modulate.a = 0.0
 	chip.modulate.a = 0.0
-	await director.wait(0.4)
+	await director.lead_in()
 	create_tween().tween_property(panel, "modulate:a", 1.0, 0.2)
 	create_tween().tween_property(chip, "modulate:a", 1.0, 0.2)
 	await director.wait(0.2)
