@@ -4,6 +4,8 @@
 
 OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides how it looks.
 
+**Demo video (1 min):** https://youtu.be/epaAQVjM45Q
+
 ![One recorded live OpenUI Lang answer (two skeleton knights, a stone bridge, a campfire and a ruined tower) streaming into the dungeon at 4× speed, then switching to paper and sci-fi without changing the program](docs/hero.gif)
 
 The hero is a recorded live answer (qwen3-next-80b-instruct, 11 Dec) to "Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike.", replayed at its recorded chunk timings played four times faster (the GIF says so), then switched with the Y key a player uses. It demonstrates streaming and theme switching, not an independent story sample. `tools/record_hero_gif.sh` rebuilds it.
