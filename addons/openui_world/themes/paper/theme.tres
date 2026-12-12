@@ -89,7 +89,7 @@ part_styles = {
 "Enemy": {"height": 0.78, "model_height": 0.58, "plate_width": 0.7},
 "Inspector": {"button": Color(0.973, 0.953, 0.91, 1), "code": Color(0.93, 0.9, 0.84, 1), "corner": 0, "danger_ink": Color(0.851, 0.22, 0.118, 1), "ink": Color(0.106, 0.102, 0.09, 1), "knob": Color(0.973, 0.953, 0.91, 1), "muted": Color(0.43, 0.4, 0.353, 1), "on_accent": Color(0.973, 0.953, 0.91, 1), "panel": Color(0.973, 0.953, 0.91, 1), "pressed_ink": Color(0.851, 0.22, 0.118, 1), "ruled": true, "rule": Color(0.106, 0.102, 0.09, 1), "shadow": Color(0.08, 0.05, 0.03, 0.5), "shadow_offset": Vector2(6, 7), "shadow_size": 1, "string": Color(0.235, 0.431, 0.341, 1), "thumb": Color(0.93, 0.9, 0.84, 1), "track": Color(0.875, 0.835, 0.76, 1)},
 "Item": {"height": 0.5, "max_width": 0.44, "plate_width": 0.44},
-"Prop": {"height": 0.9, "model_scale": 0.78, "plate_scale": 2.2, "plate_width": 0.5},
+"Prop": {"height": 0.9, "model_scale": 0.78, "name_at_foot": true, "plate_scale": 2.2, "plate_width": 0.5},
 "MapTable": {"landmark_height": 0.27},
 "Note": {"height": 0.62},
 "Stage": {"cloth": Color(0.15, 0.16, 0.2, 1), "desk": Color(0.18, 0.145, 0.125, 1), "lamp_angle": 42.0, "lamp_color": Color(1, 0.8, 0.6, 1), "lamp_energy": 6.0, "lamp_falloff": 3.0},

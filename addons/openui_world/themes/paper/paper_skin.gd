@@ -480,6 +480,7 @@ func _build_enemy(props: Dictionary) -> void:
 	else:
 		_figure_hinge = _standee(KIT.humanize(model if not model.is_empty() else "unknown"), height * 0.86, holder)
 	var plate := _nameplate(str(props.get("name", "Enemy")), float(_knob("plate_width", 0.7)), Vector3(0, 0, 0.2), _root, "hp")
+	PROP.LABEL_DECLUTTER.register((plate.hinge as Node3D).get_parent() as Node3D, "side", 0)
 	_plate_title = plate.title
 	_hp_label = plate.sub
 	_hp_label.position = Vector3(-0.2, 0.05, 0.004)
@@ -664,6 +665,8 @@ func _build_prop(props: Dictionary) -> void:
 		plate_holder.position = Vector3(0, 0, depth * 0.6 + 0.1)
 		_root.add_child(plate_holder)
 		_nameplate(text, float(_knob("plate_width", 0.5)), Vector3.ZERO, plate_holder)
+		# a place name standing at the foot slides along the table, never up off it
+		PROP.LABEL_DECLUTTER.register(plate_holder, "side", 1)
 
 
 ## Printed ground round the foot of a standing piece (a hatched shadow, grass, pebbles), so it

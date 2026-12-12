@@ -15,6 +15,7 @@ const SHIELD_PATH := "res://assets/kaykit_skeletons/Skeleton_Shield_Small_A.gltf
 const NAME_FONT := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
 const MODEL_SCALE := 0.46
 const PROP_SCRIPT := preload("res://addons/openui_world/parts/prop.gd")
+const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutter.gd")
 const BAR_HEIGHT := 1.22
 const BAR_WIDTH := 0.5
 ## Nameplates keep a constant on-screen size: world scale = camera distance * this factor.
@@ -430,6 +431,8 @@ func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority:
 func _build_health_bar() -> void:
 	_bar.position = Vector3(0, BAR_HEIGHT, 0)
 	add_child(_bar)
+	# two figures side by side keep their plates apart (nameplates keep their place before scenery names)
+	LABEL_DECLUTTER.register(_bar, "both", 0)
 	# A small dark plate: name on top, a thin HP gauge with the numbers beside it. The plate is
 	# opaque, so it writes depth and depth of field keeps the whole nameplate sharp.
 	var plate_mesh := QuadMesh.new()

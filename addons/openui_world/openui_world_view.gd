@@ -17,6 +17,7 @@ const WORLD_ASSET_BUNDLE := preload("res://addons/openui_world/openui_world_asse
 const WORLD_THEME_SCRIPT := preload("res://addons/openui_world/openui_world_theme.gd")
 const WORLD_BAKER := preload("res://addons/openui_world/openui_world_baker.gd")
 const SCENERY_LAYOUT := preload("res://addons/openui_world/openui_scenery_layout.gd")
+const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutter.gd")
 
 @export var library: OpenUIComponentRegistry
 @export var interaction_enabled := true
@@ -98,6 +99,11 @@ func _ensure_ready() -> void:
 	interactor.name = "OpenUIWorldInteract"
 	interactor.process_mode = Node.PROCESS_MODE_INHERIT if interaction_enabled else Node.PROCESS_MODE_DISABLED
 	add_child(interactor)
+	# scenery names and nameplates that would print over each other on screen make room
+	var declutter := LABEL_DECLUTTER.new()
+	declutter.name = "OpenUILabelDeclutter"
+	declutter.view = self
+	add_child(declutter)
 	if theme == null: theme = _resolve_theme("dungeon")
 	# Deferred: by then the host scene has finished building, so a host-owned environment is visible.
 	call_deferred("_apply_theme_rig")

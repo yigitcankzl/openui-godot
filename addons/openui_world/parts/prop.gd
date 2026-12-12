@@ -45,6 +45,7 @@ const DEFAULT_THEME := "res://addons/openui_world/themes/dungeon/theme.tres"
 const THEME_DIR := "res://addons/openui_world/themes/%s/theme.tres"
 ## Seconds a piece takes to appear (fade in with a small settle).
 const APPEAR_TIME := 0.32
+const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutter.gd")
 
 @export_enum("bridge", "tree", "pine", "rock", "tower", "gate", "wall_ruin", "house", "tent", "campfire", "statue", "well", "crystal", "portal", "cart", "barrel", "crate", "banner", "signpost", "river") var key: String = "tree":
 	set(value):
@@ -79,6 +80,7 @@ func _ready() -> void:
 	add_child(_model)
 	_caption.name = "Caption"
 	add_child(_caption)
+	LABEL_DECLUTTER.register(_caption, "both", 1)
 	_hit.name = "Hit"
 	_hit.collision_layer = 8
 	_hit.collision_mask = 0
@@ -436,9 +438,26 @@ func _update_caption() -> void:
 	_caption.visible = not text.is_empty() and not _unknown
 	var shape := prop_shape()
 	_caption.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_caption.position = Vector3(0, maxf(float(shape.get("h", 1.0)), 0.3) + 0.18, 0)
+	# over the drawn piece's real top, so a flag or a spire never runs through the name
+	_caption.position = Vector3(0, maxf(maxf(float(shape.get("h", 1.0)), _model_top()), 0.3) + 0.18, 0)
 	_caption.rotation = Vector3.ZERO
 	_fit(_caption, 58, maxf(2.2, float(shape.get("r", 0.4)) * 4.0))
+
+
+## Height of the drawn scenery above the part's base (0 when nothing is drawn yet), measured
+## at the model's rest scale so a piece still growing out of the table reads its full height.
+func _model_top() -> float:
+	if not _model.is_inside_tree(): return 0.0
+	var top := 0.0
+	var to_model := _model.global_transform.affine_inverse()
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.visible: continue
+		var box := mesh.get_aabb()
+		if box.size.length() > 12.0: continue
+		var local := to_model * mesh.global_transform
+		for i in 8: top = maxf(top, (local * box.get_endpoint(i)).y)
+	return top
 
 
 func _update_hit() -> void:
