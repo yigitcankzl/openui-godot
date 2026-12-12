@@ -1170,7 +1170,7 @@ static func _update_metric(control: Control, type_name: String, props: Dictionar
 	if trend.visible:
 		var up := str(data.get("direction", "up")) != "down"
 		var tone := palette.success if up else palette.danger
-		trend.text = "%s %s%%" % ["↑" if up else "↓", plain(absf(float(data.value)))]
+		trend.text = "%s%s%%" % ["+" if up else "-", plain(absf(float(data.value)))]  # ponytail: ASCII sign, the bundled fonts have no arrow glyphs
 		trend.add_theme_color_override("font_color", tone); trend.add_theme_font_size_override("font_size", 13)
 		var chip := palette._box(Color(tone, 0.16), 999, 0); chip.content_margin_left = 7; chip.content_margin_right = 7; chip.content_margin_top = 1; chip.content_margin_bottom = 1
 		trend.add_theme_stylebox_override("normal", chip)

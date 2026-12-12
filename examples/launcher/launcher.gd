@@ -32,7 +32,7 @@ const DEMOS := [
 		"scene": "res://examples/playground/playground.tscn"},
 	{"title": "Brom's Shop", "blurb": "Walk the tavern: the shopkeeper's answer becomes wares, price tags and a quest board.",
 		"scene": "res://examples/tavern_3d/tavern.tscn"},
-	{"title": "Panels & 2D", "blurb": "The classic OpenUI view: ask for a screen, native Control nodes stream in.",
+	{"title": "Panels & 2D", "blurb": "The classic OpenUI view: a request for a screen streams in as native Control nodes.",
 		"scene": "res://examples/live_2d/main.tscn"},
 ]
 
@@ -189,7 +189,7 @@ func _hero_card() -> PanelContainer:
 	play.add_theme_stylebox_override("normal", stamp)
 	actions.add_child(play)
 	actions.add_child(_hint_pair("Y", "switch theme"))
-	actions.add_child(_hint_pair("T", "ask the storyteller"))
+	actions.add_child(_hint_pair("T", "ask the storyteller" if DemoMode.is_live() else "recorded requests"))
 	column.add_child(actions)
 	return button
 

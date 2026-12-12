@@ -19,6 +19,7 @@ func _check(condition: bool, message: String) -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
+	OS.set_environment("OPENUI_LLM_IGNORE_DOTENV", "1")  # a developer .env must not turn this test live
 	for name in FAKE: OS.unset_environment(name)
 	_check(not DemoMode.is_live(), "replay expected with no configuration")
 	await _panels_replay()

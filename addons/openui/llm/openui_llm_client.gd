@@ -109,7 +109,7 @@ static func load_configuration() -> Dictionary:
 		"api_key": OS.get_environment("OPENUI_LLM_API_KEY"),
 		"model": OS.get_environment("OPENUI_LLM_MODEL"),
 	}
-	if _configuration_valid(config) or not FileAccess.file_exists("res://.env"): return config
+	if _configuration_valid(config) or not FileAccess.file_exists("res://.env") or OS.get_environment("OPENUI_LLM_IGNORE_DOTENV") == "1": return config
 	var wanted := {
 		"OPENUI_LLM_API_BASE": "api_base",
 		"OPENUI_LLM_API_KEY": "api_key",
