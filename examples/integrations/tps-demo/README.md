@@ -20,9 +20,24 @@ OpenUI code. Run `tools/games/setup.sh tps-demo` from the OpenUI repository to
 clone the pinned commit, copy the addon, apply the patch, and install these
 files. The `.oui` recording works offline.
 
-Integration game-side code: 3 patched lines in `player/player.gd`; 340 lines
-of new integration GDScript (holo theme, terminal, replay stream, tools, HUD with deltas, and demo
-staging).
+## In the level itself: `ambush.oui`
+
+Press **P** (or record with `BEAT=world`) and a hand-authored OpenUI Lang answer to "Set up an ambush in
+the cargo hall: three robots behind cover, alarm flares" streams into the level through
+`OpenUISceneRenderer`. The game registers `Robot(at, facing?)` (the level's own `red_robot.tscn`, added
+to `SpawnedNodes` like the level's spawner, with its own AI: within 20 m it turns, approaches and fires),
+`Cover(kind, at, turn?)` (container, crates, barrel or gas tanks copied from the level's `props.glb`,
+with box collision) and `Flare(at, color?)` (the level's light stick with a coloured light). Each `at:
+[x, z]` is dropped onto the hall floor with a ray; cover lands with the robots' own impact effect. The
+answer is hand-authored, not a model recording, and the overlay says so. For the recorded beat the
+player waits up on the spawn walkway, outside the robots' detection range, so they hold their posts.
+
+`tools/games/ingame_smoke.sh tps-demo` streams it at 1, 4 and 13 characters per chunk and checks the
+spawned nodes (classes, floor positions, parents) against a one-shot parse.
+
+Integration game-side code: 3 patched lines in `player/player.gd`; 574 lines of new integration
+GDScript (holo theme, terminal, replay stream, tools, HUD with deltas, the encounter renderer, its
+self-test, and demo staging).
 
 Clip and shots: `tools/record_integration_clips.sh tps-demo` sets up the clone, records a 1280x720,
 30 fps Movie Maker take into `video/integrations/tps-demo.mp4` (gitignored) and rewrites the two shots.
@@ -32,3 +47,4 @@ clicks one button through `Viewport.push_input`; `../demo_director.gd` only runs
 Showcase shots:
 - `docs/shots/game-tps-demo-before.png` (panel streamed, before the click)
 - `docs/shots/game-tps-demo-after.png` (about a second after the click)
+- `docs/shots/game-tps-demo-world.png` (the ambush, `BEAT=world`)

@@ -3,6 +3,18 @@ extends Node2D
 const SPEC := "res://addons/openui/library/game.spec.json"
 const RECORDING := "res://examples/integrations/godot-open-rpg/smith_shop.oui"
 const DIRECTOR := "res://examples/integrations/demo_director.gd"
+const CAPTION := "res://examples/integrations/stream_caption.gd"
+## Hand-authored OpenUI Lang answer (not a model recording) placed on the town's gameboard with its own pieces.
+const MARKET := "res://examples/integrations/godot-open-rpg/market_day.oui"
+const MARKET_REQUEST := "\"Set up a market day in the square: a merchant, a guard, the elder, and a prize chest.\""
+const GAMEPIECE := "res://src/field/gamepieces/gamepiece.tscn"
+const INTERACTION := "res://src/field/cutscenes/Interaction.tscn"
+const CONVERSATION := "res://src/field/cutscenes/templates/conversations/conversation_template.gd"
+const POPUP := "res://src/field/cutscenes/popups/interaction_popup.tscn"
+const CHEST := "res://src/field/cutscenes/templates/treasure_chests/treasure_chest.tscn"
+const PICKUP := "res://src/field/cutscenes/templates/pickups/pickup.tscn"
+const LOOKS := ["smith", "wizard", "monk", "thief", "knight", "ghost", "gobot"]
+const ITEMS := {"coin": "COIN", "key": "KEY", "bomb": "BOMB", "red_wand": "RED_WAND", "blue_wand": "BLUE_WAND", "green_wand": "GREEN_WAND"}
 const FONT := "res://assets/gui/font/Kenney Pixel.ttf"
 ## Endesga-style colours the town's own dialogue box uses (#262b44) plus its cream highlight.
 const NAVY := Color("262b44")
@@ -45,6 +57,9 @@ var panel := PanelContainer.new()
 var chip := Label.new()
 var font: Font
 var director
+var scene: OpenUISceneRenderer
+var caption: CanvasLayer
+var instant := false
 
 func _enter_tree() -> void:
 	var field := $Game.get_node_or_null("Field")
@@ -64,13 +79,22 @@ func _ready() -> void:
 		inventory.add(Inventory.ItemTypes.COIN, 20)
 		inventory.save()
 	_build_panel()
+	_build_scene_renderer()
+	if OS.get_environment("OPENUI_INGAME_TEST") == "1":
+		_world_selftest()
+		return
 	if demo:
 		director = director_script.new()
 		add_child(director)
 		director.set_pointer_scale(1.6)
-		_run_demo()
+		if OS.get_environment("OPENUI_DEMO_BEAT") == "world": _run_world_demo()
+		else: _run_demo()
 	else:
 		await _stream_shop()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode == KEY_P:
+		_play_market()
 
 func _build_panel() -> void:
 	var layer := CanvasLayer.new()
@@ -201,6 +225,150 @@ func _disable_opening_cutscene() -> void:
 		camera.set("gamepiece", player)
 		if camera.has_method("reset_position"):
 			camera.call("reset_position")
+
+# --- in-game market: OpenUI Lang placed on the town's own gameboard (P replays it) ---
+
+## NPC(name, look, cell, says), Chest(cell, item, amount?), Pickup(cell, item, amount?): the game's Gamepiece
+## with a character sprite and a Dialogic conversation, its treasure chest, and its pickup trigger.
+func _build_scene_renderer() -> void:
+	scene = OpenUISceneRenderer.new()
+	scene.name = "OpenUIMarket"
+	scene.target = _town_pieces()
+	add_child(scene)
+	var looks := " | ".join(LOOKS.map(func(look: String) -> String: return "\"%s\"" % look))
+	var items := " | ".join(ITEMS.keys().map(func(item: String) -> String: return "\"%s\"" % item))
+	scene.register("NPC(name: string, look: %s, cell: number[], says: string)" % looks, _make_npc, Callable(), Callable(),
+		"A townsperson on cell [x, y] who says `says` in the game's dialogue box when the player talks to them.")
+	scene.register("Chest(cell: number[], item: %s, amount?: number)" % items, _make_chest, Callable(), Callable(),
+		"A treasure chest that gives the item when opened.")
+	scene.register("Pickup(cell: number[], item: %s, amount?: number)" % items, _make_pickup, Callable(), Callable(),
+		"An item lying on cell [x, y]; walking over it collects it.")
+
+func _town_pieces() -> Node2D:
+	return $Game.get_node("Field/Map/Town/Gamepieces") as Node2D
+
+func _cell_pixel(cell: Variant) -> Vector2:
+	var at := Vector2i(int(cell[0]), int(cell[1])) if cell is Array and (cell as Array).size() >= 2 else Vector2i(10, 8)
+	var board := get_node_or_null("/root/Gameboard")
+	return board.call("cell_to_pixel", at) if board != null else Vector2(at * 16) + Vector2(8, 8)
+
+func _make_npc(p: Dictionary) -> Node2D:
+	var piece := (load(GAMEPIECE) as PackedScene).instantiate() as Node2D
+	piece.name = "OpenUI" + str(p.name).to_pascal_case()
+	piece.position = _cell_pixel(p.cell)
+	piece.set("animation_scene", load("res://overworld/characters/%s_gfx.tscn" % p.look))
+	var talk := (load(INTERACTION) as PackedScene).instantiate()
+	talk.set_script(load(CONVERSATION))
+	var timeline := DialogicTimeline.new()
+	timeline.from_text("[color=#feae34]%s[/color]\\: %s\n[end_timeline]" % [str(p.name), str(p.says).replace(":", "\\:")])
+	talk.set("timeline", timeline)
+	talk.name = "Interaction"
+	talk.add_child((load(POPUP) as PackedScene).instantiate())
+	piece.add_child(talk)
+	_town_pieces().add_child(piece)
+	if not instant: _pop(piece)
+	return piece
+
+func _make_chest(p: Dictionary) -> Node2D:
+	var chest := (load(CHEST) as PackedScene).instantiate() as Node2D
+	chest.name = "OpenUIChest"
+	chest.position = _cell_pixel(p.cell)
+	chest.set("item_type", int(Inventory.ItemTypes[ITEMS[p.item]]))
+	chest.set("amount", int(p.get("amount", 1)))
+	_town_pieces().add_child(chest)
+	if not instant: _pop(chest)
+	return chest
+
+func _make_pickup(p: Dictionary) -> Node2D:
+	var pickup := (load(PICKUP) as PackedScene).instantiate() as Node2D
+	pickup.name = "OpenUIPickup"
+	pickup.position = _cell_pixel(p.cell)
+	pickup.set("item_type", int(Inventory.ItemTypes[ITEMS[p.item]]))
+	pickup.set("amount", int(p.get("amount", 1)))
+	_town_pieces().add_child(pickup)
+	if not instant: _pop(pickup)
+	return pickup
+
+## Drops the piece onto its cell with a little bounce (the sprite only; the gamepiece stays on its cell).
+func _pop(node: Node2D) -> void:
+	for child in node.get_children():
+		if child is CanvasItem and not child is Control and child.name != "Interaction":
+			var item := child as Node2D
+			if item == null: continue
+			var rest := item.position
+			item.position = rest + Vector2(0, -14)
+			item.modulate.a = 0.0
+			var tween := item.create_tween().set_parallel(true)
+			tween.tween_property(item, "position", rest, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			tween.tween_property(item, "modulate:a", 1.0, 0.12)
+
+func _play_market(chunk := 7, interval := 1.0 / 30.0) -> void:
+	panel.visible = false
+	chip.visible = false
+	if caption == null: _build_caption()
+	scene.reset()
+	await get_tree().process_frame
+	var text := FileAccess.get_file_as_string(MARKET)
+	for offset in range(0, text.length(), chunk):
+		scene.push(text.substr(offset, chunk))
+		caption.call("show_source", text.substr(0, offset + chunk))
+		await get_tree().create_timer(interval).timeout
+	scene.end_stream()
+	caption.call("show_source", text)
+
+func _build_caption() -> void:
+	caption = (load(CAPTION) as Script).new()
+	add_child(caption)
+	caption.call("setup", MARKET_REQUEST, "HAND-AUTHORED REPLAY - not a model call", Rect2(Vector2(36, 32), Vector2(1240, 0)),
+		{"bg": Color(NAVY, 0.94), "ink": Color.WHITE, "dim": Color(1, 1, 1, 0.42), "accent": Color("feae34"), "font": font, "size": 30, "lines": 7, "radius": 6, "border_width": 5, "border": CREAM, "chip_bg": CREAM, "chip_ink": NAVY, "margin": 18})
+
+func _run_world_demo() -> void:
+	panel.visible = false
+	chip.visible = false
+	await director.lead_in()
+	await _play_market()
+	await director.wait(0.6)
+	# The merchant speaks the line the answer gave her, in the town's own dialogue box.
+	var mira := scene.handle("mira") as Node
+	var talk := mira.get_node_or_null("Interaction") if mira != null else null
+	if talk != null: talk.call("run")
+	await director.wait(1.6)
+	await director.capture("OPENUI_SHOT_AFTER")
+	await director.wait(0.8)
+	get_tree().quit()
+
+## OPENUI_INGAME_TEST=1: the market streamed in small chunks must place the same pieces as a one-shot parse.
+func _world_selftest() -> void:
+	instant = true
+	var text := FileAccess.get_file_as_string(MARKET)
+	var expected := {}
+	var failures: Array[String] = []
+	var board := get_node_or_null("/root/Gameboard")
+	for chunk in [0, 1, 4, 13]:
+		scene.reset()
+		for _f in 2: await get_tree().process_frame
+		if chunk == 0:
+			var result := scene.set_program(text)
+			if not result.get("errors", []).is_empty(): failures.append("parse errors: %s" % [result.errors])
+		else:
+			await scene.play(text, chunk, 0.0)
+		for _f in 2: await get_tree().process_frame
+		var snapshot := {}
+		for key in scene.rendered():
+			var node := scene.handle(key) as Node2D
+			if node != null: snapshot[key] = [scene.rendered()[key].type, node.scene_file_path, node.position, node.get_parent().name]
+		if chunk == 0:
+			expected = snapshot
+			if snapshot.size() != 6: failures.append("expected 6 pieces, got %d" % snapshot.size())
+			var mira := scene.handle("mira") as Node
+			if mira == null or not mira is Gamepiece: failures.append("mira is not a Gamepiece")
+			elif not (mira.get_node("Interaction").get("timeline") as DialogicTimeline).as_text().contains("Fresh wands"): failures.append("mira's timeline lacks her line")
+			if board != null and mira != null and board.call("get_cell_under_node", mira) != Vector2i(12, 8): failures.append("mira is not on cell (12, 8)")
+			if scene.handle("chest") == null or int(scene.handle("chest").get("item_type")) != int(Inventory.ItemTypes.GREEN_WAND): failures.append("chest does not hold the green wand")
+		elif snapshot != expected:
+			failures.append("chunk %d: streamed market differs from the one-shot parse" % chunk)
+	print("OPENUI_INGAME_TEST %s %s" % ["PASS" if failures.is_empty() else "FAIL", "; ".join(failures) if not failures.is_empty() else "market: 3 NPCs with dialogue, 1 chest, 2 pickups on the town board, streamed == one-shot at chunk 1/4/13"])
+	get_tree().quit(0 if failures.is_empty() else 1)
 
 # --- demo staging (OPENUI_DEMO=1 only) ---
 

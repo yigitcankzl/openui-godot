@@ -20,6 +20,26 @@ tools/record_demo_v5.sh                          # v5: re-cut of video/demo-v4.m
 tools/record_demo_v4.sh live                     # v4: one real model call
 ```
 
+## In-game beat: the answer becomes game objects (for "Drops into your game.")
+
+The integration panels only show menus; the world beat shows the same idea inside each game: a hand-authored OpenUI Lang answer (each overlay says "HAND-AUTHORED REPLAY", not a model call) streams through `OpenUISceneRenderer` and the game's own objects appear line by line. Record each at 1080p (one Godot at a time):
+
+```bash
+SKIP_SETUP=1 SYNC=1 BEAT=world RES=1920x1080 UI_SCALE=1.5 LEAD=0.6 SHOTS=0 OUT=<dir> tools/record_integration_clips.sh Starter-Kit-City-Builder
+SKIP_SETUP=1 SYNC=1 BEAT=world RES=1920x1080 LEAD=0.6 SHOTS=0 OUT=<dir> tools/record_integration_clips.sh tps-demo
+SKIP_SETUP=1 SYNC=1 BEAT=world RES=1920x1080 LEAD=0.6 SHOTS=0 OUT=<dir> tools/record_integration_clips.sh godot-open-rpg
+```
+
+Each writes `<dir>/<game>-world.mp4` (add `SHEET=path.jpg` for a 10 fps contact sheet). Timings at 1x from the clip start, LEAD=0.6:
+
+| Game | Program | What happens | Use |
+|---|---|---|---|
+| City builder | `east_end.oui` (15 lines) | Empty land east of the sample town; the overlay types the answer from 0.6 s; Main Street extends at 1.3 s, the side lane snaps into a T junction at 1.5 s, houses, garage, parks and fountain pop in with -$ labels until 3.6 s; the HUD goes $5860 → $4930; the camera pushes in slowly. | 0.6-4.6 s (4 s), or 1.0-4.0 s |
+| TPS demo | `ambush.oui` (10 lines) | Cargo hall from the west; red and cyan light sticks light up from 1.3 s, a container, crates, gas tanks and a barrel drop in with small impact flashes, then three red robots pop in facing the camera by 3.4 s and idle-aim. | 1.0-4.5 s |
+| Open RPG | `market_day.oui` (7 lines) | The town square; Bram, Mira and Rowan appear on their cells from 1.4 s, then the chest, a coin purse and a key; at 3.6 s Mira's interaction runs and her streamed line types into the town's own dialogue box (done by about 5.0 s). | 1.0-5.0 s, or 2x from 0.6 s |
+
+In play (no env), press **P** in any of the three integration scenes to replay the answer; the TPS robots then come for the player.
+
 ## demo-v11 shot list
 
 Same type, palette, mascot and motion as v10 (below). `tools/demo_v11/src/timeline.ts` holds the timeline; the music cues (section starts, keycap presses, swipes) are computed from it, so picture and music cannot drift apart.
