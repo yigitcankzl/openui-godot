@@ -155,16 +155,17 @@ func undress_stage(host: Node) -> void:
 func camera_pose(target: String) -> Dictionary:
 	var push := {"table": 1.0, "enemy_floor": 0.96, "loot_spot": 0.8, "dice_tray": 0.95, "card_row": 0.95, "board": 0.94}
 	var shift := {"enemy_floor": Vector3(0.0, 0.08, -0.04), "loot_spot": Vector3(0, 0, 0.04), "board": Vector3(0.1, 0.02, -0.02)}
+	# a fight is seen a little lower, so faces under a hat brim or a hood face the reader
+	var pitch := {"enemy_floor": camera_pitch - 7.0}
 	return {
 		"target": camera_target + (shift.get(target, Vector3.ZERO) as Vector3),
 		"dist": camera_distance * float(push.get(target, 1.0)),
-		"pitch": camera_pitch,
+		"pitch": float(pitch.get(target, camera_pitch)),
 		"yaw": 0.0,
 		"fov": camera_fov,
 	}
 
 
-## In-game Windows (shops, quest logs, character sheets) in this world's look: paper_window.gd.
 ## Inspector thumbnails: the same folded-card model the table shows (cut-outs stay cut-outs).
 func thumbnail_subject(part_type: String, key: String) -> Node3D:
 	var res := visual(part_type, key)
@@ -175,6 +176,7 @@ func thumbnail_subject(part_type: String, key: String) -> Node3D:
 	return node
 
 
+## In-game Windows (shops, quest logs, character sheets) in this world's look: paper_window.gd.
 func make_window_frame() -> Control:
 	var script: Variant = style("Window", "script", preload("res://addons/openui_world/themes/paper/paper_window.gd"))
 	var frame: Object = (script as Script).new()
