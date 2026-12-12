@@ -465,8 +465,8 @@ const Opening: React.FC<{f: number; marks: Marks; rate: number; buildEnd: number
 	);
 };
 
-// text on one side, a floating card on the other, a keycap under the text; `under` draws extra
-// layers under the headline (the OpenUI Lang snippets), `tag` a small sticker on the card's corner
+// text on one side, a floating card on the other, a keycap under the text; `tag` is a small
+// sticker on the card's corner
 const Split: React.FC<{
 	f: number;
 	a: number;
@@ -477,66 +477,28 @@ const Split: React.FC<{
 	keys?: {at: number; key: string}[];
 	labels?: {at: number; until: number; text: string}[];
 	cardW?: number;
-	textTop?: number;
 	tag?: string;
-	under?: (x: number) => React.ReactNode;
-}> = ({f, a, b, lines, side, card, keys, labels, cardW = 1280, textTop = 400, tag, under}) => {
+}> = ({f, a, b, lines, side, card, keys, labels, cardW = 1280, tag}) => {
 	if (f < a - 8 || f > b) return null;
 	const textX = side === 'left' ? 96 : 70 + cardW + 76;
 	const cardCx = side === 'left' ? 1920 - 70 - card.w[1] / 2 : 70 + card.w[1] / 2;
 	const top = 540 - (card.w[1] * 9) / 32;
 	return (
 		<Camera f={f} a={a} b={b} push={0.02} dx={side === 'left' ? 10 : -10} dy={-4}>
-			<div style={{position: 'absolute', left: textX, top: textTop}}>
+			<div style={{position: 'absolute', left: textX, top: 400}}>
 				<Words lines={lines} start={a - 4} end={b} size={58} mascot align="left" stagger={3} />
 			</div>
-			{keys ? <Keycap f={f} x={textX + 58 * 0.86 + 58 * 0.28} y={textTop + 180} enter={a + 18} exit={b} presses={keys} /> : null}
+			{keys ? <Keycap f={f} x={textX + 58 * 0.86 + 58 * 0.28} y={580} enter={a + 18} exit={b} presses={keys} /> : null}
 			<Card {...card} f={f} cx={cardCx} cy={540} />
 			{tag ? (
 				<div style={{position: 'absolute', left: cardCx + card.w[1] / 2 - 24, top: top - 22, transform: 'translateX(-100%)', padding: '8px 18px', borderRadius: 999, background: TH.accent, color: TH.accentInk, fontFamily: MONO, fontWeight: 500, fontSize: 24, whiteSpace: 'nowrap', boxShadow: '0 8px 24px rgba(0,0,0,0.35)', ...blurInOut(f, card.enter + 16, b, {blur: 10, rise: 10})}}>
 					{tag}
 				</div>
 			) : null}
-			{under ? under(textX) : null}
 			{labels ? <CardLabel f={f} x={cardCx - card.w[1] / 2 + 6} y={540 + (card.w[1] * 9) / 32 + 30} items={labels} /> : null}
 		</Camera>
 	);
 };
-
-// A floating card of OpenUI Lang: an excerpt of the program the game beside it streams.
-const Snippet: React.FC<{f: number; x: number; y: number; at: number; until: number; file: string; lines: string[]}> = ({f, x, y, at, until, file, lines}) => {
-	if (f < at - 2 || f > until) return null;
-	return (
-		<div style={{position: 'absolute', left: x, top: y, width: 640, borderRadius: 14, background: 'rgba(12,22,38,0.94)', boxShadow: SHADOW, outline: `1.5px solid ${TH.outline}`, padding: '18px 24px 20px', ...blurInOut(f, at, until, {blur: 12, rise: 10, inDur: 10, outDur: 7})}}>
-			<div style={{fontFamily: MONO, fontSize: 19, color: TH.muted, marginBottom: 10}}>{file}</div>
-			{lines.map((l, i) => {
-				const m = l.match(/^(\s*)(\w+)( = )(\w+)?(.*)$/);
-				return (
-					<div key={i} style={{fontFamily: MONO, fontSize: 21, lineHeight: '32px', whiteSpace: 'pre', color: TH.ink}}>
-						{m ? (
-							<>
-								{m[1]}
-								<span style={{color: '#9cc7ea'}}>{m[2]}</span>
-								<span style={{color: TH.muted}}>{m[3]}</span>
-								<span style={{color: '#f0c674'}}>{m[4]}</span>
-								{m[5]}
-							</>
-						) : (
-							l
-						)}
-					</div>
-				);
-			})}
-		</div>
-	);
-};
-
-// excerpts of the three integrations' programs (examples/integrations/<game>/*.oui)
-const SNIPPETS = [
-	{file: 'city_advisor.oui · excerpt', lines: ['root = Col([head, planner, pickHouse, …])', 'pickHouse = Card([… Button("Build",', '  Action([@Run(buildHouse), @Run(city)]))])', 'city = Query("get_city_state", {}, …)', 'buildHouse = Mutation("build_structure", …)']},
-	{file: 'upgrade_faster.oui · excerpt', lines: ['root = Col([head, ask, rapid, impact, …])', 'rapid = Card([Row([Title("RAPID COIL"),', '  Button("BUY  35 CR", Action(…))]), …])', 'weapon = Query("get_weapon", {}, …)', 'buyRapid = Mutation("buy_upgrade", …)']},
-	{file: 'smith_shop.oui · excerpt', lines: ['root = Col([head, smith, ruby, azure, …])', 'smith = DialogueLine("Smith", "Forge is…")', 'ruby = Card([… Button("BUY", Action(…))])', 'inventory = Query("get_inventory", {}, …)', 'buyRuby = Mutation("buy_item", …)']},
-];
 
 const Logo: React.FC<{f: number; a: number; b: number}> = ({f, a, b}) => {
 	if (f < a - 6) return null;
@@ -641,26 +603,22 @@ export const Demo: React.FC<{marks: Marks}> = ({marks}) => {
 				a={T.games[0]}
 				b={T.games[1]}
 				side="left"
-				textTop={230}
-				lines={['Drops into', 'your game.']}
+				lines={['Builds inside', 'your game.']}
 				card={{
 					id: 'g',
 					enter: T.games[0] + 10,
 					exit: T.games[1],
 					w: [1220, 1280],
 					clips: [
-						{src: 'city.mp4', from: M.city, dur: GL, at: G, rate: GAMES.rate},
-						{src: 'tps.mp4', from: M.tps, dur: GL, at: G + GL, rate: GAMES.rate},
-						{src: 'rpg.mp4', from: M.rpg, dur: GL, at: G + 2 * GL, rate: GAMES.rate},
+						{src: 'city.mp4', from: M.city, dur: GL, at: G},
+						{src: 'rpg.mp4', from: M.rpg, dur: GL, at: G + GL},
+						{src: 'tps.mp4', from: M.tps, dur: GL, at: G + 2 * GL},
 					],
 				}}
-				under={(x) =>
-					SNIPPETS.map((s, i) => <Snippet key={i} f={f} x={x - 40} y={420} at={G + i * GL + 2} until={i < 2 ? G + (i + 1) * GL + 2 : T.games[1]} file={s.file} lines={s.lines} />)
-				}
 				labels={[
-					{at: G + 4, until: G + GL + 2, text: `Starter Kit City Builder · recorded replay · ${GAMES.rate}×`},
-					{at: G + GL + 4, until: G + 2 * GL + 2, text: `Godot TPS demo · recorded replay · ${GAMES.rate}×`},
-					{at: G + 2 * GL + 4, until: T.games[1], text: `Godot Open RPG · recorded replay · ${GAMES.rate}×`},
+					{at: G + 4, until: G + GL + 2, text: 'Starter Kit City Builder · hand-authored replay'},
+					{at: G + GL + 4, until: G + 2 * GL + 2, text: 'Godot Open RPG · hand-authored replay'},
+					{at: G + 2 * GL + 4, until: T.games[1], text: 'Godot TPS demo · hand-authored replay'},
 				]}
 			/>
 			<Split
@@ -690,7 +648,7 @@ export const Demo: React.FC<{marks: Marks}> = ({marks}) => {
 	);
 };
 
-// 12 s cut for X: the pitch over the flip, the scene building at 3x, one game with its program, the name
+// 12 s cut for X: the pitch over the flip, the scene building at 3x, the city builder building itself, the name
 export const XClip: React.FC<{marks: Marks}> = ({marks}) => {
 	useFonts();
 	const f = useCurrentFrame();
@@ -707,11 +665,9 @@ export const XClip: React.FC<{marks: Marks}> = ({marks}) => {
 				a={X.games[0]}
 				b={X.games[1]}
 				side="left"
-				textTop={230}
-				lines={['Drops into', 'your game.']}
-				card={{id: 'xg', enter: g0 - 2, exit: X.games[1], w: [1220, 1280], clips: [{src: 'city.mp4', from: M.city + 1.3, dur: X.games[1] - g0, at: g0}]}}
-				under={(x) => <Snippet f={f} x={x - 40} y={420} at={g0 + 2} until={X.games[1]} file={SNIPPETS[0].file} lines={SNIPPETS[0].lines} />}
-				labels={[{at: g0 + 4, until: X.games[1], text: 'Starter Kit City Builder · recorded replay'}]}
+				lines={['Builds inside', 'your game.']}
+				card={{id: 'xg', enter: g0 - 2, exit: X.games[1], w: [1220, 1280], clips: [{src: 'city.mp4', from: M.city, dur: X.games[1] - g0, at: g0}]}}
+				labels={[{at: g0 + 4, until: X.games[1], text: 'Starter Kit City Builder · hand-authored replay'}]}
 			/>
 			<Logo f={f} a={X.logo[0]} b={X.logo[1]} />
 		</AbsoluteFill>
