@@ -46,7 +46,7 @@ for game in "${GAMES[@]}"; do
 	if [[ "${SYNC:-}" == 1 ]]; then
 		rm -rf "$dest/addons/openui"
 		cp -R addons/openui "$dest/addons/openui"
-		cp examples/integrations/demo_director.gd examples/integrations/stream_caption.gd "$dest/examples/integrations/"
+		cp examples/integrations/demo_director.gd examples/integrations/stream_caption.gd examples/integrations/*.gd.uid "$dest/examples/integrations/"
 		for f in examples/integrations/"$game"/*; do
 			case "$f" in *.md|*.patch) ;; *) cp -R "$f" "$dest/examples/integrations/$game/" ;; esac
 		done
