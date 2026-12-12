@@ -1,5 +1,5 @@
 // Demo video v10: the OpenUI for Godot story told in the grammar of a calm product film.
-// Warm paper background with a faint grid, one thing on screen at a time, words that resolve
+// Deep navy backdrop with a dot grid, one thing on screen at a time, words that resolve
 // out of a blur, a typed request in a floating pill that grows into the game window, spring
 // entrances, a slow camera push on every floating card and cross-blurs instead of cuts.
 // All game footage is native 1920x1080 and only ever shown at or below 1:1.
@@ -27,10 +27,27 @@ const OUT = Easing.bezier(0.16, 1, 0.3, 1);
 const IN = Easing.bezier(0.5, 0, 0.75, 0);
 const INOUT = Easing.bezier(0.45, 0, 0.25, 1);
 
-const INK = '#16130f';
-const MUTED = '#8c8478';
-const PAPER = '#fbf9f5';
-const YELLOW = '#f6cd52';
+// ---------------------------------------------------------------- palette
+// The film's own identity: deep navy, a Godot-blue (#478cbf) glow, soft light text, a dot grid.
+const dots = (c: string, r = 1.3) => `radial-gradient(circle at 50% 50%, ${c} ${r}px, transparent ${r + 0.6}px)`;
+const TH = {
+	bg: '#0b1422',
+	glows: (t: number) => [
+		`radial-gradient(48% 60% at ${10 + Math.sin(t / 6) * 5}% 108%, rgba(71,140,191,0.42), rgba(71,140,191,0) 72%)`,
+		`radial-gradient(40% 50% at ${94 + Math.sin(t / 8) * 4}% -8%, rgba(120,110,210,0.22), rgba(120,110,210,0) 70%)`,
+	],
+	pattern: {image: dots('rgba(200,225,255,0.13)'), size: 40}, // the world texture under the camera
+	ink: '#e9f0f8', // headline text
+	muted: '#7d93ab',
+	pill: '#132239', // pill and keycap face
+	pillEdge: 'rgba(160,200,240,0.16)',
+	accent: '#478cbf', // d20 body, pressed keycap
+	accentFace: '#7fb4de',
+	accentInk: '#e9f0f8',
+	outline: 'rgba(160,200,240,0.22)', // card edge
+	label: '#7d93ab', // mono labels under cards
+	keyBase: '#2f5677', // the keycap's side
+};
 const SANS = 'Geist, sans-serif';
 const MONO = '"Geist Mono", monospace';
 
@@ -142,25 +159,14 @@ const Backdrop: React.FC = () => {
 	const gs = 1 + 0.035 * Math.sin(t / 7);
 	const gx = -t * 6;
 	const gy = Math.sin(t / 5) * 10;
-	const yx = 8 + Math.sin(t / 6) * 5;
-	const px = 96 + Math.sin(t / 8 + 1) * 4;
 	return (
-		<AbsoluteFill style={{background: '#f2ece3'}}>
-			<AbsoluteFill
-				style={{
-					background: [
-						`radial-gradient(42% 52% at ${yx}% 104%, rgba(246,208,104,0.55), rgba(246,208,104,0) 72%)`,
-						`radial-gradient(40% 48% at ${px}% 106%, rgba(236,186,170,0.42), rgba(236,186,170,0) 70%)`,
-						`radial-gradient(38% 42% at 72% -6%, rgba(255,255,255,0.55), rgba(255,255,255,0) 70%)`,
-					].join(','),
-				}}
-			/>
+		<AbsoluteFill style={{background: TH.bg}}>
+			<AbsoluteFill style={{background: TH.glows(t).join(',')}} />
 			<AbsoluteFill
 				style={{
 					transform: `translate(${gx}px, ${gy}px) scale(${gs})`,
-					backgroundImage:
-						'linear-gradient(to right, rgba(70,50,30,0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(70,50,30,0.085) 1px, transparent 1px)',
-					backgroundSize: '330px 330px',
+					backgroundImage: TH.pattern.image,
+					backgroundSize: `${TH.pattern.size}px ${TH.pattern.size}px`,
 					backgroundPosition: '-40px -60px',
 					inset: -200,
 				}}
@@ -177,14 +183,14 @@ const D20_PATHS = [
 ];
 export const D20: React.FC<{size: number; draw?: number; fill?: number; style?: React.CSSProperties}> = ({size, draw = 1, fill = 1, style}) => (
 	<svg width={size} height={size} viewBox="0 0 100 100" style={{overflow: 'visible', ...style}}>
-		<path d={D20_PATHS[0]} fill={YELLOW} fillOpacity={fill} />
-		<path d={D20_PATHS[1]} fill="#fbe08a" fillOpacity={fill} />
+		<path d={D20_PATHS[0]} fill={TH.accent} fillOpacity={fill} />
+		<path d={D20_PATHS[1]} fill={TH.accentFace} fillOpacity={fill} />
 		{D20_PATHS.map((d, i) => (
 			<path
 				key={i}
 				d={d}
 				fill="none"
-				stroke={INK}
+				stroke={TH.accentInk}
 				strokeWidth={i === 0 ? 5.5 : 4}
 				strokeLinejoin="round"
 				strokeLinecap="round"
@@ -193,7 +199,7 @@ export const D20: React.FC<{size: number; draw?: number; fill?: number; style?: 
 				strokeDashoffset={1 - draw}
 			/>
 		))}
-		<text x="50" y="56" textAnchor="middle" fontFamily={SANS} fontWeight={600} fontSize="17" fill={INK} opacity={fill}>
+		<text x="50" y="56" textAnchor="middle" fontFamily={SANS} fontWeight={600} fontSize="17" fill={TH.accentInk} opacity={fill}>
 			20
 		</text>
 	</svg>
@@ -230,7 +236,7 @@ const Words: React.FC<{
 					<D20 size={size * 0.86} />
 				</div>
 			) : null}
-			<div style={{fontFamily: SANS, fontWeight: 500, fontSize: size, letterSpacing: '-0.035em', lineHeight: 1.08, color: INK, textAlign: align}}>
+			<div style={{fontFamily: SANS, fontWeight: 500, fontSize: size, letterSpacing: '-0.035em', lineHeight: 1.08, color: TH.ink, textAlign: align}}>
 				{lines.map((l, li) => (
 					<div key={li} style={{whiteSpace: 'nowrap'}}>
 						{l.split(' ').map((w, wi) => {
@@ -293,13 +299,13 @@ const pillLayout = (text: string, f: number) => {
 		h,
 		press,
 		node: (
-			<div style={{fontFamily: MONO, fontSize: PILL.font, lineHeight: `${PILL.lineH}px`, color: INK, padding: `${PILL.padY}px ${PILL.padX}px`}}>
+			<div style={{fontFamily: MONO, fontSize: PILL.font, lineHeight: `${PILL.lineH}px`, color: TH.ink, padding: `${PILL.padY}px ${PILL.padX}px`}}>
 				{shown.map((l, i) => (
 					<div key={i} style={{whiteSpace: 'pre'}}>
-						<span style={{color: MUTED}}>{i === 0 ? '› ' : '  '}</span>
+						<span style={{color: TH.muted}}>{i === 0 ? '› ' : '  '}</span>
 						{l}
 						{i === shown.length - 1 && caretOn ? (
-							<span style={{display: 'inline-block', width: '0.6em', height: '1.05em', background: INK, verticalAlign: '-0.17em'}} />
+							<span style={{display: 'inline-block', width: '0.6em', height: '1.05em', background: TH.ink, verticalAlign: '-0.17em'}} />
 						) : null}
 					</div>
 				))}
@@ -309,8 +315,9 @@ const pillLayout = (text: string, f: number) => {
 };
 
 // ---------------------------------------------------------------- floating cards
+// black depth shadows plus a soft Godot-blue rim so the cards lift off the dark backdrop
 const SHADOW =
-	'0 1px 2px rgba(60,40,20,0.06), 0 6px 16px rgba(60,40,20,0.08), 0 24px 60px rgba(60,40,20,0.12), 0 60px 120px rgba(60,40,20,0.08)';
+	'0 1px 2px rgba(0,0,0,0.15), 0 6px 16px rgba(0,0,0,0.2), 0 24px 60px rgba(0,0,0,0.3), 0 60px 120px rgba(0,0,0,0.2), 0 0 0 1px rgba(120,180,230,0.14), 0 0 90px rgba(71,140,191,0.26), 0 30px 140px rgba(71,140,191,0.14)';
 
 type Clip = {src: string; from: number; dur: number; at: number; rate?: number; label?: string; zoom?: [number, number]; origin?: string};
 
@@ -354,7 +361,7 @@ const Card: React.FC<{
 				overflow: 'hidden',
 				background: '#111',
 				boxShadow: SHADOW,
-				outline: '1.5px solid rgba(40,32,24,0.42)',
+				outline: `1.5px solid ${TH.outline}`,
 				opacity: Math.min(1, sp * 1.6) * (1 - out),
 				transform: `translateY(${(1 - sp) * 46}px) scale(${0.9 + 0.1 * sp - 0.02 * out})`,
 				filter: `blur(${blur.toFixed(2)}px)`,
@@ -387,7 +394,7 @@ const Card: React.FC<{
 const CardLabel: React.FC<{f: number; x: number; y: number; items: {at: number; until: number; text: string}[]}> = ({f, x, y, items}) => (
 	<>
 		{items.map((it, i) => (
-			<div key={i} style={{position: 'absolute', left: x, top: y, fontFamily: MONO, fontSize: 21, color: '#6f675b', whiteSpace: 'nowrap', ...blurInOut(f, it.at, it.until, {blur: 10, rise: 6, inDur: 12, outDur: 8})}}>
+			<div key={i} style={{position: 'absolute', left: x, top: y, fontFamily: MONO, fontSize: 21, color: TH.label, whiteSpace: 'nowrap', ...blurInOut(f, it.at, it.until, {blur: 10, rise: 6, inDur: 12, outDur: 8})}}>
 				{it.text}
 			</div>
 		))}
@@ -416,9 +423,9 @@ const Keycap: React.FC<{f: number; x: number; y: number; enter: number; exit: nu
 				width: size,
 				height: size,
 				borderRadius: 8,
-				border: `3px solid ${INK}`,
-				background: `color-mix(in srgb, ${YELLOW} ${Math.round(lit * 100)}%, ${PAPER})`,
-				boxShadow: `0 ${6 - 5 * down}px 0 ${INK}`,
+				border: `3px solid ${TH.ink}`,
+				background: `color-mix(in srgb, ${TH.accent} ${Math.round(lit * 100)}%, ${TH.pill})`,
+				boxShadow: `0 ${6 - 5 * down}px 0 ${TH.keyBase}`,
 				transform: `translateY(${5 * down}px)`,
 				display: 'flex',
 				alignItems: 'center',
@@ -426,7 +433,7 @@ const Keycap: React.FC<{f: number; x: number; y: number; enter: number; exit: nu
 				fontFamily: SANS,
 				fontWeight: 500,
 				fontSize: 56,
-				color: INK,
+				color: TH.ink,
 				...{opacity: blurInOut(f, enter, exit, {blur: 12}).opacity, filter: blurInOut(f, enter, exit, {blur: 12}).filter},
 			}}
 		>
@@ -479,16 +486,16 @@ const Opening: React.FC<{f: number; marks: Marks; rate: number; buildEnd: number
 					width,
 					height,
 					borderRadius: interpolate(m, [0, 1], [10, 18]),
-					background: interpolate(m, [0, 1], [0, 1]) > 0.5 ? '#111' : PAPER,
+					background: m > 0.5 ? '#111' : TH.pill,
 					boxShadow: SHADOW,
-					outline: '1.5px solid rgba(40,32,24,0.42)',
+					outline: `1.5px solid ${m > 0.5 ? TH.outline : TH.pillEdge}`,
 					overflow: 'hidden',
 					opacity: Math.min(1, pIn * 1.5) * (1 - out),
 					filter: `blur(${(14 * (1 - pIn) + 14 * out).toFixed(2)}px)`,
 					transform: `scale(${pill.press * (1 + 0.02 * (1 - pIn))})`,
 				}}
 			>
-				<div style={{position: 'absolute', inset: 0, background: PAPER, opacity: 1 - vidIn}} />
+				<div style={{position: 'absolute', inset: 0, background: TH.pill, opacity: 1 - vidIn}} />
 				<div style={{position: 'absolute', left: 0, top: 0, width: PILL.w, opacity: 1 - textOut, filter: `blur(${(textOut * 12).toFixed(2)}px)`}}>{pill.node}</div>
 				{f >= T.morph[0] ? (
 					<div style={{position: 'absolute', inset: 0, opacity: vidIn, filter: `blur(${((1 - vidIn) * 16).toFixed(2)}px)`, transform: `scale(${1.04 - 0.04 * vidIn})`}}>
@@ -499,7 +506,7 @@ const Opening: React.FC<{f: number; marks: Marks; rate: number; buildEnd: number
 				) : null}
 			</div>
 			{f >= T.morph[1] ? (
-				<div style={{position: 'absolute', left: 960 - width / 2 + 6, top: cy + (width * 9) / 32 + 22, fontFamily: MONO, fontSize: 21, color: '#6f675b', whiteSpace: 'nowrap', ...blurInOut(f, T.morph[1] + 6, buildEnd, {blur: 10, rise: 6})}}>
+				<div style={{position: 'absolute', left: 960 - width / 2 + 6, top: cy + (width * 9) / 32 + 22, fontFamily: MONO, fontSize: 21, color: TH.label, whiteSpace: 'nowrap', ...blurInOut(f, T.morph[1] + 6, buildEnd, {blur: 10, rise: 6})}}>
 					{chip}
 				</div>
 			) : null}
@@ -545,17 +552,17 @@ const Logo: React.FC<{f: number; a: number; b: number}> = ({f, a, b}) => {
 				<div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', transform: 'translateY(-30px)'}}>
 					<div style={{display: 'flex', alignItems: 'center', gap: 34, paddingBottom: 18, position: 'relative'}}>
 						<D20 size={150} draw={draw} fill={fill} />
-						<div style={{fontFamily: SANS, fontWeight: 600, fontSize: 132, letterSpacing: '-0.045em', color: INK, lineHeight: 1}}>
+						<div style={{fontFamily: SANS, fontWeight: 600, fontSize: 132, letterSpacing: '-0.045em', color: TH.ink, lineHeight: 1}}>
 							{['OpenUI', 'for', 'Godot'].map((w, i) => (
 								<span key={w} style={{display: 'inline-block', marginRight: i < 2 ? '0.24em' : 0, ...blurInOut(f, a + 10 + i * 5, b + 999, {blur: 18, rise: 0})}}>
 									{w}
 								</span>
 							))}
 						</div>
-						<div style={{position: 'absolute', left: -10, right: -10, bottom: 0, height: 4, borderRadius: 2, background: INK, transform: `scaleX(${line})`, transformOrigin: 'left'}} />
+						<div style={{position: 'absolute', left: -10, right: -10, bottom: 0, height: 4, borderRadius: 2, background: TH.ink, transform: `scaleX(${line})`, transformOrigin: 'left'}} />
 					</div>
-					<div style={{marginTop: 40, fontFamily: MONO, fontSize: 40, color: '#3b352d', ...blurInOut(f, a + 28, b + 999, {blur: 12, rise: 8})}}>github.com/yigitcankzl/openui-godot</div>
-					<div style={{marginTop: 16, fontFamily: MONO, fontSize: 28, color: MUTED, ...blurInOut(f, a + 36, b + 999, {blur: 12, rise: 8})}}>@openuidev</div>
+					<div style={{marginTop: 40, fontFamily: MONO, fontSize: 40, color: TH.muted, ...blurInOut(f, a + 28, b + 999, {blur: 12, rise: 8})}}>github.com/yigitcankzl/openui-godot</div>
+					<div style={{marginTop: 16, fontFamily: MONO, fontSize: 28, color: TH.muted, ...blurInOut(f, a + 36, b + 999, {blur: 12, rise: 8})}}>@openuidev</div>
 				</div>
 			</AbsoluteFill>
 		</Camera>
@@ -575,7 +582,7 @@ export const Demo: React.FC<{marks: Marks}> = ({marks}) => {
 	const N0 = T.nodes[0] + 10;
 	const NL = 128;
 	return (
-		<AbsoluteFill style={{background: '#f2ece3'}}>
+		<AbsoluteFill style={{background: TH.bg}}>
 			<Backdrop />
 			<Hook f={f} a={T.hook[0]} b={T.hook[1]} lines={['A model answers in text.']} />
 			<Opening f={f} marks={M} rate={buildRate(M)} buildEnd={T.build[1]} />
@@ -659,7 +666,7 @@ export const XClip: React.FC<{marks: Marks}> = ({marks}) => {
 	const f = useCurrentFrame();
 	const M = marks;
 	return (
-		<AbsoluteFill style={{background: '#f2ece3'}}>
+		<AbsoluteFill style={{background: TH.bg}}>
 			<Backdrop />
 			<Hook f={f} a={0} b={48} lines={['A model answers in text.']} />
 			<Card
