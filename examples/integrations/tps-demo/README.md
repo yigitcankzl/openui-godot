@@ -27,8 +27,8 @@ the cargo hall: three robots behind cover, alarm flares" streams into the level 
 `OpenUISceneRenderer`. The game registers `Robot(at, facing?)` (the level's own `red_robot.tscn`, added
 to `SpawnedNodes` like the level's spawner, with its own AI: within 20 m it turns, approaches and fires),
 `Cover(kind, at, turn?)` (container, crates, barrel or gas tanks copied from the level's `props.glb`,
-with box collision) and `Flare(at, color?)` (the level's light stick with a coloured light). Each `at:
-[x, z]` is dropped onto the hall floor with a ray; cover lands with the robots' own impact effect. The
+with box collision) and `Flare(at, color?)` (the level's light stick with a white, cyan, orange or red light). Each `at:
+[x, z]` is dropped onto the hall floor with a ray; cover drops in and every new object gets a short cyan rim pulse as it lands. The
 answer is hand-authored, not a model recording, and the overlay says so. For the recorded beat the
 player waits up on the spawn walkway, outside the robots' detection range, so they hold their posts.
 

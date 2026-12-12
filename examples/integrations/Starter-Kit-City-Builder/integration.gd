@@ -43,6 +43,9 @@ var scene: OpenUISceneRenderer
 var caption: CanvasLayer
 var planned: Dictionary = {} # cell -> [structure index, orientation, lit] placed by the plan
 var instant := false
+var spent_label: Label3D
+var spent_total := 0
+var spent_serial := 0
 
 func _ready() -> void:
 	await get_tree().process_frame
@@ -253,7 +256,38 @@ func _build_scene_renderer() -> void:
 		func(p: Dictionary) -> Variant: return _place_all([[Vector3i(int(p.x), 0, int(p.z)), 6 if p.get("fountain", false) else 5, 0]]),
 		Callable(), _clear_cells, "Paved square on one lot, optionally with a fountain.")
 	scene.node_created.connect(func(_key: String, type_name: String, cells: Variant, _props: Dictionary) -> void:
-		if not instant and cells is Array and not (cells as Array).is_empty() and type_name != "Scene": _float_cost(cells[cells.size() / 2], _cost_of(cells)))
+		if not instant and cells is Array and not (cells as Array).is_empty() and type_name != "Scene": _spend_label(cells[cells.size() / 2], _cost_of(cells)))
+
+## One running "-$total" label for the plan: it glides to the newest lot and fades shortly after the last one.
+func _spend_label(cell: Vector3i, cost: int) -> void:
+	if spent_label == null or not is_instance_valid(spent_label):
+		spent_label = Label3D.new()
+		spent_label.font_size = 80
+		spent_label.outline_size = 20
+		spent_label.outline_modulate = Color("3b4163")
+		spent_label.pixel_size = 0.008
+		spent_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		spent_label.no_depth_test = true
+		spent_label.render_priority = 10
+		if font != null: spent_label.font = font
+		add_child(spent_label)
+		spent_label.position = Vector3(cell.x, 1.6, cell.z)
+	spent_total += cost
+	spent_serial += 1
+	var serial := spent_serial
+	spent_label.text = "-$%d" % spent_total
+	spent_label.modulate.a = 1.0
+	spent_label.outline_modulate.a = 1.0
+	var glide := spent_label.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	glide.tween_property(spent_label, "position", Vector3(cell.x, 1.6, cell.z), 0.25)
+	get_tree().create_timer(0.9).timeout.connect(func() -> void:
+		if serial != spent_serial or not is_instance_valid(spent_label): return
+		var label := spent_label
+		spent_label = null
+		var fade := label.create_tween().set_parallel(true)
+		fade.tween_property(label, "modulate:a", 0.0, 0.35)
+		fade.tween_property(label, "outline_modulate:a", 0.0, 0.35)
+		fade.chain().tween_callback(label.queue_free))
 
 func _facing(p: Dictionary) -> int:
 	return {"south": 0, "east": 90, "north": 180, "west": 270}[p.get("facing", "south")]
@@ -371,6 +405,7 @@ func _play_plan(chunk := 7, interval := 1.0 / 30.0) -> void:
 	chip.visible = false
 	scene.reset()
 	planned.clear()
+	spent_total = 0
 	_load_sample_city()
 	if caption == null: _build_caption()
 	var text := FileAccess.get_file_as_string(PLAN)

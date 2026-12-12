@@ -4,4 +4,4 @@ rowan = NPC("Rowan", "knight", [15, 8], "Keep the peace at the fair, traveller. 
 bram = NPC("Bram", "monk", [9, 8], "The fair opens at dusk. Bring coins, not trouble.")
 chest = Chest([13, 9], "green_wand", 1)
 purse = Pickup([15, 9], "coin", 5)
-key = Pickup([11, 11], "key", 1)
+key = Pickup([11, 9], "key", 1)
