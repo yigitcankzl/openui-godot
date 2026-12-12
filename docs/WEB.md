@@ -2,8 +2,29 @@
 
 The launcher, the three demos and the Playground run in the browser: Godot 4.7 Web export, Compatibility renderer (WebGL 2),
 single-threaded, so no `SharedArrayBuffer` and no special headers. Any static host works. The build holds no key:
-with no proxy configured it replays recorded model answers through the same streaming parser and renderer.
-Setting `window.OPENUI_WEB_PROXY` to a proxy URL (see the Worker section below) switches to live answers.
+with no proxy configured it runs in [replay mode](#replay-mode) and plays recorded answers through the same
+streaming parser and renderer. Setting `window.OPENUI_WEB_PROXY` to a proxy URL (see the Worker section below)
+switches to live answers and brings back the free-text prompts.
+
+## Replay mode
+
+Whenever no live model is configured (desktop: no key in `.env` or the environment; web: no
+`window.OPENUI_WEB_PROXY`), the demos never offer a free-text prompt, because no model could answer it.
+Each one lists the prompts it has answers for instead, worded exactly as they were recorded, each with a source
+tag, and plays the picked one through the real streaming parser and renderer:
+
+| Demo | Plays on open | Choices (keys 1-9, click) |
+|------|---------------|---------------------------|
+| The Storyteller's Table | the recorded opening (beat 1) | **T** lists the recorded requests: the newest take of each distinct free prompt in `examples/adventure/recordings/live/` (8, tagged `recorded · qwen3-next-80b-instruct · <date>`). **R** replays, **N** plays the next. |
+| Brom's Shop | Mara's quest board and Brom's 3D counter | **E** next to an NPC opens the question list: Mara's three recorded questions (`recorded · 2026-12-09`, `tools/record_tavern.gd`) and the rumor board, and Brom's 3D wares and their gold patch, which are `hand-authored`. |
+| Panels & 2D | the blacksmith shop | three cards with the full recorded prompts from `tools/record_stream.gd` (`recorded · 2026-12-09`). |
+
+The 9 Dec recorders did not log the model name, so those tags carry only the date. Every demo has Replay, Next
+and a 1×/2×/4× speed toggle, and a small note in its own HUD style: "Replay mode — recorded answers, no model
+calls. Add a key (desktop .env) or a proxy (web) for live." The Playground is unchanged: pasting is the visitor's
+own input, not a model call. `examples/launcher/demo_mode.gd` decides the mode and holds the shared helpers;
+`examples/launcher/replay_choices.gd` is the card list. `tests/replay_mode_smoke.gd` checks both modes (live with a
+fake configuration that is never called), and `tools/shoot_replay_mode.gd` shoots every demo in replay mode.
 
 ## Build
 
@@ -36,11 +57,13 @@ PLAYWRIGHT_DIR=/path/to/node_modules node tools/web_test.mjs /tmp/web-shots 8765
 ```
 
 `tools/web_test.mjs` drives one muted headless Chromium (real GPU through ANGLE/EGL; `GPU=swiftshader` for
-software GL) through the launcher, the adventure (recorded opening, a free prompt that replays a recorded live
-answer, `Y` three times, right-click on a part for the inspector), Brom's shop and Panels & 2D (the sales
-recording), writes ten screenshots and prints engine-ready/first-frame times and any console errors.
-`MOCK_PROXY=1` serves a recorded adventure answer from a local SSE endpoint and points `OPENUI_WEB_PROXY` at it,
-which exercises the live (proxy) path instead of replay.
+software GL) through the launcher, the adventure (recorded opening, **T** for the recorded requests, **6** for
+the merchant answer, `Y` three times, right-click on a part for the inspector), Brom's shop (board and counter
+play on open) and Panels & 2D (the prompt cards, **3** for the sales recording), writes twelve screenshots and
+prints engine-ready/first-frame times and any console errors. `MOCK_PROXY=1` serves a recorded adventure answer
+from a local SSE endpoint and points `OPENUI_WEB_PROXY` at it: live mode, so **T** opens the free prompt, which
+goes through the proxy path. In a shell that sourced `tools/env.sh` (which moves `XDG_CACHE_HOME`), point
+Playwright at its browsers with `PLAYWRIGHT_BROWSERS_PATH=~/.cache/ms-playwright`.
 
 ## Playground
 
@@ -110,12 +133,12 @@ serves): 12.3 s, against 17.1 s for the 55 MB pack. On a real connection the dow
 | State | Result |
 |-------|--------|
 | Launcher | Renders with the paper fonts and theme thumbnails; keys 1-4 open the adventure, the Playground, the shop and the panels; Esc twice comes back. |
-| Adventure opening | The recorded live opening (qwen3-next-80b-instruct) streams; chip `REPLAY · <model> · <date>`. |
-| Free prompt (T) | Replays the closest recorded live answer at its recorded chunk timing, same chip. |
+| Adventure opening | The recorded live opening (qwen3-next-80b-instruct) streams; chip `REPLAY · <model> · <date>`, replay-mode note under the theme chip. |
+| Recorded requests (T) | Lists the eight recorded requests with model and date; a key or click replays that answer at its recorded chunk timing, same chip. With a proxy, T is the free prompt. |
 | `Y` theme cycle | Paper → sci-fi → dungeon → paper, the program carried across. |
 | Part inspector | Right-click (or Tab) on a part opens it with the statement, properties and model picker. |
-| Brom's shop | Intro card says `offline demo answers`; the room and NPCs render. |
-| Panels & 2D | Blacksmith recording on open; typing "sales" streams the KPI cards, bar chart and table. |
+| Brom's shop | Intro card explains replay mode; the room and NPCs render, Mara's board and Brom's counter play on open, **E** lists each NPC's recorded or hand-authored questions. |
+| Panels & 2D | Blacksmith recording on open under three recorded-prompt cards; **3** streams the KPI cards, bar chart and table. |
 | Playground | Ctrl+V and the Paste button replace the program, Stream and Render instantly work, `Y` cycles panel and world themes, the 3D table loads on the first world program. See [Playground](#playground). |
 
 No console errors or failed requests during the walk-through, and no key prompt (`web_test.mjs` and
@@ -186,7 +209,7 @@ request size and rate-limits per IP. It is not deployed by this repo.
 `ALLOWED_ORIGIN` is a single exact origin; use a second Worker (or edit the code) for a second site, and for
 itch.io use the origin of the game iframe (`https://<id>.hwcdn.net`, check the browser console error).
 The per-isolate rate limit is best effort; for hard limits add a Cloudflare rate-limiting rule on the route.
-If the proxy fails, the board shows the error; reload and clear `OPENUI_WEB_PROXY` to fall back to offline answers.
+If the proxy fails, the board shows the error; reload and clear `OPENUI_WEB_PROXY` to fall back to replay mode.
 
 ## Browser notes
 
@@ -194,7 +217,7 @@ If the proxy fails, the board shows the error; reload and clear `OPENUI_WEB_PROX
   (`Nav`, `content_scale_mode = canvas_items`, aspect `expand`), so a 1080p window or a 2x Retina
   canvas shows the same layout at a readable size instead of one physical pixel per unit; 3D still
   renders at the canvas's full resolution. Desktop keeps its native-pixel layout.
-- Esc first closes what is open (the part inspector, the free prompt, a talk panel), then returns to the
+- Esc first closes what is open (the part inspector, the free prompt or the recorded requests, a talk panel), then returns to the
   launcher; in a text field it lets go of the field and returns.
 
 - Mouse look needs pointer lock, which browsers only grant after a click. Esc releases the mouse (browser

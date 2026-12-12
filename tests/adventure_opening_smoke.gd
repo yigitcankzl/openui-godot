@@ -32,7 +32,7 @@ func _run() -> void:
 		_check_cards_fill(scene, theme_id)
 	var hint_text := ""
 	for label in scene._hint_labels: hint_text += label.text + " "
-	_check(hint_text.contains("Pick a road") and hint_text.contains("switch theme") and hint_text.contains("ask the storyteller"), "hint text: " + hint_text)
+	_check(hint_text.contains("Pick a road") and hint_text.contains("switch theme") and hint_text.contains("recorded requests"), "hint text: " + hint_text)
 	# the first move ends the opening
 	for key in scene.view._nodes:
 		var node := scene.view.statement_node(str(key))

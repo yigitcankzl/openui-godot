@@ -239,6 +239,7 @@ func _run() -> void:
 	# 11. Tavern integration (replay): rumor branch with Waypoint, weapon compare with prop Highlight, chest loot.
 	var scene := (load("res://examples/tavern_3d/tavern.tscn") as PackedScene).instantiate()
 	scene.force_replay = true
+	scene.autoplay_recordings = false  # these checks ask from an empty board (tests/replay_mode_smoke.gd covers autoplay)
 	root.add_child(scene)
 	for i in 5: await process_frame
 	var game := root.get_node("GameState") as TavernGameState

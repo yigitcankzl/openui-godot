@@ -119,6 +119,13 @@ func is_replay() -> bool:
 	return replay != null
 
 
+## Replay mode: streams one recorded live answer (a .ouirec) as the answer to the exact prompt
+## it was recorded with.
+func play_recording(path: String) -> bool:
+	if replay == null or not _load_replay(path): return false
+	return _start_turn(str(current_recording_metadata.get("prompt", "")))
+
+
 func _register_tools() -> void:
 	session.register_tool("state", func(_args: Dictionary) -> Variant: return state.snapshot())
 	session.register_tool("travel", func(args: Dictionary) -> Variant: return state.travel(str(args.get("node", ""))))
