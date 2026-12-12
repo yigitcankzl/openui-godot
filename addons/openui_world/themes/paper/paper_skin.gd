@@ -474,7 +474,7 @@ func _build_enemy(props: Dictionary) -> void:
 		_figure_hinge = _paper_model(figure, holder, Transform3D(Basis().scaled(Vector3.ONE * figure_scale), Vector3.ZERO), true)
 		# leaning back a little toward the reader, like a standee: the face shows under a hat or a
 		# hood from the high camera over the book
-		holder.rotation.x = deg_to_rad(float(_knob("model_lean", -12.0)))
+		holder.rotation.x = deg_to_rad(float(_knob("model_lean", -26.0)))
 	elif art != null:
 		_figure_hinge = _figure(art, height, holder)
 	else:
@@ -607,7 +607,13 @@ func _build_item(props: Dictionary) -> void:
 	var ware := _part_model("_visual")
 	if ware != null and _visual_scene("Item", model) != null:
 		var at := part.global_transform.affine_inverse() * ware.global_transform if ware.is_inside_tree() else ware.transform
-		_figure_hinge = _paper_model(ware.duplicate() as Node3D, holder, at)
+		# card wares print larger than the miniature they copy, so the shelf reads
+		# (part_styles.Item.model_scale), but no wider than their mount (max_width)
+		var copy := ware.duplicate() as Node3D
+		var wide := (at.basis * KIT.model_box(copy).size).abs()
+		var grow := minf(float(_knob("model_scale", 1.4)), float(_knob("max_width", 0.44)) / maxf(maxf(wide.x, wide.z), 0.01))
+		at.basis = at.basis.scaled(Vector3.ONE * grow)
+		_figure_hinge = _paper_model(copy, holder, at)
 	elif art != null:
 		# wide wares (a helm, a chest) keep to the mount instead of towering over the counter
 		_figure_hinge = _figure(art, height, holder, float(_knob("max_width", 0.0)))
@@ -646,6 +652,7 @@ func _build_prop(props: Dictionary) -> void:
 	elif _visual_scene("Prop", key) != null and str(shape.get("kind", "")) != "flat":
 		var piece := _visual_scene("Prop", key).instantiate() as Node3D
 		_figure_hinge = _paper_model(piece, holder, Transform3D(Basis().scaled(Vector3.ONE * float(_knob("model_scale", 1.0))), Vector3.ZERO))
+		if key != "bridge": _tufts(_figure_hinge, key, float(shape.get("r", 0.4)) * float(_knob("model_scale", 1.0)))
 	elif art != null:
 		var height := float(shape.get("h", 1.0)) * size_scale
 		if str(shape.get("kind", "")) == "span":
@@ -667,6 +674,35 @@ func _build_prop(props: Dictionary) -> void:
 		_nameplate(text, float(_knob("plate_width", 0.5)), Vector3.ZERO, plate_holder)
 		# a place name standing at the foot slides along the table, never up off it
 		PROP.LABEL_DECLUTTER.register(plate_holder, "side", 1)
+
+
+## Folded paper grass round the foot of a scenery model, so it stands in a place on the page:
+## a few tufts of three green card blades, folded up with the piece and inked like it.
+func _tufts(hinge: Node3D, key: String, radius: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var tufts := Node3D.new()
+	tufts.name = "PaperGrass"
+	var card := StandardMaterial3D.new()
+	card.albedo_color = _knob("grass", Color("6f9a4a"))
+	var count := 5
+	for i in count:
+		var angle := (float(i) + rng.randf_range(0.1, 0.6)) / float(count) * TAU
+		var tuft := Node3D.new()
+		tuft.position = Vector3(cos(angle), 0.0, sin(angle)) * radius * rng.randf_range(0.95, 1.2)
+		tuft.rotation.y = rng.randf() * TAU
+		tufts.add_child(tuft)
+		for b in 3:
+			var blade := MeshInstance3D.new()
+			var prism := PrismMesh.new()
+			prism.size = Vector3(0.09, rng.randf_range(0.2, 0.32), 0.01)
+			blade.mesh = prism
+			blade.material_override = card
+			blade.position = Vector3((b - 1) * 0.05, prism.size.y * 0.5, 0.0)
+			blade.rotation = Vector3(rng.randf_range(-0.2, 0.2), float(b) * 1.0, (b - 1) * 0.35)
+			tuft.add_child(blade)
+	KIT.papercraft(tufts, theme)
+	hinge.add_child(tufts)
 
 
 ## Printed ground round the foot of a standing piece (a hatched shadow, grass, pebbles), so it

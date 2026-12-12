@@ -264,7 +264,13 @@ static func pose_figure(model: Node, phase := 0.0) -> AnimationPlayer:
 
 ## Height above its origin of everything a model draws, in its own units, before it enters the tree.
 static func model_height(model: Node3D) -> float:
-	var top := 0.0
+	return maxf(model_box(model).end.y, 0.0)
+
+
+## Bounds of everything a model draws, in its own units (stray huge meshes, a glow plane, skipped).
+static func model_box(model: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh == null: continue
@@ -275,5 +281,7 @@ static func model_height(model: Node3D) -> float:
 			walk = walk.get_parent()
 		var box := mi.mesh.get_aabb()
 		if box.size.length() > 12.0: continue
-		for i in 8: top = maxf(top, (xform * box.get_endpoint(i)).y)
-	return top
+		box = xform * box
+		out = box if first else out.merge(box)
+		first = false
+	return out
