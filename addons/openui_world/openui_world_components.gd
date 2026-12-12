@@ -484,7 +484,11 @@ class ItemPart extends WorldPart:
 		}
 
 	func _build_model(key: String) -> void:
-		for child in _visual.get_children(): child.queue_free()
+		for child in _visual.get_children():
+			# out of the tree now, so _apply_tint below only tints the new model
+			_visual.remove_child(child)
+			_drop_tints(child)
+			child.queue_free()
 		var resolved: Dictionary
 		if world_theme != null:
 			var themed := world_theme.visual("Item", key)
@@ -556,6 +560,14 @@ class ItemPart extends WorldPart:
 		mark_mat.emission_energy_multiplier = 0.4
 		mark.material_override = mark_mat
 		_visual.add_child(mark)
+
+	## Releases the tinted copies while their mesh instance still exists: a copy freed together
+	## with its instance leaves the renderer a stale material (Compatibility, the web build, logs
+	## 'Parameter "material" is null').
+	func _drop_tints(model: Node) -> void:
+		for mesh in model.find_children("*", "MeshInstance3D", true, false) + ([model] if model is MeshInstance3D else []):
+			var instance := mesh as MeshInstance3D
+			for i in instance.get_surface_override_material_count(): instance.set_surface_override_material(i, null)
 
 	func _apply_tint(value: String) -> void:
 		var tint_color := Color.from_string(value, Color(1, 1, 1, 1))

@@ -22,8 +22,10 @@ The preset (`export_presets.cfg`, "Web") uses the custom shell `web/shell.html` 
 `window.OPENUI_BOOT` timings). `include_filter` adds the non-resource files the demos read at run time
 (`*.oui`, `*.ouirec`, `*.txt`). `exclude_filter` drops tests, tools, docs, the integration/gallery/editor examples,
 the editor plugin, `.env`, the Poly Haven sets no web scene uses (treasure chest, kite shield, chandelier, barrels,
-stool, round table, medieval wood) and the `assets/kaykit_skeletons/*.glb` copies (the world parts load the
-addon's bundled copies through the asset registry).
+stool, round table, medieval wood), the `assets/kaykit_skeletons/*.glb` copies (the world parts load the
+addon's bundled copies through the asset registry), and the addon's copies of the two KayKit character models and
+the four paper fonts (the shop and the asset registry load the `assets/` copies; `OpenUIWorldAssetBundle.resolve_path`
+falls back to them when the addon copy is missing).
 
 ## Serve and test locally
 
@@ -70,19 +72,32 @@ answer streamed in 16-character chunks at 1.3 ms per `push()` with the first nod
 loads the 3D table in about 3.5 s, then streams at about 12 ms per `push()`; a 603-chunk, 1-character stream of the
 broken sample ends with the same 7 statements and 1 error as the instant render; no console errors.
 
-## Sizes and load time (2026-12-11)
+Re-measured after the streaming fix below: a 31-chunk world stream (the recorded merchant answer) at 4.8 ms per
+`push()` (was about 12 ms), a 61-chunk one (skeleton knights) at 9.4 ms; panel streams at 1.3-1.5 ms.
+
+**Where the world stream's time went.** A quick profile on desktop Compatibility (the skeleton-knights answer in
+4-character chunks): the parser took 0.17 ms per push and reconciling the 3D parts about 1.2 ms; the other ~5 ms was
+the hidden X-ray panel (`OpenUIXRay`, attached by the adventure) rebuilding one Control row per source line on
+every streamed chunk and every 0.42 s cursor blink, while nobody could see it. It now builds rows only while it is
+shown, at most once per frame: 6.6 → 1.5 ms per push on desktop. What is left is mostly relayout of the anchor
+groups and scenery around the new parts, which runs on every push and is cheap enough not to throttle.
+
+## Sizes and load time (2026-12-12)
 
 | File | Raw | gzip -9 |
 |------|-----|---------|
 | `index.wasm` | 39.5 MB | 10.1 MB |
-| `index.pck` | 33.7 MB | 32.1 MB (textures and meshes are already compressed) |
+| `index.pck` | 44.2 MB | 39.0 MB (textures and meshes are already compressed) |
 | `index.js` | 0.28 MB | 0.07 MB |
 
-About 73.6 MB on disk and about 42 MB over the wire with gzip. Before the exclude list was tightened the pck was
-74.2 MB (the unused Poly Haven sets alone were 33 MB). The wasm is the stock 4.7 release template; the remaining pck
-weight is the skinned KayKit skeletons and characters (about 10 MB) and the 1k Poly Haven textures the shop uses
-(stored lossless, about 11 MB: `.import` files are not tracked here, so moving them to lossy WebP or VRAM
-compression is a manual import change).
+About 84 MB on disk and about 49 MB over the wire with gzip. On 2026-12-11 the pck was 33.7 MB; the growth is the
+world themes, not the Playground (its own scripts and samples are about 40 KB and it loads nothing the adventure
+does not): the sci-fi theme's CC0 models and baked holograms (`themes/scifi/models/` and `props/`, about 10 MB)
+and the dungeon theme's scenery. Excluding the addon's duplicate character models and fonts (above) took the pck
+from 47.3 to 44.2 MB. Before the exclude list was first tightened the pck was 74.2 MB (the unused Poly Haven sets
+alone were 33 MB). The wasm is the stock 4.7 release template; the rest of the pck is mostly the skinned KayKit
+skeletons and characters (about 10 MB) and the 1k Poly Haven textures the shop uses (stored lossless, about 11 MB:
+`.import` files are not tracked here, so moving them to lossy WebP or VRAM compression is a manual import change).
 
 Local load (127.0.0.1, headless Chromium on the machine's GPU): engine ready and first frame drawn 3.5-4.6 s after
 the page script starts. On a real connection the download dominates.
@@ -100,7 +115,11 @@ the page script starts. On a real connection the download dominates.
 | Panels & 2D | Blacksmith recording on open; typing "sales" streams the KPI cards, bar chart and table. |
 | Playground | Ctrl+V and the Paste button replace the program, Stream and Render instantly work, `Y` cycles panel and world themes, the 3D table loads on the first world program. See [Playground](#playground). |
 
-No console errors or failed requests during the walk-through, and no key prompt.
+No console errors or failed requests during the walk-through, and no key prompt (`web_test.mjs` and
+`web_playground_test.mjs`, 2026-12-12). Until then the adventure walk logged 12 `Parameter "material" is null`
+engine errors when the free prompt started: the shop/loot `Item` part rebuilt its model on every push while its arguments streamed in
+and freed each tinted material copy together with its mesh instance, which leaves Compatibility a stale material.
+The part now releases the copies first (`_drop_tints`).
 
 ## Known differences from desktop Forward+
 
