@@ -153,7 +153,7 @@ In the bundled Live 2D example a recorded model answer streams Intelligent UI's 
 
 - **Click** captures mouse look or activates the focused world part.
 - **E** activates the focused world part.
-- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target (click outside the editor first).
+- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target whenever the code editor does not have the keyboard; the `Y next` hint beside the theme menu is also a button.
 - **T** opens the storyteller prompt.
 - **X** toggles the stream X-ray.
 - **B** opens Brom's shop window, **C** the character sheet and quest log (hand-authored programs, no model call).
