@@ -69,7 +69,7 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(spacer)
-	side.add_child(_label("Recorded model answers replay offline, so no API key is needed. Esc inside a demo comes back here.", BODY, 15, MUTED, true))
+	side.add_child(_label(source_note(OpenUILLMClient.is_configured()), BODY, 16, Color(PAPER, 0.82), true))
 	for i in _buttons.size():
 		var button := _buttons[i]
 		button.focus_neighbor_top = _buttons[(i - 1 + _buttons.size()) % _buttons.size()].get_path()
@@ -77,6 +77,12 @@ func _ready() -> void:
 		button.focus_neighbor_right = _buttons[1 if i == 0 else i].get_path()
 		button.focus_neighbor_left = _buttons[0].get_path()
 	_buttons[0].grab_focus()
+
+
+## Where the answers come from, said plainly on the first screen.
+static func source_note(live: bool) -> String:
+	if live: return "Live: answers stream from the configured model as you ask. Esc inside a demo comes back here."
+	return "Offline: recorded model answers replay through the real streaming renderer, so no API key and no network calls. Esc inside a demo comes back here."
 
 
 ## A dark desk with one warm lamp pool, the way the paper theme lights its book.

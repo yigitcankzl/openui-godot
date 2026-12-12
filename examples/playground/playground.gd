@@ -25,6 +25,7 @@ const VERMILION := Color("d9381e")
 const BLUE_INK := Color("2c4f86")
 const GREEN_INK := Color("2f6b4d")
 const OCHRE := Color("9a5f12")
+const PARCHMENT_PAGE := Color("efe2c2")
 
 const ADVENTURE := "res://examples/adventure/adventure.tscn"
 const SAMPLES := [
@@ -263,6 +264,9 @@ func _load_world() -> void:
 	world_view = world_scene.get("view") as OpenUIWorldView
 	world_view.theme_switcher_enabled = false
 	world_viewport.add_child(world_scene)
+	# keys and the crosshair never reach this table: no "[E] Buy ..." prompts over the parts
+	var interactor := world_view.get("interactor") as Node
+	if interactor != null: interactor.process_mode = Node.PROCESS_MODE_DISABLED
 	for layer_name in ["MinimalHUD", "FreePromptLayer", "OpeningHint"]:
 		var layer := world_scene.get_node_or_null(layer_name) as CanvasLayer
 		if layer != null: layer.visible = false
@@ -404,7 +408,7 @@ func _process(delta: float) -> void:
 		_report(result, "Streamed %d chunks in %.1f s · %.2f ms per push" % [_chunks.size(), seconds, _push_us / 1000.0 / maxf(1.0, _chunks.size())])
 	else:
 		var live: Dictionary = view.last_result
-		stats_line.text = "%d / %d chunks · %d statements so far · %d nodes" % [_chunk_index, _chunks.size(), (live.get("statements", []) as Array).size(), view.rendered_node_count()]
+		stats_line.text = "%d / %d chunks · %s so far · %s" % [_chunk_index, _chunks.size(), count_of((live.get("statements", []) as Array).size(), "statement"), count_of(view.rendered_node_count(), "node")]
 
 
 ## Splits text into stream chunks: `size` characters, or one line (-1), or one statement (-2:
@@ -458,10 +462,15 @@ func _report(result: Dictionary, headline: String) -> void:
 	errors_list.visible = errors_list.item_count > 0
 	var first := "first node %.0f ms" % _first_node_ms if _first_node_ms >= 0.0 else "no node yet"
 	if _first_node_chars > 0: first += " (after %d chars)" % _first_node_chars
-	stats_line.text = "%d statements · %d errors · %d warnings · %d nodes · %s" % [statements, errors, warnings, view.rendered_node_count(), first]
+	stats_line.text = "%s · %s · %s · %s · %s" % [count_of(statements, "statement"), count_of(errors, "error"), count_of(warnings, "warning"), count_of(view.rendered_node_count(), "node"), first]
 	_set_status(headline)
 	_publish({"statements": statements, "errors": errors, "warnings": warnings, "nodes": view.rendered_node_count(),
 		"first_node_ms": _first_node_ms, "first_node_chars": _first_node_chars, "headline": headline})
+
+
+## "1 error", "2 errors".
+static func count_of(count: int, noun: String) -> String:
+	return "%d %s%s" % [count, noun, "" if count == 1 else "s"]
 
 
 ## Web: mirrors what the page shows into window.OPENUI_PLAYGROUND.state (read by the browser test).
@@ -557,7 +566,8 @@ func _apply_panel_theme() -> void:
 		panel_view.restyle()
 	else:
 		panel_view.set_theme_preset(str(entry.id))
-		backdrop.color = OpenUITheme.preset(str(entry.id)).background
+		# Parchment writes dark ink straight onto the page (headers, captions), so it needs a light page.
+		backdrop.color = PARCHMENT_PAGE if str(entry.id) == "parchment" else OpenUITheme.preset(str(entry.id)).background
 	panel_margin.add_theme_constant_override("margin_left", int(pad.position.x))
 	panel_margin.add_theme_constant_override("margin_top", int(pad.position.y))
 	panel_margin.add_theme_constant_override("margin_right", int(pad.size.x))

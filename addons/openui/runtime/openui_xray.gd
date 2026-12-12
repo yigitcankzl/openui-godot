@@ -37,6 +37,8 @@ var _blink := true
 var _blink_timer := 0.0
 var _flash_timer: Timer
 var _panel_on_right := false
+## Pixels kept free under the panel (a host with a bottom bar of its own, like a talk box); 0 = default height.
+var bottom_reserve := 0.0
 var _flash_until: Dictionary = {}
 var _sync_queued := false
 ## The [X] hint chip is debug UI: hidden until X-ray is toggled, unless this is set or `-- debug` / OPENUI_DEBUG is present.
@@ -157,6 +159,9 @@ func _build_ui() -> void:
 	_panel.offset_top = 164
 	_panel.offset_right = PANEL_WIDTH
 	_panel.offset_bottom = -12
+	if bottom_reserve > 0.0:
+		_panel.anchor_bottom = 1.0
+		_panel.offset_bottom = -bottom_reserve
 	_panel.grow_vertical = Control.GROW_DIRECTION_END
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()

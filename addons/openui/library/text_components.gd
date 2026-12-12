@@ -48,7 +48,7 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 		badge.icon.texture = load(icon_path) as Texture2D if not icon_name.is_empty() and ResourceLoader.exists(icon_path) else null
 		badge.icon.visible = badge.icon.texture != null
 		badge.add_theme_stylebox_override("panel", palette.badge_box(badge_color)); badge.label.add_theme_color_override("font_color", palette.badge_ink(badge_color))
-		if palette.bold_font != null: badge.label.add_theme_font_override("font", palette.bold_font)
+		OpenUITheme.set_face(badge.label, palette.bold_font)
 		return
 	if control is LinkButton:
 		(control as LinkButton).text = text
@@ -71,7 +71,7 @@ static func update(control: Control, type_name: String, props: Dictionary, palet
 		styled.line_through = bool(props.get("lineThrough", false)); var max_lines := int(props.get("maxLines")) if props.get("maxLines") != null else 0; styled.max_lines_visible = max_lines if max_lines > 0 else -1; styled.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # maxLines 0 would hide every line
 	if type_name == "Title":
 		control.add_theme_color_override("font_color", palette.title_color if palette.title_color.a > 0.0 else palette.faint if palette.preset_name == "tavern_board" else palette.ink)
-		if palette.display_font != null: control.add_theme_font_override("font", palette.display_font)
+		OpenUITheme.set_face(control, palette.display_font)
 
 
 static func _set_label_text(label: Label, value: String, animate: bool) -> void:

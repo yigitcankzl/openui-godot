@@ -561,6 +561,10 @@ class ItemPart extends WorldPart:
 		mark.material_override = mark_mat
 		_visual.add_child(mark)
 
+	func _notification(what: int) -> void:
+		# leaving for good (a new answer replaced the shop): release the tinted copies first too
+		if what == NOTIFICATION_PREDELETE and is_instance_valid(_visual): _drop_tints(_visual)
+
 	## Releases the tinted copies while their mesh instance still exists: a copy freed together
 	## with its instance leaves the renderer a stale material (Compatibility, the web build, logs
 	## 'Parameter "material" is null').

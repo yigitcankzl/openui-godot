@@ -13,3 +13,10 @@ video/
 tests/evals/out/
 dist/
 baked/
+# Lossy (WebP) import settings for the large 3D textures the web build ships: tracked so every
+# checkout exports the same, smaller pack (docs/WEB.md, "Sizes").
+!assets/polyhaven/medieval_wall_01/textures/*.jpg.import
+!assets/polyhaven/oak_wood_planks/textures/*.jpg.import
+!assets/polyhaven/standing_chalkboard_01/textures/*.jpg.import
+!addons/openui_world/themes/scifi/models/*.jpg.import
+!addons/openui_world/themes/paper/textures/*.jpg.import
