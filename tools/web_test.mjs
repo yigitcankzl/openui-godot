@@ -80,13 +80,13 @@ await shot("web-7-inspector");
 await page.keyboard.press("Tab"); await sleep(300);
 
 await back();
-await page.keyboard.press("2"); await sleep(9000);
+await page.keyboard.press("3"); await sleep(9000);
 await page.mouse.click(640, 360); await sleep(2500);
 await shot("web-8-shop");
 
 // Panels & 2D: the blacksmith recording plays on open, then ask for the sales summary.
 await back();
-await page.keyboard.press("3"); await sleep(6000);
+await page.keyboard.press("4"); await sleep(6000);
 await page.mouse.click(500, 680); await sleep(300);
 await page.keyboard.type("a sales summary with a chart and a table", { delay: 20 });
 await page.keyboard.press("Enter");

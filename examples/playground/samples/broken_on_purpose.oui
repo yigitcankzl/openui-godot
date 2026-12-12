@@ -1,0 +1,7 @@
+root = Stack([title, note, ghost, form, chart])
+title = TextContent("Broken on purpose", "large-heavy")
+note = Callout("warning", "What is wrong here", "Calout is a typo, missingButton is never defined, and the chart is cut off mid-call like a truncated stream. Everything else still renders.")
+ghost = Calout("info", "Typo", "Calout is not a component")
+form = Form("signup", btns, [FormControl("Email", Input("email", "you@example.com", "email"))])
+btns = Buttons([Button("Sign up", @ToAssistant("Sign up"), "primary"), missingButton])
+chart = BarChart(["Mon", "Tue", "Wed"], [Series("Runs", [3, 5, 4
