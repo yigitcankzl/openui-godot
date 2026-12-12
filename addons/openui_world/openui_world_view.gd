@@ -40,6 +40,14 @@ const SHOWCASE_THEMES := ["paper", "scifi", "dungeon"]
 ## hold, then glides there over GLIDE_TIME (see _glide_moved_parts).
 const GLIDE_HOLD := 0.3
 const GLIDE_TIME := 0.5
+## Half width and half depth (anchor units) of one figure slot and of the dice tray, reserved
+## for a fight before its parts arrive (see _scenery_zones).
+const FIGURE_ZONE := Vector2(0.55, 0.55)
+const DICE_TRAY_ZONE := Vector2(0.6, 0.38)
+const FIGURE_ZONE_SLOTS := 3
+const FIGURE_SLOT_META := "openui_figure_slot"
+## How far behind the front pair (in figure spacings) the back rank of a fight stands.
+const FIGURE_BACK_RANK := 0.6
 const GLIDE_TARGET_META := "openui_glide_target"
 const GLIDE_AT_META := "openui_glide_at"
 const GLIDE_PENDING_META := "openui_glide_pending"
@@ -888,21 +896,58 @@ func _layout_anchor_groups() -> void:
 		if anchor == null or not is_instance_valid(anchor): continue
 		var parts: Array = groups[anchor_name]
 		if anchor_name == "card_row": _layout_row(anchor, parts, 0.46, 1.45)
-		elif anchor_name == "enemy_floor":
-			# Miniature-scale anchors (scale < 1) pack figures proportionally closer.
-			var figure_scale := clampf(anchor.global_basis.get_scale().x, 0.1, 1.0)
-			_layout_row(anchor, parts, 0.9 * figure_scale, 1.8 if figure_scale >= 1.0 else 1.45)
+		elif anchor_name == "enemy_floor": _layout_figures(anchor, parts)
 		elif anchor_name == "counter": _layout_arc(anchor, parts, 0.52, 0.08)
 		elif anchor_name == "loot_spot": _layout_loot(anchor, parts)
 	# Scenery goes last: it is laid out around wherever the other parts ended up.
 	if not scenery.is_empty():
 		var stage := _anchors.get("scenery") as Node3D
 		if stage == null or not is_instance_valid(stage): stage = _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
-		if stage != null and is_instance_valid(stage): SCENERY_LAYOUT.layout(stage, scenery, others)
+		if stage != null and is_instance_valid(stage): SCENERY_LAYOUT.layout(stage, scenery, others, _scenery_zones(others))
 
 
-## While an answer streams in, a part already on the table that the layout moves (a second figure
-## joins the row, scenery makes room for a newcomer) does not jump: it stays where it is drawn
+## The table zones a fight fills, handed to the scenery layout before the figures and the dice
+## arrive, so scenery placed early never stands where they land (OpenUISceneryLayout pins a piece
+## once it shows). A fight is a CameraFocus on the enemy floor or a figure on it. The zones: the
+## first FIGURE_ZONE_SLOTS figure slots (see _figure_offset) and the dice tray. An anchor's
+## `openui_zone` meta (Vector2, half width and half depth in its own units) overrides the size;
+## a theme sets a figure's with part_styles.Enemy.zone.
+func _scenery_zones(others: Array) -> Array:
+	var zones: Array = []
+	var fight := false
+	for part in others:
+		var type_name := str((part as Node3D).get_meta("openui_type", ""))
+		var target := str(((part as Node3D).get_meta("openui_props", {}) as Dictionary).get("target", "")).to_lower()
+		if type_name == "Enemy" or (type_name == "CameraFocus" and target == "enemy_floor"): fight = true
+	if not fight: return zones
+	var floor := _anchors.get("enemy_floor") as Node3D
+	if floor != null and is_instance_valid(floor):
+		# a theme whose figures stand narrower or wider says so (part_styles.Enemy.zone)
+		var half: Vector2 = floor.get_meta("openui_zone", theme.style("Enemy", "zone", FIGURE_ZONE) if theme != null else FIGURE_ZONE)
+		# the pair is the action; the back rank is only kept free
+		for i in FIGURE_ZONE_SLOTS:
+			zones.append({"corners": _zone_corners(floor, _figure_offset(floor, i), half), "hero": i < 2, "figure": true})
+	var tray := _anchors.get("dice_tray") as Node3D
+	if tray != null and is_instance_valid(tray):
+		zones.append({"corners": _zone_corners(tray, Vector3.ZERO, tray.get_meta("openui_zone", DICE_TRAY_ZONE))})
+	return zones
+
+
+## World corners of a zone of half size `half` (the anchor's own units) around a spot `offset`
+## metres from the anchor.
+func _zone_corners(anchor: Node3D, offset: Vector3, half: Vector2) -> Array:
+	var basis := anchor.global_basis.orthonormalized()
+	var scale_by := anchor.global_basis.get_scale().x
+	var centre := _anchor_position(anchor, offset)
+	var corners: Array = []
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			corners.append(centre + basis * Vector3(sx * half.x, 0.0, sz * half.y) * scale_by)
+	return corners
+
+
+## While an answer streams in, a part already on the table that the layout moves (a second card
+## joins the row; figures and scenery keep their spots) does not jump: it stays where it is drawn
 ## until the new spot has held for GLIDE_HOLD seconds (a spot the layout takes back at once is
 ## never shown), then glides there over GLIDE_TIME. Outside a stream, and with snap (anchors
 ## re-placed for a theme, a hand placement), parts go straight to their spot.
@@ -959,6 +1004,36 @@ func _stop_glide(part: Node3D) -> void:
 	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
 	for meta in [GLIDE_AT_META, GLIDE_TWEEN_META, GLIDE_PENDING_META]:
 		if part.has_meta(meta): part.remove_meta(meta)
+
+
+## Figures keep the slot they arrived in: a newcomer takes the lowest free one (_figure_offset:
+## a pair side by side on the anchor, then a back rank behind them), so a figure joining the
+## fight, or one of the last answer's leaving, never shifts the others.
+func _layout_figures(anchor: Node3D, parts: Array) -> void:
+	var taken := {}
+	for part in parts:
+		if (part as Node3D).has_meta(FIGURE_SLOT_META): taken[int((part as Node3D).get_meta(FIGURE_SLOT_META))] = true
+	for part in parts:
+		var node := part as Node3D
+		if not node.has_meta(FIGURE_SLOT_META):
+			var free := 0
+			while taken.has(free): free += 1
+			taken[free] = true
+			node.set_meta(FIGURE_SLOT_META, free)
+		node.global_position = _anchor_position(anchor, _figure_offset(anchor, int(node.get_meta(FIGURE_SLOT_META))))
+
+
+## Where figure slot i stands from the enemy floor anchor (metres): the first two side by side
+## either side of it, the rest in a rank behind them (behind the gap, then outward).
+## Miniature-scale anchors (scale < 1) pack figures proportionally closer.
+func _figure_offset(anchor: Node3D, i: int) -> Vector3:
+	var figure_scale := clampf(anchor.global_basis.get_scale().x, 0.1, 1.0)
+	var minimum_width := 0.9 * figure_scale
+	var spacing := maxf(minimum_width, minf(1.1, minimum_width * (1.8 if figure_scale >= 1.0 else 1.45)))
+	if i < 2: return Vector3(spacing * (-0.5 if i == 0 else 0.5), 0.0, 0.0)
+	var j := i - 2
+	var across := float((j + 1) / 2) * (-1.0 if j % 2 == 1 else 1.0)
+	return Vector3(across * spacing, 0.0, -FIGURE_BACK_RANK * spacing)
 
 
 func _layout_row(anchor: Node3D, parts: Array, minimum_width: float, fill_ratio: float) -> void:
