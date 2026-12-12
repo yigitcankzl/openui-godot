@@ -1,0 +1,12 @@
+{
+  "name": "openui-demo-v10",
+  "private": true,
+  "description": "Remotion composition for the v10 demo video (tools/record_demo_v10.sh installs and renders it outside the repo)",
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "geist": "1.10.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  }
+}

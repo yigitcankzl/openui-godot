@@ -1,9 +1,12 @@
 # Demo video
 
-`video/demo-v10b.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10b.mp4` (12 s) are the current cut, made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film, in its own palette: a deep navy backdrop with a drifting dot grid, a soft Godot-blue (#478cbf) glow and light text; one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
+`video/demo-v11-final.mp4` (64 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v11-final.mp4` (12 s) are the current cut, made by `tools/record_demo_v11.sh` and the Remotion composition in `tools/demo_v11/`. v11 keeps the v10 look and the v10c music and re-cuts the story after a judge review: the pitch and both names in the first five seconds, a longer settled sci-fi world, a Playground beat with the upstream default library, shorter integrations with their OpenUI Lang beside them, a legible scene tree and numbers on the end card. The footage is recorded on the papercraft paper theme, the hologram sci-fi theme and the calm build and Y switch (in-place reskin with a 0.42 s cross-fade). The first v11 render (`demo-v11.mp4`) was a draft on the earlier art. Every game shot is a native 1920x1080 replay render. No model is called. `video/` is gitignored; the tools are the source of truth.
+
+`video/demo-v10c.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10c.mp4` (12 s) were the previous cut (v10c is the v10b picture, stream-copied, with a new game-trailer music track), made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film, in its own palette: a deep navy backdrop with a drifting dot grid, a soft Godot-blue (#478cbf) glow and light text; one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
 
 ```bash
-tools/record_demo_v10.sh                         # v10b: footage, Remotion install (npm, outside the repo), render, music, mix
+tools/record_demo_v11.sh                         # v11 final: footage (adds the Playground take), Remotion install, render, music, mix
+tools/record_demo_v10.sh                         # v10c: footage, Remotion install (npm, outside the repo), render, music, mix
 STEPS="render mix" tools/record_demo_v10.sh      # re-render the motion over the existing footage in $WORK
 tools/record_demo_v9.sh                          # v9: every step but vo; no network, no key
 VO_DIR=<folder with vo2/> STEPS=vo tools/record_demo_v9.sh   # drop the voice-over in (vo2/<key>.wav: openai.fm + level.sh)
@@ -15,6 +18,35 @@ tools/record_demo_v6.sh                          # v6 (paper opening, 72 s)
 tools/record_demo_v5.sh                          # v5: re-cut of video/demo-v4.mp4 plus new shots
 tools/record_demo_v4.sh live                     # v4: one real model call
 ```
+
+## demo-v11 shot list
+
+Same type, palette, mascot and motion as v10 (below). `tools/demo_v11/src/timeline.ts` holds the timeline; the music cues (section starts, keycap presses, swipes) are computed from it, so picture and music cannot drift apart.
+
+| Time | Shot | Source |
+|---|---|---|
+| 0:00-0:05.0 | "OpenUI Lang → native Godot nodes" over one floating card: the same scene settled in dungeon (1.5 s), paper (1.7 s) and sci-fi (1.8 s), cross-blurred. | `part=worlds`, 1x: `y_paper` - 1.6 s, `y_paper` + 0.7 s, `y_scifi` + 0.7 s (each theme switch has settled by then) |
+| 0:04.9-0:07.9 | A "PLAYER" tag over the pill; the v7 request is typed in 2.0 s; Enter. | composition; the text is `PROMPT_V7` from `tools/demo_v7.gd` |
+| 0:07.9-0:17.3 | The pill grows into the game window; the dungeon builds as the recorded live answer streams in. Label: "replay of a live answer · qwen3-next-80b-instruct · 2.2×". | take from Ask + 0.15 s to 1.5 s after `stream_done`, at **2.2x** (printed under the card) |
+| 0:17.3-0:26.7 | "Same answer. Any world.": `Y` dungeon → paper → sci-fi; each world holds at least 1.5 s settled (dungeon 1.6 s, paper 3.5 s, sci-fi 2.8 s). | `part=worlds`, 1x, from `y_paper` - 1.6 s |
+| 0:26.7-0:32.8 | "Menus too.": `B` opens Brom's Stall, Buy, `Y`. The card opens just after B, as the stall streams in (no empty table). | `part=menus`, 1x, from `shop` + 0.45 s |
+| 0:32.8-0:41.5 | "Any OpenUI answer.": the Playground streams the upstream default-library KPI and product cards (@openuidev/react-ui, MIT) into native Controls at its default 16 characters, 60 chunks/s; `Y` three times (Dark → Parchment → Paper card → Sci-fi glass). Corner tag "82/82 default library". | `tools/demo_v11_playground.gd`, 1x, from Stream - 0.6 s |
+| 0:41.5-0:49.5 | "Drops into your game.": City Builder (Build, -$60), TPS demo (Rapid Coil, 30 → 45), Open RPG (Ruby Wand, 20 → 17 coins), 2.4 s each, each with a floating excerpt of its program (`city_advisor.oui`, `upgrade_faster.oui`, `smith_shop.oui`; "…" marks cut text). Labels say "recorded replay · 2×". | `record_integration_clips.sh` at 1920x1080, **2x**, from 1.4 / 1.2 / 1.4 s |
+| 0:49.5-0:57.2 | "Every part is a Godot node.": the part inspector (3.5 s), then the baked scene in the Godot editor (3.8 s), zoomed on the scene tree so its rows read at about 20 px. | take from `model_swapped` - 1.6 s; editor capture from 0.4 s, shown at about 1.5x of its native size |
+| 0:57.2-0:59.5 | "Text in. World out." | composition |
+| 0:59.5-1:03.8 | The d20, "OpenUI for Godot", the repo URL, "71/71 conformance · 82/82 default library · 1 MB core addon" (README), @openuidev. | composition |
+
+### What is sped up, cut or hand-authored
+
+- The build is shown at 2.2x and the three integrations at 2x (both printed under the cards); everything else is 1x.
+- The cold open cuts between three moments of one recording (each world after its switch has settled); the worlds beat shows the switches themselves.
+- The menus are a hand-authored program; the integration snippets are excerpts (marked) of the programs the games stream.
+- The editor shot is enlarged past 1:1 (about 1.5x) so the scene tree is legible.
+- The integration clips are recorded without `SYNC`: each game clone runs the core addon it was last synced with; they draw panels only, no world theme.
+
+### X clip (12 s)
+
+"OpenUI Lang → native Godot nodes" over dungeon → sci-fi (2.2 s) → the dungeon building at **3x** → "Drops into your game." with the city builder and its program excerpt → the d20 logo with the numbers.
 
 ## demo-v10 shot list
 
@@ -45,7 +77,7 @@ Timings follow the reference film, measured frame by frame at 10-30 fps: words r
 
 ### Sound
 
-Music only, as in the reference: `tools/make_music_bed.py ... warm` (C major, 92 BPM, generated), at -16 LUFS. A voice-over can be laid in later.
+Music only. v10c: `tools/make_music_bed.py out.wav <seconds> game <sections> <accents> <whooshes>`, an upbeat game-trailer track generated with numpy/scipy (no samples, no downloads): 124 BPM, A minor (Am-F-C-G), four-on-the-floor kick, clap on 2 and 4, hats, a pumping bass, offbeat saw stabs, a square-wave lead hook and chip arps, kick sidechain ducking, a noise-IR reverb and a soft clipper. The cue list in `record_demo_v10.sh` follows the cuts: a riser into every beat, a 0.4 s hard stop right before "Drops into your game." (33.0 s) and before the logo (59.0 s), an impact on each, a stab and clap on every keycap press (19.2, 24.4, 27.0, 30.5 s) and a whoosh on every game swipe (38.7, 43.9, 53.6 s). The mix sets -14.5 LUFS with a limiter (measured -14.6 LUFS, peak -1.5 dBFS; X clip -14.8 LUFS). v10b used the calm `warm` mode (C major, 92 BPM) at -16 LUFS. A voice-over can be laid in later.
 
 ### X clip (12 s)
 
