@@ -434,7 +434,8 @@ func _style_label(label: Label) -> void:
 	# titles and lines, a ticket stub for the small counters, a tab for the speaker's name.
 	var over_scene := label.get_parent() is CanvasLayer or label.get_parent().get_class() == "Control"
 	if not over_scene or label.text.strip_edges().length() <= 1: return
-	var speaker := size <= 22 and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER
+	# a spoken line stepped down to fit a narrow view (_fit_one_line) is still a line, not a name
+	var speaker := size <= 22 and label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and not label.has_meta("paper_one_line")
 	if speaker:
 		_set_override(label, "color", "font_color", KIT.color(theme, "accent", KIT.VERMILION))
 		_set_override(label, "font", "font", KIT.font(theme, false))
@@ -501,6 +502,7 @@ func _speaker_tab(label: Label) -> void:
 ## A spoken line stays on one line: when the strip narrows (the part inspector opens beside
 ## it) the lettering steps down a few sizes instead of wrapping.
 func _fit_one_line(label: Label) -> void:
+	label.set_meta("paper_one_line", true)
 	var id := label.get_instance_id()
 	if not _overrides.has(id) or not (_overrides[id] as Dictionary).has("size:font_size"):
 		_set_override(label, "size", "font_size", label.get_theme_font_size("font_size"))
