@@ -130,6 +130,7 @@ if ((blank)); then
 		record blank_project PASS $((SECONDS - start)) "packaged addons run in a blank project (core alone, core + world)"
 	else
 		record blank_project FAIL $((SECONDS - start)) "$(tail -1 <<< "$out" | cut -c1-90)"
+		tail -40 <<< "$out" >&2  # the verifier's own error lines; its log folder is gone with the CI runner
 	fi
 fi
 
