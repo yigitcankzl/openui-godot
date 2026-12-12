@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Records the demo video v10: video/demo-v10.mp4 (about 63 s, 1920x1080 30 fps, H.264 + AAC) and
-# video/x-clip-v10.mp4 (12 s). v10 tells the v9 story in the grammar of a calm product film: warm
-# paper background, one thing on screen at a time, words that resolve out of a blur, the request
+# Records the demo video v10b: video/demo-v10b.mp4 (about 63 s, 1920x1080 30 fps, H.264 + AAC) and
+# video/x-clip-v10b.mp4 (12 s). v10 tells the v9 story in the grammar of a calm product film: deep
+# navy background with a Godot-blue glow, one thing on screen, words that resolve out of a blur, the request
 # typed in a floating pill that grows into the game window, spring entrances, slow camera pushes
 # and cross-blurs instead of cuts. Music only; no captions. docs/VIDEO.md (v10) has the shot list.
 #
@@ -21,7 +21,7 @@
 #   render    remotion render: demo and xclip (headless Chromium renders frames offline; nothing
 #             is played on the speakers)
 #   music     tools/make_music_bed.py ... warm (C major, 92 BPM)
-#   mix       the bed under the picture at -16 LUFS -> demo-v10.mp4, x-clip-v10.mp4
+#   mix       the bed under the picture at -16 LUFS -> demo-v10b.mp4, x-clip-v10b.mp4
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/env.sh
@@ -105,7 +105,7 @@ fi
 
 if step mix; then
 	echo "== mix"
-	for pair in "demo demo-v10" "xclip x-clip-v10"; do
+	for pair in "demo demo-v10b" "xclip x-clip-v10b"; do
 		set -- $pair
 		D="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$WORK/$1.mp4")"
 		"${LIMIT[@]}" ffmpeg -v error -y -i "$WORK/$1.mp4" -i "$WORK/bed.wav" -filter_complex "

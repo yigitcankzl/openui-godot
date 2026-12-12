@@ -1,9 +1,9 @@
 # Demo video
 
-`video/demo-v10.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10.mp4` (12 s) are the current cut, made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film: a warm paper background with a faint grid, one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
+`video/demo-v10b.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10b.mp4` (12 s) are the current cut, made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film, in its own palette: a deep navy backdrop with a drifting dot grid, a soft Godot-blue (#478cbf) glow and light text; one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
 
 ```bash
-tools/record_demo_v10.sh                         # v10: footage, Remotion install (npm, outside the repo), render, music, mix
+tools/record_demo_v10.sh                         # v10b: footage, Remotion install (npm, outside the repo), render, music, mix
 STEPS="render mix" tools/record_demo_v10.sh      # re-render the motion over the existing footage in $WORK
 tools/record_demo_v9.sh                          # v9: every step but vo; no network, no key
 VO_DIR=<folder with vo2/> STEPS=vo tools/record_demo_v9.sh   # drop the voice-over in (vo2/<key>.wav: openai.fm + level.sh)
@@ -18,7 +18,7 @@ tools/record_demo_v4.sh live                     # v4: one real model call
 
 ## demo-v10 shot list
 
-Type is Geist and Geist Mono (OFL, from the `geist` npm package). The mascot is a d20 drawn for the film. Small mono labels under the cards name what each card shows and say when it is a replay; the game footage keeps its own chips.
+Type is Geist and Geist Mono (OFL, from the `geist` npm package). The mascot is a d20 drawn for the film in Godot blue. Cards carry black depth shadows plus a faint blue rim so they lift off the dark backdrop. (The first v10 cut, `demo-v10.mp4`, used a warm cream palette; it read too close to the reference film and was replaced.) Small mono labels under the cards name what each card shows and say when it is a replay; the game footage keeps its own chips.
 
 | Time | Shot | Source |
 |---|---|---|
@@ -41,7 +41,7 @@ Type is Geist and Geist Mono (OFL, from the `geist` npm package). The mascot is 
 
 ### Motion
 
-Timings follow the reference film, measured frame by frame at 10-30 fps: words resolve from an 18 px blur in 11 frames, 3 frames apart, and leave last word first; cards enter on a spring (damping 13) with a 14 px blur; beats meet in a 6-8 frame cross-blur; game cards swipe 38% sideways under a 60 px horizontal blur (an SVG filter) in about 0.3 s; the grid drifts and breathes slower than the cards (parallax). Remotion renders the frames offline in headless Chromium (`--muted`); nothing is played on the speakers.
+Timings follow the reference film, measured frame by frame at 10-30 fps: words resolve from an 18 px blur in 11 frames, 3 frames apart, and leave last word first; cards enter on a spring (damping 13) with a 14 px blur; beats meet in a 6-8 frame cross-blur; game cards swipe 38% sideways under a 60 px horizontal blur (an SVG filter) in about 0.3 s; the dot grid drifts and breathes slower than the cards (parallax). Remotion renders the frames offline in headless Chromium (`--muted`); nothing is played on the speakers.
 
 ### Sound
 
