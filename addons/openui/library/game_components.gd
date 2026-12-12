@@ -227,7 +227,7 @@ class CardControl:
 		stamp.visible = true
 		stamp.add_theme_font_size_override("font_size", palette.font_size(20))
 		stamp.add_theme_color_override("font_color", palette.danger)
-		if palette.display_font != null: stamp.add_theme_font_override("font", palette.display_font)
+		OpenUITheme.set_face(stamp, palette.display_font)
 		stamp.pivot_offset = stamp.size * Vector2(0.8, 0.8)
 		stamp.scale = Vector2.ONE * 2.4
 		stamp.rotation = deg_to_rad(-14.0)
@@ -369,7 +369,7 @@ static func _update_quest(card: CardControl, props: Dictionary, palette: OpenUIT
 	card.add_theme_stylebox_override("panel", note)
 	_set_ink(card.title, title, card, palette)
 	card.title.add_theme_font_size_override("font_size", palette.font_size(19))
-	if palette.display_font != null: card.title.add_theme_font_override("font", palette.display_font)
+	OpenUITheme.set_face(card.title, palette.display_font)
 	card.title.add_theme_color_override("font_color", palette.ink)
 	_set_ink(card.subtitle, ("Posted by %s" % props.get("giver", "")) + ("   -   " + difficulty.to_upper() if not difficulty.is_empty() else ""), card, palette)
 	card.subtitle.add_theme_font_size_override("font_size", palette.font_size(13))
@@ -397,7 +397,7 @@ static func _update_item(card: CardControl, props: Dictionary, palette: OpenUITh
 	var title := str(props.get("name", ""))
 	_set_ink(card.title, title, card, palette)
 	card.title.add_theme_font_size_override("font_size", palette.font_size(18))
-	if palette.display_font != null: card.title.add_theme_font_override("font", palette.display_font)
+	OpenUITheme.set_face(card.title, palette.display_font)
 	card.title.add_theme_color_override("font_color", palette.ink)
 	_set_ink(card.subtitle, str(props.get("stat", "")), card, palette)
 	card.subtitle.visible = not card.subtitle.text.is_empty()
@@ -488,12 +488,11 @@ static func _update_inventory(control: GridControl, props: Dictionary, palette: 
 				badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				badge.anchor_left = 1.0
 				badge.anchor_right = 1.0
-				badge.anchor_top = 1.0
-				badge.anchor_bottom = 1.0
+				# top-right corner: the item name sits along the bottom edge
 				badge.offset_left = -44.0
 				badge.offset_right = -6.0
-				badge.offset_top = -4.0 - palette.font_size(13) * 1.4
-				badge.offset_bottom = -4.0
+				badge.offset_top = 3.0
+				badge.offset_bottom = 3.0 + palette.font_size(13) * 1.4
 				badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				badge.add_theme_font_size_override("font_size", palette.font_size(13))
 				badge.add_theme_color_override("font_color", palette.ink)
@@ -538,7 +537,7 @@ static func _update_dialogue(control: DialogueControl, props: Dictionary, palett
 	control.add_theme_stylebox_override("panel", palette.panel(true))
 	control.speaker.text = str(props.get("speaker", ""))
 	control.speaker.add_theme_font_size_override("font_size", palette.font_size(15))
-	if palette.display_font != null: control.speaker.add_theme_font_override("font", palette.display_font)
+	OpenUITheme.set_face(control.speaker, palette.display_font)
 	control.speaker.add_theme_color_override("font_color", palette.warning.darkened(0.1))
 	_set_ink(control.text, str(props.get("text", "")), null, palette)
 	control.text.add_theme_font_size_override("font_size", palette.font_size(16))

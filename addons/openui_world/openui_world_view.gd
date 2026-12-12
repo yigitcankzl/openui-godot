@@ -1080,6 +1080,7 @@ func _anchor_position(anchor: Node3D, offset: Vector3) -> Vector3:
 
 func _remove_part(part: Node3D) -> void:
 	_appeared.erase(str(part.get_meta("openui_key", "")))
+	part.set_meta("openui_leaving", true)
 	if part.has_method("disappear"): part.call("disappear")
 	else: part.queue_free()
 

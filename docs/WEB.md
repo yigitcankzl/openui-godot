@@ -21,7 +21,8 @@ two audio worklets and icons. `export/` is gitignored.
 The preset (`export_presets.cfg`, "Web") uses the custom shell `web/shell.html` (loading bar, start-up error notice,
 `window.OPENUI_BOOT` timings). `include_filter` adds the non-resource files the demos read at run time
 (`*.oui`, `*.ouirec`, `*.txt`). `exclude_filter` drops tests, tools, docs, the integration/gallery/editor examples,
-the editor plugin, `.env`, the Poly Haven sets no web scene uses (treasure chest, kite shield, chandelier, barrels,
+the editor plugin, `.env`, the git-ignored local output folders (`baked/`, which the bake tests fill with
+large scenes, `video/`, `dist/`), the Poly Haven sets no web scene uses (treasure chest, kite shield, chandelier, barrels,
 stool, round table, medieval wood), the `assets/kaykit_skeletons/*.glb` copies (the world parts load the
 addon's bundled copies through the asset registry), and the addon's copies of the two KayKit character models and
 the four paper fonts (the shop and the asset registry load the `assets/` copies; `OpenUIWorldAssetBundle.resolve_path`
@@ -87,20 +88,22 @@ groups and scenery around the new parts, which runs on every push and is cheap e
 | File | Raw | gzip -9 |
 |------|-----|---------|
 | `index.wasm` | 39.5 MB | 10.1 MB |
-| `index.pck` | 44.2 MB | 39.0 MB (textures and meshes are already compressed) |
+| `index.pck` | 26.0 MB | 22.9 MB (textures and meshes are already compressed) |
 | `index.js` | 0.28 MB | 0.07 MB |
 
-About 84 MB on disk and about 49 MB over the wire with gzip. On 2026-12-11 the pck was 33.7 MB; the growth is the
-world themes, not the Playground (its own scripts and samples are about 40 KB and it loads nothing the adventure
-does not): the sci-fi theme's CC0 models and baked holograms (`themes/scifi/models/` and `props/`, about 10 MB)
-and the dungeon theme's scenery. Excluding the addon's duplicate character models and fonts (above) took the pck
-from 47.3 to 44.2 MB. Before the exclude list was first tightened the pck was 74.2 MB (the unused Poly Haven sets
-alone were 33 MB). The wasm is the stock 4.7 release template; the rest of the pck is mostly the skinned KayKit
-skeletons and characters (about 10 MB) and the 1k Poly Haven textures the shop uses (stored lossless, about 11 MB:
-`.import` files are not tracked here, so moving them to lossy WebP or VRAM compression is a manual import change).
+About 66 MB on disk and about 33 MB over the wire with gzip. Two things took the pck from 44.2 MB (55.4 MB in a
+checkout whose `baked/` folder held bake-test output, which the old filter let in) down to 26.0 MB:
+`baked/`, `video/` and `dist/` are excluded, and the large 3D textures (the Poly Haven sets the shop and dungeon
+use, the sci-fi theme's model textures and the paper theme's textures) import as lossy WebP at quality 0.85
+instead of lossless. Their `.import` files are tracked for that (see `.gitignore`); side-by-side shots on the GPU
+and on SwiftShader show no visible difference at the table's camera distance. On 2026-12-11 the pck was 33.7 MB;
+what came since is the world themes, not the Playground (its scripts and samples are about 40 KB). The wasm is
+the stock 4.7 release template; most of what is left in the pck is the skinned KayKit skeletons and characters
+(about 10 MB, each glb carries the full 95-clip animation set) and the sci-fi models.
 
-Local load (127.0.0.1, headless Chromium on the machine's GPU): engine ready and first frame drawn 3.5-4.6 s after
-the page script starts. On a real connection the download dominates.
+Local load (127.0.0.1, headless Chromium on the machine's GPU): engine ready and first frame drawn 2-4 s after
+the page script starts. Throttled to 50 Mbit/s with the cache off (and no gzip, as `python3 -m http.server`
+serves): 12.3 s, against 17.1 s for the 55 MB pack. On a real connection the download dominates.
 
 ## What works
 
@@ -186,6 +189,13 @@ The per-isolate rate limit is best effort; for hard limits add a Cloudflare rate
 If the proxy fails, the board shows the error; reload and clear `OPENUI_WEB_PROXY` to fall back to offline answers.
 
 ## Browser notes
+
+- The 2D UI is laid out for 1280x720. On the web the root window stretches it from that base
+  (`Nav`, `content_scale_mode = canvas_items`, aspect `expand`), so a 1080p window or a 2x Retina
+  canvas shows the same layout at a readable size instead of one physical pixel per unit; 3D still
+  renders at the canvas's full resolution. Desktop keeps its native-pixel layout.
+- Esc first closes what is open (the part inspector, the free prompt, a talk panel), then returns to the
+  launcher; in a text field it lets go of the field and returns.
 
 - Mouse look needs pointer lock, which browsers only grant after a click. Esc releases the mouse (browser
   behaviour); a second Esc returns to the launcher.

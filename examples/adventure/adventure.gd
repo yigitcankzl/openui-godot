@@ -353,6 +353,12 @@ func _build_free_prompt() -> void:
 	_prompt_input.add_theme_font_override("font", load(FONT) as Font)
 	_prompt_input.add_theme_font_size_override("font_size", 21)
 	_prompt_input.text_submitted.connect(func(_text: String) -> void: _submit_free_prompt())
+	# Esc closes the prompt (the field would otherwise keep the key and the panel stays up)
+	_prompt_input.set_meta("openui_esc_closes", true)
+	_prompt_input.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE:
+			_prompt_panel.hide()
+			_prompt_input.accept_event())
 	column.add_child(_prompt_input)
 	_prompt_note = Label.new()
 	_prompt_note.add_theme_font_override("font", load(FONT) as Font)
@@ -668,7 +674,8 @@ func _scan_subtitle() -> void:
 		var props: Dictionary = node.get_meta("openui_props", {})
 		(node as Node3D).visible = false
 		var text := str(props.get("text", ""))
-		if text.is_empty() or text == _subtitle_text: continue
+		# a Say from the previous program is still fading out: never bring its line back
+		if text.is_empty() or text == _subtitle_text or node.get_meta("openui_leaving", false): continue
 		_subtitle_text = text
 		_speaker_name = str(props.get("speaker", ""))
 		_speaker_label.text = view.current_theme().speaker_text(_speaker_name) if view.current_theme() != null else _speaker_name.to_upper()
@@ -907,10 +914,12 @@ func _hud_rects() -> Array[Rect2]:
 	return rects
 
 
+## Standing cards count too: a row of choices stands at the back edge, where a short view
+## (the Playground's pane) would cut their tops off.
 func _scenery_shown() -> bool:
 	for key in view._nodes:
 		var part: Variant = view._nodes[key]
-		if is_instance_valid(part) and part is Node3D and (part as Node3D).get_meta("openui_type", "") == "Prop" and (part as Node3D).is_visible_in_tree(): return true
+		if is_instance_valid(part) and part is Node3D and str((part as Node3D).get_meta("openui_type", "")) in ["Prop", "ChoiceCard"] and (part as Node3D).is_visible_in_tree(): return true
 	return false
 
 

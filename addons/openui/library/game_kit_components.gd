@@ -71,7 +71,7 @@ static func _label(label: Label, text: String, size: int, color: Color, palette:
 	label.text = text
 	label.add_theme_font_size_override("font_size", palette.font_size(size))
 	label.add_theme_color_override("font_color", color)
-	if display and palette.display_font != null: label.add_theme_font_override("font", palette.display_font)
+	if display: OpenUITheme.set_face(label, palette.display_font)
 
 
 static func _clear(node: Node) -> void:
@@ -215,7 +215,7 @@ class ChoicesControl:
 				buttons.append(button)
 		for button in buttons:
 			button.add_theme_font_size_override("font_size", palette.font_size(15))
-			if palette.display_font != null and palette.preset_name == "tavern_board": button.add_theme_font_override("font", palette.display_font)
+			OpenUITheme.set_face(button, palette.display_font if palette.preset_name == "tavern_board" else null)
 
 
 # ------------------------------------------------------------------ QuestLog
@@ -469,7 +469,7 @@ class CooldownControl:
 		size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		button.custom_minimum_size = Vector2(200, 46)
 		button.add_theme_font_size_override("font_size", palette.font_size(16))
-		if palette.display_font != null: button.add_theme_font_override("font", palette.display_font)
+		OpenUITheme.set_face(button, palette.display_font)
 		_refresh()
 
 

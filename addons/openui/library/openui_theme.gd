@@ -118,6 +118,14 @@ static func tavern_shop() -> OpenUITheme:
 	return result
 
 
+## Puts `face` on `control`, or, when this theme has none, drops a face (a font file) that a
+## previous theme left there, so switching back to a plain theme restores the default font.
+## A SystemFont override (bold or italic text) is kept.
+static func set_face(control: Control, face: Font) -> void:
+	if face != null: control.add_theme_font_override("font", face)
+	elif control.has_theme_font_override("font") and not control.get_theme_font("font") is SystemFont: control.remove_theme_font_override("font")
+
+
 func build() -> Theme:
 	var result := Theme.new()
 	if body_font != null: result.default_font = body_font

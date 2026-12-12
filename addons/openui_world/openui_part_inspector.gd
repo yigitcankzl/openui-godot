@@ -386,7 +386,7 @@ func _build_code() -> void:
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(caption)
 	var live := Label.new()
-	live.text = "live · source of truth"
+	live.text = "edits rewrite this line"
 	live.set_meta("role", "tiny")
 	head.add_child(live)
 	_code_box = PanelContainer.new()

@@ -475,6 +475,7 @@ func _build_npcs_and_surfaces() -> void:
 	_surfaces.append(board)
 	if not use_world_shop: _surfaces.append(shop)
 	_xray = OpenUIXRay.new()
+	_xray.bottom_reserve = 196.0  # the talk box sits under it
 	_xray.attach(board.view, self)
 	for surface in _surfaces:
 		var light := OmniLight3D.new()

@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>$GODOT_PROJECT_NAME - play the tavern</title>
+		<title>$GODOT_PROJECT_NAME - streaming generative UI in Godot</title>
 		<style>
 html, body, #canvas { margin: 0; padding: 0; border: 0; }
 body { color: #f2e3c0; background: #120c08; overflow: hidden; touch-action: none; font-family: Georgia, 'Times New Roman', serif; }
@@ -31,8 +31,8 @@ body { color: #f2e3c0; background: #120c08; overflow: hidden; touch-action: none
 		<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
 		<noscript>Your browser does not support JavaScript.</noscript>
 		<div id="loader">
-			<h1>The Gilded Flagon</h1>
-			<p>A 3D tavern whose boards are drawn live by OpenUI for Godot, a streaming generative-UI renderer written in GDScript.</p>
+			<h1>OpenUI for Godot</h1>
+			<p id="tagline">A model streams OpenUI Lang and Godot builds it from real nodes as it arrives. This page runs offline on recorded model answers: no API key, no install.</p>
 			<div id="bar"><div id="fill"></div></div>
 			<div id="pct">Starting...</div>
 			<div id="notice"></div>
@@ -49,6 +49,7 @@ const engine = new Engine(GODOT_CONFIG);
 	const pct = document.getElementById('pct');
 	const notice = document.getElementById('notice');
 	const t0 = performance.now();
+	if (window.OPENUI_WEB_PROXY) document.getElementById('tagline').textContent = 'A model streams OpenUI Lang and Godot builds it from real nodes as it arrives. Answers come live from a model through this site\'s proxy.';
 	window.OPENUI_BOOT = { started: t0, ready: 0 };
 
 	function fail(text) {

@@ -6,6 +6,6 @@ $move = null
 $take = ""
 compare = ItemCompare("Iron Sword", {ATK: 8, SPD: 1}, {ATK: 5, SPD: 2}, "Rusty Dagger", "rare")
 dlg = DialogueChoices("Mara", "What brings you down here?", [{label: "Looking for work."}, {label: "Just a drink."}])
-inv = InventoryGrid([{id: "sword", name: "Sword", icon: "sword", rarity: "rare", slot: 0}, {id: "torch", name: "Torch", icon: "scroll", count: 3, slot: 1}, {id: "ruby", name: "Ruby", icon: "gem", rarity: "epic", count: 2, slot: 2}], 3, $move, null, 6)
+inv = InventoryGrid([{id: "sword", name: "Sword", icon: "sword", rarity: "rare", slot: 0}, {id: "torch", name: "Torch", icon: "scroll", count: 3, slot: 1}, {id: "ruby", name: "Ruby", icon: "gem", rarity: "epic", count: 2, slot: 2}], 2, $move, null, 4)
 qlog = QuestLog([{title: "Rats in the Cellar", status: "active", progress: 0.4}, {title: "Wolves at the Gate", status: "done"}, {title: "The Barrow Lord", status: "available"}], "Quests")
 loot = LootWindow([{id: "gem", name: "Ruby", icon: "gem", rarity: "epic", count: 2}, {id: "ring", name: "Silver Ring", icon: "gem", rarity: "rare"}], $take, null, "Chest")

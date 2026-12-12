@@ -141,8 +141,9 @@ func _build_hud() -> void:
 	add_child(layer)
 	var status := PanelContainer.new()
 	status.name = "PlayerStatus"
-	status.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	status.position = Vector2(-268, 18)
+	# top-left: the world-theme chip owns the top-right corner and the X-ray panel opens below it
+	status.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	status.position = Vector2(18, 18)
 	status.custom_minimum_size = Vector2(250, 0)
 	status.add_theme_stylebox_override("panel", _panel(Color("17120d", 0.88), Color("b88a45")))
 	var status_col := VBoxContainer.new()
