@@ -15,7 +15,12 @@ extends RefCounted
 ##   - every other visible part (cards, dice, map, figures) is an obstacle, measured from its meshes;
 ##   - a bridge spans the back of the action; a river runs left to right behind it, or flows under
 ##     the bridge when there is one; tall pieces take the slots furthest back, small ones the flanks;
-##   - a slot is kept while it stays free, so props do not hop around while a scene streams in;
+##   - a piece stays where it first showed: once on the table it is pinned (PIN_META) and later
+##     arrivals find room around it; only a moved or rescaled scenery anchor (a theme that lays
+##     the table out anew) lays pinned pieces out again. So that later arrivals never need a
+##     pinned piece's spot, the host passes the table zones the action will fill (`zones`: the
+##     figure row and the dice tray of a fight, see OpenUIWorldView._scenery_zones) and scenery
+##     keeps off them and out of their sight lines from the first piece on;
 ##   - wares and loot keep a clear margin (WARES_CLEAR), so scenery frames a shop counter
 ##     instead of crowding it;
 ##   - a host's own set dressing that stands on or over the table (a dice tower, a holo readout)
@@ -39,7 +44,8 @@ const OCCLUDE_COST := {"tall": 30.0, "mid": 15.0, "low": 2.0}
 const HIDDEN_COST := {"tall": 1.5, "mid": 3.0, "low": 5.0}
 const NOT_OBSTACLES := ["Area", "Counter", "Shelf", "Board", "Table", "Say", "CameraFocus", "PriceTag", "Prop"]
 const HEROES := [["Enemy"], ["Item", "CoinPile"], ["MapTable"], ["ChoiceCard", "Note", "Dice"]]
-const SLOT_META := "openui_scenery_slot"
+## Where a piece was put: {at, transform, frame, obstacle, placed}; honoured once it shows.
+const PIN_META := "openui_scenery_pin"
 const DEFAULT_EXTENT := Vector2(4.25, 1.75)
 const KEEPOUT_GROUP := "openui_scenery_keepout"
 ## Clear margin (prop units) kept round wares and loot.
@@ -51,8 +57,6 @@ const STACKED_COST := 6.0
 ## Wares keep this much more room behind them than at the sides (prop units): a piece right behind
 ## a counter reads as stacked on the wares and catches the buy prompt.
 const WARES_BACK := 0.4
-## A slot kept from an earlier layout is given up when it now stacks this much with another piece.
-const STACKED_KEEP := 0.25
 ## Cost of a piece whose name, floating over it, would stand behind a figure (by the share of the
 ## name the figure covers). Only pieces lower than a figure: a tower's name shows over the heads.
 const LABEL_HIDDEN_COST := 6.0
@@ -67,7 +71,10 @@ const LABEL_MAX_WIDTH := 2.2
 static var _eye: Variant = null
 
 
-static func layout(anchor: Node3D, props: Array, others: Array) -> void:
+## `zones` are table areas the action will fill, given before its parts arrive: each a Dictionary
+## {"corners": [Vector3, ...] (world points spanning it), "hero": bool (part of the action the
+## scenery gathers round), "figure": bool (figures stand there, hiding names behind them)}.
+static func layout(anchor: Node3D, props: Array, others: Array, zones: Array = []) -> void:
 	if anchor == null or props.is_empty(): return
 	var basis := anchor.global_basis.orthonormalized()
 	var origin := anchor.global_position
@@ -91,10 +98,22 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 		parts_rects.append(rect as Rect2)
 		if not by_type.has(type_name): by_type[type_name] = []
 		by_type[type_name].append(rect)
+	# the zones the action will fill count as standing parts from the first piece on, so nothing
+	# placed now ever stands where a figure or the dice tray lands later
 	var hero: Array = []
+	var figures: Array = by_type.get("Enemy", []).duplicate()
+	for zone in zones:
+		var rect := _plane_rect((zone as Dictionary).get("corners", []), basis, origin)
+		if not rect.has_area(): continue
+		obstacles.append(rect.grow(0.06 * s))
+		parts_rects.append(rect)
+		if zone.get("hero", false): hero.append(rect)
+		if zone.get("figure", false): figures.append(rect)
 	for group in HEROES:
-		for type_name in group: hero.append_array(by_type.get(type_name, []))
-		if not hero.is_empty(): break
+		var found: Array = []
+		for type_name in group: found.append_array(by_type.get(type_name, []))
+		hero.append_array(found)
+		if not found.is_empty(): break
 	var centre := Vector2.ZERO
 	var back := 0.0
 	var hero_box := Rect2()
@@ -111,17 +130,28 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 	# the host's dressing is kept clear, and kept in sight (nothing tall in front) unless open
 	for rect in keepouts(anchor, basis, origin): obstacles.append(rect)
 	parts_rects.append_array(keepouts(anchor, basis, origin, true))
-	var ordered := props.duplicate()
-	ordered.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+	# a piece already on the table stays exactly where it showed; the new ones find room round it
+	var frame := anchor.global_transform
+	var placed: Array[Dictionary] = []
+	var bridge_at: Variant = null
+	var fresh: Array = []
+	for part in props:
+		var node := part as Node3D
+		var pin: Variant = node.get_meta(PIN_META) if node.has_meta(PIN_META) else null
+		if node.visible and pin is Dictionary and (pin.frame as Transform3D).is_equal_approx(frame):
+			node.global_transform = pin.transform
+			if pin.obstacle is Rect2: obstacles.append(pin.obstacle)
+			if pin.placed is Dictionary: placed.append(pin.placed)
+			if pin.span: bridge_at = pin.at
+		else: fresh.append(node)
+	fresh.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		var ra := _rank(a)
 		var rb := _rank(b)
 		return ra < rb if ra != rb else props.find(a) < props.find(b))
-	var placed: Array[Dictionary] = []
-	var bridge_at: Variant = null
 	var has_river := false
-	for part in props:
+	for part in fresh:
 		if (part as Node3D).has_method("prop_shape") and str((part as Node3D).call("prop_shape").get("kind", "")) == "flat": has_river = true
-	for part in ordered:
+	for part in fresh:
 		var node := part as Node3D
 		var shape: Dictionary = node.call("prop_shape") if node.has_method("prop_shape") else PROP_SCRIPT.shape_of("")
 		var kind := str(shape.get("kind", "mid"))
@@ -129,15 +159,25 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 		var at := Vector2.ZERO
 		var yaw := _jitter(node)
 		var stretch := 1.0
+		var obstacle: Variant = null
+		var entry: Variant = null
 		if kind == "span":
 			# a bridge stands at the back corner of the action on the roomier side, half behind it,
 			# so the figures read as holding it and the camera still sees the arch
 			var depth := float(shape.get("width", 0.8)) * s
 			var half_length := float(shape.get("length", 2.6)) * s * 0.5
-			var side := -1.0 if centre.x - (-extent.x) >= extent.x - centre.x else 1.0
-			var edge := (hero_box.position.x if side < 0.0 else hero_box.end.x) if hero_box.has_area() else centre.x
-			# mostly beside the action: a standing figure in front of the arch hides it
-			at = _clamp(Vector2(edge + side * half_length * 0.7, back - depth * 0.5 - 0.15 * s), extent, Vector2(half_length, depth * 0.5))
+			var half := Vector2(half_length, depth * 0.5)
+			var roomier := -1.0 if centre.x - (-extent.x) >= extent.x - centre.x else 1.0
+			var best_overlap := INF
+			# the other corner when a piece already standing holds the roomier one
+			for side in [roomier, -roomier]:
+				var edge := (hero_box.position.x if side < 0.0 else hero_box.end.x) if hero_box.has_area() else centre.x
+				# mostly beside the action: a standing figure in front of the arch hides it
+				var spot := _clamp(Vector2(edge + side * half_length * 0.7, back - depth * 0.5 - 0.15 * s), extent, half)
+				var overlap := _rect_overlap(Rect2(spot - half, half * 2.0), obstacles, placed)
+				if overlap < best_overlap - 0.0001:
+					best_overlap = overlap
+					at = spot
 			# a river under it needs a way toward the reader: when that side is blocked (a dice
 			# tray in front), the crossing stands behind the widest gap between the figures and
 			# the stream runs out between them
@@ -147,14 +187,14 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 				if run < 1.5 * s:
 					var gap: Variant = _widest_gap(hero)
 					if gap is Vector2 and (gap as Vector2).y >= river_width * 1.6:
-						var through := _clamp(Vector2((gap as Vector2).x, at.y), extent, Vector2(half_length, depth * 0.5))
+						var through := _clamp(Vector2((gap as Vector2).x, at.y), extent, half)
 						if _free_run(through, river_width, parts_rects, extent) > run: at = through
 			yaw *= 0.3
 			bridge_at = at
-			obstacles.append(Rect2(at - Vector2(half_length, depth * 0.5), Vector2(half_length * 2.0, depth)))
+			obstacle = Rect2(at - half, half * 2.0)
 			# a tall piece standing in front of the arch, seen from the camera, hides it; the spot
 			# it holds is judged along its length
-			placed.append({"at": at, "r": half_length, "h": float(shape.get("h", 0.75)), "span": true})
+			entry = {"at": at, "r": half_length, "h": float(shape.get("h", 0.75)), "span": true}
 		elif kind == "flat":
 			var length := float(shape.get("length", 5.6)) * s
 			var width := float(shape.get("width", 0.7)) * s
@@ -172,13 +212,13 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 				at = Vector2(b.x, (front + far) * 0.5)
 				yaw = PI * 0.5
 				# and keeps its mouth clear, so no piece stands in the water where it meets the reader
-				obstacles.append(Rect2(Vector2(at.x - width * 0.5, far), Vector2(width, front - far + 0.6 * s)))
+				obstacle = Rect2(Vector2(at.x - width * 0.5, far), Vector2(width, front - far + 0.6 * s))
 			else:
 				stretch = minf(1.0, extent.x * 2.0 / length)
 				at = Vector2(clampf(centre.x, -extent.x + length * stretch * 0.5, extent.x - length * stretch * 0.5), back - width * 0.5 - 0.15 * s)
 				at.y = maxf(at.y, -extent.y + width * 0.5)
 				yaw = 0.0
-				obstacles.append(Rect2(Vector2(at.x - length * stretch * 0.5, at.y - width * 0.5), Vector2(length * stretch, width)))
+				obstacle = Rect2(Vector2(at.x - length * stretch * 0.5, at.y - width * 0.5), Vector2(length * stretch, width))
 		else:
 			var h := float(shape.get("h", 1.0))
 			# a theme that stands each name at its piece's foot (part_styles.Prop.name_at_foot)
@@ -189,15 +229,40 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 			if (h < FIGURE_HEIGHT or at_foot) and node.has_method("prop_label"):
 				var letters := str(node.call("prop_label")).length()
 				label_half = minf(letters * LETTER_WIDTH, maxf(LABEL_MAX_WIDTH, float(shape.get("r", 0.4)) * 4.0)) * 0.5 * s
-			at = _pick_spot(node, kind, r, h, s, hero_box if hero_box.has_area() else Rect2(centre, Vector2.ZERO), extent, obstacles, parts_rects, placed, by_type.get("Enemy", []), label_half, at_foot)
-			placed.append({"at": at, "r": r, "h": h, "at_foot": at_foot})
+			at = _pick_spot(kind, r, h, s, hero_box if hero_box.has_area() else Rect2(centre, Vector2.ZERO), extent, obstacles, parts_rects, placed, figures, label_half, at_foot)
+			entry = {"at": at, "r": r, "h": h, "at_foot": at_foot}
 			# side pieces turn a little toward the middle, as a set dresser would place them
 			yaw += clampf(-(at.x - centre.x) / maxf(4.0 * s, 0.01), -0.35, 0.35)
-		node.set_meta(SLOT_META, at)
+		if obstacle is Rect2: obstacles.append(obstacle)
+		if entry is Dictionary: placed.append(entry)
 		# absolute, so laying out again never accumulates turns; a river is stretched along its
 		# length (local x) to the room there is
 		var turned := anchor.global_basis * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(stretch, 1.0, 1.0))
 		node.global_transform = Transform3D(turned, origin + basis * Vector3(at.x, 0.0, at.y))
+		# a piece still streaming in (hidden) is laid out afresh each time; the spot it shows at is
+		# the one it keeps
+		node.set_meta(PIN_META, {"at": at, "transform": node.global_transform, "frame": frame, "obstacle": obstacle, "placed": entry, "span": kind == "span"})
+
+
+## The rect on the anchor plane spanned by world points.
+static func _plane_rect(corners: Array, basis: Basis, origin: Vector3) -> Rect2:
+	var inverse := basis.inverse()
+	var rect := Rect2()
+	for i in corners.size():
+		var p := inverse * ((corners[i] as Vector3) - origin)
+		rect = Rect2(Vector2(p.x, p.z), Vector2.ZERO) if i == 0 else rect.expand(Vector2(p.x, p.z))
+	return rect
+
+
+## How much a rect sinks into obstacles and placed pieces (area, 0 = free).
+static func _rect_overlap(rect: Rect2, obstacles: Array[Rect2], placed: Array[Dictionary]) -> float:
+	var area := 0.0
+	for other in obstacles: area += rect.intersection(other).get_area()
+	for other in placed:
+		if other.get("span", false): continue
+		var reach := float(other.r)
+		area += rect.intersection(Rect2(other.at - Vector2(reach, reach), Vector2(reach, reach) * 2.0)).get_area()
+	return area
 
 
 ## A part's footprint on the anchor plane (x, z) from its visible meshes, or null when it has none.
@@ -267,11 +332,7 @@ static func _clamp(p: Vector2, extent: Vector2, half: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, -extent.x + half.x, extent.x - half.x), clampf(p.y, -extent.y + half.y, extent.y - half.y))
 
 
-static func _pick_spot(node: Node3D, kind: String, r: float, h: float, s: float, hero: Rect2, extent: Vector2, obstacles: Array[Rect2], parts_rects: Array[Rect2], placed: Array[Dictionary], figures: Array = [], label_half := 0.0, at_foot := false) -> Vector2:
-	var previous: Variant = node.get_meta(SLOT_META) if node.has_meta(SLOT_META) else null
-	# a kept slot is given up when what came since stands in its line of sight (a tower kept from
-	# before the bridge moved would now hide it)
-	if previous is Vector2 and _overlap(previous, r, obstacles, placed) <= 0.0 and _occludes(previous, r, parts_rects) <= 0.0 and _stacked(previous, r, h, placed, at_foot) < STACKED_KEEP and _label_hidden(previous, label_half, figures) < STACKED_KEEP: return previous
+static func _pick_spot(kind: String, r: float, h: float, s: float, hero: Rect2, extent: Vector2, obstacles: Array[Rect2], parts_rects: Array[Rect2], placed: Array[Dictionary], figures: Array = [], label_half := 0.0, at_foot := false) -> Vector2:
 	var front_cost: float = FRONT_COST.get(kind, 4.0)
 	var occlude_cost: float = OCCLUDE_COST.get(kind, 15.0)
 	var balance := 0.0
