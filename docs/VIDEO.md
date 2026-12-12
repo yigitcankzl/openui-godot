@@ -1,9 +1,9 @@
 # Demo video
 
-`video/demo-v10b.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10b.mp4` (12 s) are the current cut, made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film, in its own palette: a deep navy backdrop with a drifting dot grid, a soft Godot-blue (#478cbf) glow and light text; one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
+`video/demo-v10c.mp4` (63 s, 1920x1080 30 fps, H.264 crf 14 + AAC 192k, music only) and `video/x-clip-v10c.mp4` (12 s) are the current cut (v10c is the v10b picture, stream-copied, with a new game-trailer music track), made by `tools/record_demo_v10.sh` and the Remotion composition in `tools/demo_v10/`. v10 tells the v9 story in the grammar of a calm product film, in its own palette: a deep navy backdrop with a drifting dot grid, a soft Godot-blue (#478cbf) glow and light text; one thing on screen at a time, words that resolve out of a blur one by one, the request typed into a floating pill that grows into the game window, spring entrances with a small overshoot, a slow camera push on every floating card, sideways swipes with motion blur between games, and cross-blurs instead of cuts. There are no captions over the game footage. Every game shot is a native 1920x1080 replay render (the v9 steps) and is only ever shown at or below 1:1. No model is called. `video/` is gitignored; the tools are the source of truth.
 
 ```bash
-tools/record_demo_v10.sh                         # v10b: footage, Remotion install (npm, outside the repo), render, music, mix
+tools/record_demo_v10.sh                         # v10c: footage, Remotion install (npm, outside the repo), render, music, mix
 STEPS="render mix" tools/record_demo_v10.sh      # re-render the motion over the existing footage in $WORK
 tools/record_demo_v9.sh                          # v9: every step but vo; no network, no key
 VO_DIR=<folder with vo2/> STEPS=vo tools/record_demo_v9.sh   # drop the voice-over in (vo2/<key>.wav: openai.fm + level.sh)
@@ -45,7 +45,7 @@ Timings follow the reference film, measured frame by frame at 10-30 fps: words r
 
 ### Sound
 
-Music only, as in the reference: `tools/make_music_bed.py ... warm` (C major, 92 BPM, generated), at -16 LUFS. A voice-over can be laid in later.
+Music only. v10c: `tools/make_music_bed.py out.wav <seconds> game <sections> <accents> <whooshes>`, an upbeat game-trailer track generated with numpy/scipy (no samples, no downloads): 124 BPM, A minor (Am-F-C-G), four-on-the-floor kick, clap on 2 and 4, hats, a pumping bass, offbeat saw stabs, a square-wave lead hook and chip arps, kick sidechain ducking, a noise-IR reverb and a soft clipper. The cue list in `record_demo_v10.sh` follows the cuts: a riser into every beat, a 0.4 s hard stop right before "Drops into your game." (33.0 s) and before the logo (59.0 s), an impact on each, a stab and clap on every keycap press (19.2, 24.4, 27.0, 30.5 s) and a whoosh on every game swipe (38.7, 43.9, 53.6 s). The mix sets -14.5 LUFS with a limiter (measured -14.6 LUFS, peak -1.5 dBFS; X clip -14.8 LUFS). v10b used the calm `warm` mode (C major, 92 BPM) at -16 LUFS. A voice-over can be laid in later.
 
 ### X clip (12 s)
 

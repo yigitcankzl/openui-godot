@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Records the demo video v10b: video/demo-v10b.mp4 (about 63 s, 1920x1080 30 fps, H.264 + AAC) and
-# video/x-clip-v10b.mp4 (12 s). v10 tells the v9 story in the grammar of a calm product film: deep
+# Records the demo video v10c: video/demo-v10c.mp4 (about 63 s, 1920x1080 30 fps, H.264 + AAC) and
+# video/x-clip-v10c.mp4 (12 s). v10 tells the v9 story in the grammar of a calm product film: deep
 # navy background with a Godot-blue glow, one thing on screen, words that resolve out of a blur, the request
 # typed in a floating pill that grows into the game window, spring entrances, slow camera pushes
-# and cross-blurs instead of cuts. Music only; no captions. docs/VIDEO.md (v10) has the shot list.
+# and cross-blurs instead of cuts, over an upbeat generated game track. No captions. docs/VIDEO.md (v10) has the shot list.
 #
 # The motion is a Remotion composition (tools/demo_v10, React; Remotion is free for individuals).
 # It is installed and rendered under $WORK, never inside the repo. Every game shot is a native
@@ -20,8 +20,9 @@
 #   install   tools/demo_v10 -> $WORK/remotion, npm install (pinned versions)
 #   render    remotion render: demo and xclip (headless Chromium renders frames offline; nothing
 #             is played on the speakers)
-#   music     tools/make_music_bed.py ... warm (C major, 92 BPM)
-#   mix       the bed under the picture at -16 LUFS -> demo-v10b.mp4, x-clip-v10b.mp4
+#   music     tools/make_music_bed.py ... game: an upbeat 124 BPM track cut to the picture
+#   mix       the music under the picture at -14.5 LUFS -> demo-v10c.mp4, x-clip-v10c.mp4
+#             (without a render in $WORK, the v10b cut's picture is reused unchanged)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/env.sh
@@ -98,22 +99,35 @@ if step render; then
 	done
 fi
 
+# The music is cut to the picture: section starts, keycap presses and card swipes in seconds, from
+# the timeline T in tools/demo_v10/src/Demo.tsx and the marks in props.json (yScifi - yPaper = 5.2 s,
+# yMenus - shop = 3.5 s).
+DEMO_SECTIONS="0:intro,6.13:groove,17.33:groove,26.0:groove,33.0:peak,49.0:groove,56.67:break,59.0:logo"
+DEMO_ACCENTS="19.2,24.4,26.97,30.47"
+DEMO_WHOOSHES="38.67,43.87,53.6"
+XCLIP_SECTIONS="0:intro,1.53:groove,6.53:peak,10.4:logo"
+
 if step music; then
 	echo "== music"
-	"${LIMIT[@]}" python3 tools/make_music_bed.py "$WORK/bed.wav" 70 warm
+	"${LIMIT[@]}" python3 tools/make_music_bed.py "$WORK/music-demo.wav" 63.4 game "$DEMO_SECTIONS" "$DEMO_ACCENTS" "$DEMO_WHOOSHES"
+	"${LIMIT[@]}" python3 tools/make_music_bed.py "$WORK/music-xclip.wav" 12.1 game "$XCLIP_SECTIONS"
 fi
 
 if step mix; then
 	echo "== mix"
-	for pair in "demo demo-v10b" "xclip x-clip-v10b"; do
+	lufs() { ffmpeg -nostats -i "$1" -af ebur128 -f null - 2>&1 | grep -E '^\s+I:' | tail -1 | awk '{print $2}'; }
+	for pair in "demo demo" "xclip x-clip"; do
 		set -- $pair
-		D="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$WORK/$1.mp4")"
-		"${LIMIT[@]}" ffmpeg -v error -y -i "$WORK/$1.mp4" -i "$WORK/bed.wav" -filter_complex "
-			[1:a]atrim=0:$D,asetpts=PTS-STARTPTS,lowpass=f=5200,loudnorm=I=-16:TP=-1.5:LRA=7,alimiter=limit=0.85:level=false,
-			afade=t=in:d=0.6,afade=t=out:st=$(python3 -c "print(max(0, $D - 1.6))"):d=1.6[a]" \
-			-map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart "video/$2.mp4"
-		echo "--- video/$2.mp4 ($(stat -c %s "video/$2.mp4") bytes)"
-		ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 "video/$2.mp4" | tr '\n' ' '; echo
-		ffmpeg -nostats -i "video/$2.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tr -s ' ' | tr '\n' ' '; echo
+		# the picture: this run's render, else the v10b cut (its video stream is copied unchanged)
+		PIC="$WORK/$1.mp4"; [[ -f "$PIC" ]] || PIC="video/$2-v10b.mp4"
+		D="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$PIC")"
+		GAIN="$(python3 -c "print(round(-14.5 - $(lufs "$WORK/music-$1.wav"), 2))")"
+		"${LIMIT[@]}" ffmpeg -v error -y -i "$PIC" -i "$WORK/music-$1.wav" -filter_complex "
+			[1:a]atrim=0:$D,asetpts=PTS-STARTPTS,volume=${GAIN}dB,alimiter=limit=0.84:level=false,
+			afade=t=out:st=$(python3 -c "print(max(0, $D - 0.8))"):d=0.8[a]" \
+			-map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart "video/$2-v10c.mp4"
+		echo "--- video/$2-v10c.mp4 ($(stat -c %s "video/$2-v10c.mp4") bytes)"
+		ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 "video/$2-v10c.mp4" | tr '\n' ' '; echo
+		ffmpeg -nostats -i "video/$2-v10c.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tr -s ' ' | tr '\n' ' '; echo
 	done
 fi
