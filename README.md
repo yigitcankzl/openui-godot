@@ -4,7 +4,7 @@
 
 OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides how it looks.
 
-**Demo video (1 min):** https://youtu.be/epaAQVjM45Q
+**Demo video (1 min):** https://youtu.be/epaAQVjM45Q · **Try it in your browser:** https://openui-godot.yigitcankzl.dev
 
 ![One recorded live OpenUI Lang answer (two skeleton knights, a stone bridge, a campfire and a ruined tower) streaming into the dungeon at 4× speed, then switching to paper and sci-fi without changing the program](docs/hero.gif)
 
@@ -38,7 +38,8 @@ OPENUI_LLM_MODEL
 
 ### Try it in your browser: the Playground
 
-<!-- WEB_BUILD_URL: put the hosted web build link on the next line once it is live -->
+**Open it: https://openui-godot.yigitcankzl.dev** (runs in the browser, replay mode, no key)
+
 The web build opens the same launcher as the desktop one, with no install and no key. Its second card, **Playground** (key 2), is the quickest way to check this renderer against your own model output:
 
 ![The Playground: an OpenUI Lang program streaming into native Godot Controls, with the streamed lines tinted in the editor](docs/shots/playground-streaming.png)
