@@ -1,6 +1,6 @@
 # OpenUI Godot Addon
 
-OpenUI for Godot core addon (`addons/openui`): the streaming OpenUI Lang parser, `OpenUIView`, the component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, and the editor dock. It has no 3D assets and works on its own.
+OpenUI for Godot core addon (`addons/openui`): the streaming OpenUI Lang parser, `OpenUIView`, `OpenUISceneRenderer` (OpenUI Lang into your own game nodes), the component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, and the editor dock. It has no 3D assets and works on its own.
 
 ## Install
 
