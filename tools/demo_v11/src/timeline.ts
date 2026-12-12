@@ -35,8 +35,8 @@ export const defaultMarks: Marks = {
 	done: 24.467,
 	swap: 37.833,
 	baked: 39.8,
-	yPaper: 11.1,
-	yScifi: 16.3,
+	yPaper: 12.433,
+	yScifi: 16.433,
 	shop: 0.833,
 	buy: 2.767,
 	yMenus: 4.333,
@@ -50,7 +50,7 @@ export const defaultMarks: Marks = {
 };
 
 // Seconds a theme switch takes to settle in the worlds footage (the cold open shows settled worlds).
-export const SETTLE = 2.0;
+export const SETTLE = 0.7; // the switch is an in-place reskin with a 0.42 s cross-fade
 
 // ---------------------------------------------------------------- the film (frames)
 export const T = {
@@ -61,15 +61,15 @@ export const T = {
 	enter: 226,
 	morph: [236, 256],
 	build: [236, 520],
-	worlds: [520, 830], // the sci-fi world holds about 2 s once settled
-	menus: [830, 1015],
-	pg: [1015, 1275],
-	games: [1275, 1515],
-	nodes: [1515, 1745],
-	outro: [1745, 1815],
-	logo: [1815, 1945],
+	worlds: [520, 800], // each world holds at least 1.5 s once settled
+	menus: [800, 985],
+	pg: [985, 1245],
+	games: [1245, 1485],
+	nodes: [1485, 1715],
+	outro: [1715, 1785],
+	logo: [1785, 1915],
 };
-export const DEMO_FRAMES = 1945;
+export const DEMO_FRAMES = 1915;
 
 // the cold open: three settled worlds, cross-blurred
 export const COLD = [0, 46, 96];
@@ -79,14 +79,16 @@ export const buildRate = (M: Marks) => Math.round(((M.done + 1.5 - (M.ask + 0.15
 
 // beats that play a recording: the card's first clip starts LEAD frames after the beat
 export const LEAD = 14;
-export const worldsFrom = (M: Marks) => M.yPaper - 0.8;
+export const worldsFrom = (M: Marks) => M.yPaper - 1.6;
 export const worldsKeys = (M: Marks) => [
-	{at: T.worlds[0] + LEAD + s2f(0.8), key: 'Y'},
-	{at: T.worlds[0] + LEAD + s2f(0.8 + M.yScifi - M.yPaper), key: 'Y'},
+	{at: T.worlds[0] + LEAD + s2f(1.6), key: 'Y'},
+	{at: T.worlds[0] + LEAD + s2f(1.6 + M.yScifi - M.yPaper), key: 'Y'},
 ];
+// the menus card opens once Brom's Stall has started to stream in (no empty table), just after B
+export const menusFrom = (M: Marks) => M.shop + 0.45;
 export const menusKeys = (M: Marks) => [
-	{at: T.menus[0] + LEAD + s2f(0.3), key: 'B'},
-	{at: T.menus[0] + LEAD + s2f(0.3 + M.yMenus - M.shop), key: 'Y'},
+	{at: T.menus[0] + LEAD + 4, key: 'B'},
+	{at: T.menus[0] + LEAD + s2f(M.yMenus - menusFrom(M)), key: 'Y'},
 ];
 export const pgFrom = (M: Marks) => M.pgStream - 0.6;
 export const pgKeys = (M: Marks) => M.pgY.map((y) => ({at: T.pg[0] + LEAD + s2f(y - pgFrom(M)), key: 'Y'}));

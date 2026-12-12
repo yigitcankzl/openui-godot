@@ -17,7 +17,7 @@ import {
 	useCurrentFrame,
 	useVideoConfig,
 } from 'remotion';
-import {COLD, EDITOR_ORIGIN, EDITOR_ZOOM, FPS, GAMES, LEAD, Marks, NODES, SETTLE, T, X, buildRate, menusKeys, pgFrom, pgKeys, s2f, worldsFrom, worldsKeys} from './timeline';
+import {COLD, EDITOR_ORIGIN, EDITOR_ZOOM, FPS, GAMES, LEAD, Marks, NODES, SETTLE, T, X, buildRate, menusFrom, menusKeys, pgFrom, pgKeys, s2f, worldsFrom, worldsKeys} from './timeline';
 
 const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -623,7 +623,7 @@ export const Demo: React.FC<{marks: Marks}> = ({marks}) => {
 				side="left"
 				lines={['Menus too.']}
 				keys={menusKeys(M)}
-				card={{id: 'm', enter: T.menus[0] + 10, exit: T.menus[1], w: [1220, 1280], clips: [{src: 'menus.mp4', from: M.shop - 0.3 - 0.13, dur: T.menus[1] - T.menus[0], at: T.menus[0] + LEAD}]}}
+				card={{id: 'm', enter: T.menus[0] + 10, exit: T.menus[1], w: [1220, 1280], clips: [{src: 'menus.mp4', from: menusFrom(M) - 0.13, dur: T.menus[1] - T.menus[0], at: T.menus[0] + LEAD}]}}
 			/>
 			<Split
 				f={f}

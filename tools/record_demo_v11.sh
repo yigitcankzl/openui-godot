@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Records the demo video v11: video/demo-v11.mp4 (about 65 s, 1920x1080 30 fps, H.264 + AAC) and
-# video/x-clip-v11.mp4 (12 s). v11 keeps the v10 look (deep navy, Godot-blue glow, words that
+# Records the demo video v11: video/demo-v11-final.mp4 (about 64 s, 1920x1080 30 fps, H.264 + AAC) and
+# video/x-clip-v11-final.mp4 (12 s). v11 keeps the v10 look (deep navy, Godot-blue glow, words that
 # resolve out of a blur, floating cards, cross-blurs) and the v10c game music, and re-cuts the
 # story: a cold open on the settled dungeon -> paper -> sci-fi flip under "OpenUI Lang -> native
 # Godot nodes", the player's request, the build, Y, menus, a Playground beat (the upstream
@@ -25,7 +25,7 @@
 #   render    remotion render: demo and xclip (headless Chromium renders frames offline; nothing
 #             is played on the speakers)
 #   music     tools/make_music_bed.py ... game: the v10c track, cut to the v11 picture
-#   mix       the music under the picture at -14.5 LUFS -> demo-v11.mp4, x-clip-v11.mp4
+#   mix       the music under the picture at -14.5 LUFS -> demo-v11-final.mp4, x-clip-v11-final.mp4
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/env.sh
@@ -139,9 +139,9 @@ if step mix; then
 		"${LIMIT[@]}" ffmpeg -v error -y -i "$PIC" -i "$WORK/music-$1.wav" -filter_complex "
 			[1:a]atrim=0:$D,asetpts=PTS-STARTPTS,volume=${GAIN}dB,alimiter=limit=0.84:level=false,
 			afade=t=out:st=$(python3 -c "print(max(0, $D - 0.8))"):d=0.8[a]" \
-			-map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart "video/$2-v11.mp4"
-		echo "--- video/$2-v11.mp4 ($(stat -c %s "video/$2-v11.mp4") bytes)"
-		ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 "video/$2-v11.mp4" | tr '\n' ' '; echo
-		ffmpeg -nostats -i "video/$2-v11.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tr -s ' ' | tr '\n' ' '; echo
+			-map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart "video/$2-v11-final.mp4"
+		echo "--- video/$2-v11-final.mp4 ($(stat -c %s "video/$2-v11-final.mp4") bytes)"
+		ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 "video/$2-v11-final.mp4" | tr '\n' ' '; echo
+		ffmpeg -nostats -i "video/$2-v11-final.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tr -s ' ' | tr '\n' ' '; echo
 	done
 fi
