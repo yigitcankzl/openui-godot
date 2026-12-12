@@ -34,6 +34,24 @@ OPENUI_LLM_API_KEY
 OPENUI_LLM_MODEL
 ```
 
+### Try it in your browser: the Playground
+
+<!-- WEB_BUILD_URL: put the hosted web build link on the next line once it is live -->
+The web build opens the same launcher as the desktop one, with no install and no key. Its second card, **Playground** (key 2), is the quickest way to check this renderer against your own model output:
+
+![The Playground: an OpenUI Lang program streaming into native Godot Controls, with the streamed lines tinted in the editor](docs/shots/playground-streaming.png)
+
+- **Paste any OpenUI Lang answer** (Ctrl+V, or the Paste button) or pick a sample: upstream OpenUI docs examples, recorded model answers, a game-kit panel, a 3D scene from the adventure, and one broken on purpose.
+- **Stream** replays it through `push()` in chunks from 1 character up to whole statements, at 5 to 480 chunks per second; **Render instantly** parses it in one go. It shows statements, errors and warnings (click one to jump to its line), node count and time to the first node.
+- The library is picked from the component names (OpenUI default library, Intelligent UI, game kit or 3D world parts) or by hand. Panels render in `OpenUIView`; world programs render on the adventure's own table through `OpenUIWorldView`.
+- **Y** (or the Theme menu) restyles without touching the program: Dark, Parchment, the paper / sci-fi / dungeon window frames and Tavern shop for panels; paper, sci-fi, dungeon and Ember for 3D.
+
+| The same default-library answer in the sci-fi window frame | A live-recorded 3D answer on the paper table |
+|---|---|
+| ![The upstream KPI and product cards example rendered inside the sci-fi window frame](docs/shots/playground-scifi-frame.png) | ![A recorded qwen3 answer: two skeleton knights, a tower, a bridge and a die on the paper pop-up table](docs/shots/playground-world.png) |
+
+In the browser, Ctrl+V reads the page's own paste event, so no clipboard permission is needed. The Paste button asks the clipboard API; if the browser refuses, a paste box opens over the game. Details and the browser test are in [docs/WEB.md](docs/WEB.md#playground).
+
 ## For developers
 
 ### Install
@@ -135,7 +153,7 @@ In the bundled Live 2D example a recorded model answer streams Intelligent UI's 
 
 - **Click** captures mouse look or activates the focused world part.
 - **E** activates the focused world part.
-- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember.
+- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target (click outside the editor first).
 - **T** opens the storyteller prompt.
 - **X** toggles the stream X-ray.
 - **B** opens Brom's shop window, **C** the character sheet and quest log (hand-authored programs, no model call).

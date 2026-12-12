@@ -1,6 +1,6 @@
 # Web build
 
-The launcher and all three demos run in the browser: Godot 4.7 Web export, Compatibility renderer (WebGL 2),
+The launcher, the three demos and the Playground run in the browser: Godot 4.7 Web export, Compatibility renderer (WebGL 2),
 single-threaded, so no `SharedArrayBuffer` and no special headers. Any static host works. The build holds no key:
 with no proxy configured it replays recorded model answers through the same streaming parser and renderer.
 Setting `window.OPENUI_WEB_PROXY` to a proxy URL (see the Worker section below) switches to live answers.
@@ -39,6 +39,37 @@ recording), writes ten screenshots and prints engine-ready/first-frame times and
 `MOCK_PROXY=1` serves a recorded adventure answer from a local SSE endpoint and points `OPENUI_WEB_PROXY` at it,
 which exercises the live (proxy) path instead of replay.
 
+## Playground
+
+The Playground (launcher key 2, `examples/playground/`) is the scene a judge or visitor is most likely to try first,
+so it has its own browser test:
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 --directory export/web    # http://127.0.0.1:8765
+PLAYWRIGHT_DIR=/path/to/node_modules node tools/web_playground_test.mjs /tmp/web-playground 8765
+```
+
+It walks launcher → Playground → Ctrl+V into the editor → Stream → `Y` three times → Paste button (a recorded 3D
+answer) → `Y` → Paste button with the clipboard API refused (paste box, native Ctrl+V into it) → a 1-character stream
+of the broken sample, writes `pg-*.png`, reads the playground's state from `window.OPENUI_PLAYGROUND.state` and
+exits non-zero on a failed step or a console error.
+
+Clipboard in the web build: Godot's own clipboard is a cache there (it only holds text Godot copied), and Godot's key
+handler cancels the default action of Ctrl+V, which also cancels the browser's paste. `playground_clipboard.gd`
+injects a capture-phase `keydown` listener that takes Ctrl/Cmd+V before Godot sees it, so the browser fires its
+`paste` event and the clipboard text goes to Godot through `JavaScriptBridge`: no permission prompt. If no paste event
+follows within 300 ms, it falls back to `navigator.clipboard.readText()`. The Paste button uses `readText()` directly
+(Chrome may ask once for clipboard access; Firefox shows its own Paste confirmation); if that is refused or missing,
+an HTML paste box opens over the canvas, where native paste always works.
+
+![The web build's paste box: an HTML textarea over the canvas, filled by native Ctrl+V after the clipboard API was refused](shots/playground-web-paste-box.png)
+
+Result on 2026-12-12 (headless Chromium, machine GPU, local server): engine ready 3.5 s; the Playground opens and
+renders its first sample (29 statements) in about 0.6 s; Ctrl+V arrived as one paste event; a pasted default-library
+answer streamed in 16-character chunks at 1.3 ms per `push()` with the first node 6 ms in; the first world program
+loads the 3D table in about 3.5 s, then streams at about 12 ms per `push()`; a 603-chunk, 1-character stream of the
+broken sample ends with the same 7 statements and 1 error as the instant render; no console errors.
+
 ## Sizes and load time (2026-12-11)
 
 | File | Raw | gzip -9 |
@@ -60,13 +91,14 @@ the page script starts. On a real connection the download dominates.
 
 | State | Result |
 |-------|--------|
-| Launcher | Renders with the paper fonts and theme thumbnails; keys 1-3 open the demos, Esc twice comes back. |
+| Launcher | Renders with the paper fonts and theme thumbnails; keys 1-4 open the adventure, the Playground, the shop and the panels; Esc twice comes back. |
 | Adventure opening | The recorded live opening (qwen3-next-80b-instruct) streams; chip `REPLAY · <model> · <date>`. |
 | Free prompt (T) | Replays the closest recorded live answer at its recorded chunk timing, same chip. |
 | `Y` theme cycle | Paper → sci-fi → dungeon → paper, the program carried across. |
 | Part inspector | Right-click (or Tab) on a part opens it with the statement, properties and model picker. |
 | Brom's shop | Intro card says `offline demo answers`; the room and NPCs render. |
 | Panels & 2D | Blacksmith recording on open; typing "sales" streams the KPI cards, bar chart and table. |
+| Playground | Ctrl+V and the Paste button replace the program, Stream and Render instantly work, `Y` cycles panel and world themes, the 3D table loads on the first world program. See [Playground](#playground). |
 
 No console errors or failed requests during the walk-through, and no key prompt.
 
