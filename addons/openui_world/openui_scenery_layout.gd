@@ -51,6 +51,15 @@ const STACKED_COST := 6.0
 ## Wares keep this much more room behind them than at the sides (prop units): a piece right behind
 ## a counter reads as stacked on the wares and catches the buy prompt.
 const WARES_BACK := 0.4
+## A slot kept from an earlier layout is given up when it now stacks this much with another piece.
+const STACKED_KEEP := 0.25
+## Cost of a piece whose name, floating over it, would stand behind a figure (by the share of the
+## name the figure covers). Only pieces lower than a figure: a tower's name shows over the heads.
+const LABEL_HIDDEN_COST := 6.0
+const FIGURE_HEIGHT := 1.1
+## Rough width of one letter of a scenery name, and the widest a name is drawn (part units).
+const LETTER_WIDTH := 0.13
+const LABEL_MAX_WIDTH := 2.2
 
 
 ## The camera's position on the anchor plane while a layout runs (null without a camera): what
@@ -143,6 +152,9 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 			yaw *= 0.3
 			bridge_at = at
 			obstacles.append(Rect2(at - Vector2(half_length, depth * 0.5), Vector2(half_length * 2.0, depth)))
+			# a tall piece standing in front of the arch, seen from the camera, hides it; the spot
+			# it holds is judged along its length
+			placed.append({"at": at, "r": half_length, "h": float(shape.get("h", 0.75)), "span": true})
 		elif kind == "flat":
 			var length := float(shape.get("length", 5.6)) * s
 			var width := float(shape.get("width", 0.7)) * s
@@ -168,8 +180,17 @@ static func layout(anchor: Node3D, props: Array, others: Array) -> void:
 				yaw = 0.0
 				obstacles.append(Rect2(Vector2(at.x - length * stretch * 0.5, at.y - width * 0.5), Vector2(length * stretch, width)))
 		else:
-			at = _pick_spot(node, kind, r, float(shape.get("h", 1.0)), s, hero_box if hero_box.has_area() else Rect2(centre, Vector2.ZERO), extent, obstacles, parts_rects, placed)
-			placed.append({"at": at, "r": r, "h": float(shape.get("h", 1.0))})
+			var h := float(shape.get("h", 1.0))
+			# a theme that stands each name at its piece's foot (part_styles.Prop.name_at_foot)
+			# loses it behind whatever stands in front, however tall the piece
+			var theme: Variant = node.get("world_theme")
+			var at_foot: bool = theme != null and bool((theme as Object).call("style", "Prop", "name_at_foot", false))
+			var label_half := 0.0
+			if (h < FIGURE_HEIGHT or at_foot) and node.has_method("prop_label"):
+				var letters := str(node.call("prop_label")).length()
+				label_half = minf(letters * LETTER_WIDTH, maxf(LABEL_MAX_WIDTH, float(shape.get("r", 0.4)) * 4.0)) * 0.5 * s
+			at = _pick_spot(node, kind, r, h, s, hero_box if hero_box.has_area() else Rect2(centre, Vector2.ZERO), extent, obstacles, parts_rects, placed, by_type.get("Enemy", []), label_half, at_foot)
+			placed.append({"at": at, "r": r, "h": h, "at_foot": at_foot})
 			# side pieces turn a little toward the middle, as a set dresser would place them
 			yaw += clampf(-(at.x - centre.x) / maxf(4.0 * s, 0.01), -0.35, 0.35)
 		node.set_meta(SLOT_META, at)
@@ -246,9 +267,11 @@ static func _clamp(p: Vector2, extent: Vector2, half: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, -extent.x + half.x, extent.x - half.x), clampf(p.y, -extent.y + half.y, extent.y - half.y))
 
 
-static func _pick_spot(node: Node3D, kind: String, r: float, h: float, s: float, hero: Rect2, extent: Vector2, obstacles: Array[Rect2], parts_rects: Array[Rect2], placed: Array[Dictionary]) -> Vector2:
+static func _pick_spot(node: Node3D, kind: String, r: float, h: float, s: float, hero: Rect2, extent: Vector2, obstacles: Array[Rect2], parts_rects: Array[Rect2], placed: Array[Dictionary], figures: Array = [], label_half := 0.0, at_foot := false) -> Vector2:
 	var previous: Variant = node.get_meta(SLOT_META) if node.has_meta(SLOT_META) else null
-	if previous is Vector2 and _overlap(previous, r, obstacles, placed) <= 0.0 and _occludes(previous, r, parts_rects) <= 0.0: return previous
+	# a kept slot is given up when what came since stands in its line of sight (a tower kept from
+	# before the bridge moved would now hide it)
+	if previous is Vector2 and _overlap(previous, r, obstacles, placed) <= 0.0 and _occludes(previous, r, parts_rects) <= 0.0 and _stacked(previous, r, h, placed, at_foot) < STACKED_KEEP and _label_hidden(previous, label_half, figures) < STACKED_KEEP: return previous
 	var front_cost: float = FRONT_COST.get(kind, 4.0)
 	var occlude_cost: float = OCCLUDE_COST.get(kind, 15.0)
 	var balance := 0.0
@@ -267,7 +290,8 @@ static func _pick_spot(node: Node3D, kind: String, r: float, h: float, s: float,
 			cost += maxf(0.0, p.y - hero.get_center().y) / s * front_cost
 			cost += _occludes(p, r, parts_rects) * occlude_cost
 			cost += _hidden_behind(p, r, parts_rects) * float(HIDDEN_COST.get(kind, 3.0))
-			cost += _stacked(p, r, h, placed) * STACKED_COST
+			cost += _stacked(p, r, h, placed, at_foot) * STACKED_COST
+			cost += _label_hidden(p, label_half, figures) * LABEL_HIDDEN_COST
 			# lean to whichever side has fewer props so far
 			if balance != 0.0: cost += 0.6 * maxf(0.0, signf(p.x - hero.get_center().x) * signf(balance))
 			if cost < best_cost:
@@ -291,6 +315,20 @@ static func _occludes(p: Vector2, r: float, parts_rects: Array[Rect2]) -> float:
 	return count
 
 
+## Share of a name of half width `half` floating over a piece at p that figures standing nearer
+## the reader cover (summed over the figures).
+static func _label_hidden(p: Vector2, half: float, figures: Array) -> float:
+	if half <= 0.0: return 0.0
+	var share := 0.0
+	for rect in figures:
+		var figure := rect as Rect2
+		if figure.get_center().y <= p.y: continue
+		var x := _seen_at(p, figure.end.y)
+		var covered := minf(x + half, figure.end.x) - maxf(x - half, figure.position.x)
+		if covered > 0.0: share += covered / (half * 2.0)
+	return share
+
+
 static func _hidden_behind(p: Vector2, r: float, parts_rects: Array[Rect2]) -> float:
 	var count := 0.0
 	for rect in parts_rects:
@@ -312,7 +350,7 @@ static func _seen_at(p: Vector2, z: float) -> float:
 
 ## How much a piece at p (height h) and pieces already placed hide one another (one straight in
 ## front of the other), 0 when it stands clear to the side or is much shorter and in front.
-static func _stacked(p: Vector2, r: float, h: float, placed: Array[Dictionary]) -> float:
+static func _stacked(p: Vector2, r: float, h: float, placed: Array[Dictionary], at_foot := false) -> float:
 	var cost := 0.0
 	for other in placed:
 		var o: Vector2 = other.at
@@ -321,6 +359,8 @@ static func _stacked(p: Vector2, r: float, h: float, placed: Array[Dictionary]) 
 		if dx >= reach: continue
 		var other_h := float(other.get("h", 1.0))
 		var hides := (h <= other_h * 1.3) if p.y < o.y else (h >= other_h * 0.7)
+		# a name standing at the foot is lost behind any piece in front of it
+		if at_foot and not other.get("span", false): hides = true
 		cost += (1.0 - dx / reach) * (1.0 if hides else 0.15)
 	return cost
 
@@ -374,6 +414,8 @@ static func _overlap(p: Vector2, r: float, obstacles: Array[Rect2], placed: Arra
 		var gap := p.distance_to(nearest)
 		if gap < r: cost += r - gap
 	for other in placed:
+		# a span already keeps its own rect among the obstacles
+		if other.get("span", false): continue
 		var gap := p.distance_to(other.at) - (r + float(other.r)) * 0.85
 		if gap < 0.0: cost -= gap
 	return cost

@@ -14,6 +14,8 @@ const BLADE_PATH := "res://assets/kaykit_skeletons/Skeleton_Blade.gltf"
 const SHIELD_PATH := "res://assets/kaykit_skeletons/Skeleton_Shield_Small_A.gltf"
 const NAME_FONT := "res://assets/fonts/im_fell_english_sc/IMFellEnglishSC-Regular.ttf"
 const MODEL_SCALE := 0.46
+const PROP_SCRIPT := preload("res://addons/openui_world/parts/prop.gd")
+const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutter.gd")
 const BAR_HEIGHT := 1.22
 const BAR_WIDTH := 0.5
 ## Nameplates keep a constant on-screen size: world scale = camera distance * this factor.
@@ -211,31 +213,28 @@ func appear() -> void:
 	_actor_root.position = Vector3.ZERO
 	_actor_root.rotation = Vector3.ZERO
 	_actor_root.scale = Vector3.ONE * _base_scale
-	_bar.scale = Vector3.ZERO
+	_bar.scale = Vector3.ONE * 0.9
 	_bar.visible = true
-	_smoke.restart()
-	_smoke.emitting = true
-	_rune_material.set_shader_parameter("strength", 1.0)
+	# One calm beat: the figure fades in where it stands with a small settle, the rune under it
+	# glows and dims, the nameplate follows. No rising out of the ground, no smoke burst.
+	_rune_material.set_shader_parameter("strength", 0.8)
 	_flash.light_color = _theme_color("accent", Color("7dffb0"))
-	_flash.light_energy = 1.6
+	_flash.light_energy = 0.5
 	var fade := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	fade.tween_property(_flash, "light_energy", 0.0, 0.9)
+	fade.tween_property(_flash, "light_energy", 0.0, 0.5)
 	var rune_fade := create_tween()
-	rune_fade.tween_interval(0.9)
+	rune_fade.tween_interval(0.3)
 	rune_fade.tween_method(func(v: float) -> void:
 		_rune_material.set_shader_parameter("strength", v)
-	, 1.0, float(_theme_style("rune_rest", 0.28)), 1.2)
-	var bar_in := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	bar_in.tween_interval(0.5)
-	bar_in.tween_property(_bar, "scale", Vector3.ONE, 0.3)
-	if _anim != null and _anim.has_animation("Spawn_Ground"):
-		_anim.play("Spawn_Ground")
-		if not _idle_name.is_empty():
-			_anim.queue(_idle_name)
-	else:
-		_actor_root.position.y = -0.5
-		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_actor_root, "position:y", 0.0, 0.55)
-		_play_idle()
+	, 0.8, float(_theme_style("rune_rest", 0.28)), 0.6)
+	_set_bar_alpha(0.0)
+	var bar_in := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).set_parallel(true)
+	bar_in.tween_property(_bar, "scale", Vector3.ONE, 0.25).set_delay(0.12)
+	bar_in.tween_method(func(alpha: float) -> void: _set_bar_alpha(alpha), 0.0, 1.0, 0.25).set_delay(0.12)
+	_actor_root.scale = Vector3.ONE * _base_scale * 0.94
+	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(_actor_root, "scale", Vector3.ONE * _base_scale, 0.32)
+	PROP_SCRIPT.fade_in(_model_root, 0.32)
+	_play_idle()
 	get_tree().create_timer(0.6).timeout.connect(func() -> void:
 		sfx.emit("enemy_spawn")
 	)
@@ -432,6 +431,8 @@ func _bar_label(label: Label3D, size: int, pixel: float, color: Color, priority:
 func _build_health_bar() -> void:
 	_bar.position = Vector3(0, BAR_HEIGHT, 0)
 	add_child(_bar)
+	# two figures side by side keep their plates apart (nameplates keep their place before scenery names)
+	LABEL_DECLUTTER.register(_bar, "both", 0)
 	# A small dark plate: name on top, a thin HP gauge with the numbers beside it. The plate is
 	# opaque, so it writes depth and depth of field keeps the whole nameplate sharp.
 	var plate_mesh := QuadMesh.new()

@@ -43,6 +43,9 @@ const SHAPES := {
 const UNKNOWN_SHAPE := {"h": 1.0, "r": 0.4, "kind": "mid"}
 const DEFAULT_THEME := "res://addons/openui_world/themes/dungeon/theme.tres"
 const THEME_DIR := "res://addons/openui_world/themes/%s/theme.tres"
+## Seconds a piece takes to appear (fade in with a small settle).
+const APPEAR_TIME := 0.32
+const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutter.gd")
 
 @export_enum("bridge", "tree", "pine", "rock", "tower", "gate", "wall_ruin", "house", "tent", "campfire", "statue", "well", "crystal", "portal", "cart", "barrel", "crate", "banner", "signpost", "river") var key: String = "tree":
 	set(value):
@@ -77,6 +80,7 @@ func _ready() -> void:
 	add_child(_model)
 	_caption.name = "Caption"
 	add_child(_caption)
+	LABEL_DECLUTTER.register(_caption, "both", 1)
 	_hit.name = "Hit"
 	_hit.collision_layer = 8
 	_hit.collision_mask = 0
@@ -184,16 +188,31 @@ func set_focused(on: bool) -> void:
 		(mesh as MeshInstance3D).material_overlay = _outline if on else null
 
 
-## Scenery grows up out of the table (a skin theme folds or projects its own pieces instead).
+## Scenery appears where it stands: one short fade with a small settle, no growing or dust, so
+## the table stays calm while an answer streams in (a skin theme folds or projects its own pieces).
 func appear() -> void:
 	if not is_inside_tree() or Engine.is_editor_hint(): return
-	var flat := str(prop_shape().get("kind", "")) == "flat"
-	_model.scale = Vector3(1.0, 0.02, 1.0) if not flat else Vector3(0.02, 1.0, 1.0)
-	var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_model, "scale", Vector3.ONE, 0.55 if not flat else 0.7)
+	_model.scale = Vector3.ONE * 0.94
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_model, "scale", Vector3.ONE, APPEAR_TIME)
+	fade_in(_model, APPEAR_TIME)
 	_caption.modulate.a = 0.0
-	create_tween().tween_property(_caption, "modulate:a", 1.0, 0.3).set_delay(0.35)
-	_dust()
+	create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25).set_delay(0.12)
+
+
+## Fades every mesh under `root` in from clear over `seconds` (GeometryInstance3D.transparency,
+## which any material honours in Forward+ and Compatibility), then back to the opaque pass.
+static func fade_in(root: Node, seconds: float) -> void:
+	var meshes: Array[GeometryInstance3D] = []
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		if node is GeometryInstance3D and not node is Label3D and not node is GPUParticles3D and not node is CPUParticles3D: meshes.append(node as GeometryInstance3D)
+	if meshes.is_empty() or not root.is_inside_tree(): return
+	var set_clear := func(value: float) -> void:
+		for mesh in meshes:
+			if is_instance_valid(mesh): mesh.transparency = value
+	set_clear.call(1.0)
+	var tween := root.create_tween()
+	tween.tween_method(set_clear, 1.0, 0.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func disappear() -> void:
@@ -419,9 +438,26 @@ func _update_caption() -> void:
 	_caption.visible = not text.is_empty() and not _unknown
 	var shape := prop_shape()
 	_caption.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_caption.position = Vector3(0, maxf(float(shape.get("h", 1.0)), 0.3) + 0.18, 0)
+	# over the drawn piece's real top, so a flag or a spire never runs through the name
+	_caption.position = Vector3(0, maxf(maxf(float(shape.get("h", 1.0)), _model_top()), 0.3) + 0.18, 0)
 	_caption.rotation = Vector3.ZERO
 	_fit(_caption, 58, maxf(2.2, float(shape.get("r", 0.4)) * 4.0))
+
+
+## Height of the drawn scenery above the part's base (0 when nothing is drawn yet), measured
+## at the model's rest scale so a piece still growing out of the table reads its full height.
+func _model_top() -> float:
+	if not _model.is_inside_tree(): return 0.0
+	var top := 0.0
+	var to_model := _model.global_transform.affine_inverse()
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.visible: continue
+		var box := mesh.get_aabb()
+		if box.size.length() > 12.0: continue
+		var local := to_model * mesh.global_transform
+		for i in 8: top = maxf(top, (local * box.get_endpoint(i)).y)
+	return top
 
 
 func _update_hit() -> void:

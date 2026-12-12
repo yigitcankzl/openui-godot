@@ -98,6 +98,7 @@ var pane: Control
 var backdrop: ColorRect
 var frame_holder: Control
 var panel_margin: MarginContainer
+var theme_hint: Label
 
 ## The active render target: "panel" (OpenUIView) or "world" (adventure table in a SubViewport).
 var target := "panel"
@@ -126,6 +127,9 @@ var _push_us := 0
 var _tinted_line := -1
 var _line_ids: Dictionary = {}
 var _world_loading := false
+## The text code last put in the editor (a sample, a pasted program). TextEdit emits text_changed
+## deferred, so a change is a hand edit when the text no longer matches this.
+var _set_text := ""
 ## Render or Stream, run once the 3D table has loaded.
 var _pending_action := Callable()
 
@@ -143,9 +147,8 @@ func _ready() -> void:
 	if _kept_text.is_empty():
 		_load_sample(0, false)
 	else:
-		editor.text = _kept_text
-		samples.select(-1)
-		samples.text = "Your last program"
+		_set_editor_text(_kept_text)
+		_mark_custom("Your last program", "Kept from your last visit")
 		_detect()
 	_render_now()
 	# no initial editor focus: Y switches the theme and Ctrl+V streams a pasted answer right away
@@ -583,7 +586,7 @@ static func sample_text(index: int) -> String:
 func _load_sample(index: int, render := true) -> void:
 	_stop_stream()
 	samples.select(index)
-	editor.text = sample_text(index).strip_edges() + "\n"
+	_set_editor_text(sample_text(index).strip_edges() + "\n")
 	editor.clear_undo_history()
 	note_line.text = str(SAMPLES[index].note)
 	library_pick.select(0)
@@ -604,11 +607,9 @@ func _on_clipboard_text(text: String, mode: String) -> void:
 		return
 	_stop_stream()
 	if mode == "replace" or (mode == "auto" and not editor.has_focus()):
-		editor.text = text
+		_set_editor_text(text)
 		library_pick.select(0)
-		samples.select(-1)
-		samples.text = "Pasted program"
-		note_line.text = "Pasted · %d characters" % text.length()
+		_mark_custom("Pasted program", "Pasted · %d characters" % text.length())
 		_detect()
 		_start_stream()
 	else:
@@ -617,6 +618,25 @@ func _on_clipboard_text(text: String, mode: String) -> void:
 		_detect()
 		_publish()
 	editor.grab_focus()
+
+
+func _set_editor_text(text: String) -> void:
+	editor.text = text
+	_set_text = editor.text  # the editor's own form (line endings normalised)
+
+
+## The sample menu names what is in the editor: once the text is edited by hand (typed, Ctrl+V at
+## the cursor, Clear) it is no longer the sample it shows.
+func _mark_custom(title: String, note: String) -> void:
+	samples.select(-1)
+	samples.text = title
+	note_line.text = note
+
+
+func _on_editor_changed() -> void:
+	if editor.text != _set_text and samples.text != "Custom program":
+		_mark_custom("Custom program", "Edited here · Stream or Render instantly to see it")
+	_detect()
 
 
 func _on_editor_input(event: InputEvent) -> void:
@@ -764,10 +784,13 @@ func _editor_card() -> Control:
 	editor.auto_brace_completion_enabled = true
 	editor.placeholder_text = "Paste an OpenUI Lang answer here (Ctrl+V), or pick a sample above."
 	editor.syntax_highlighter = _highlighter()
-	editor.text_changed.connect(func() -> void: _detect())
+	editor.text_changed.connect(_on_editor_changed)
 	editor.gui_input.connect(_on_editor_input)
+	# Y types into the editor while it has the keyboard; the theme hint says to click instead
+	editor.focus_entered.connect(func() -> void: theme_hint.text = "click: next")
+	editor.focus_exited.connect(func() -> void: theme_hint.text = "next")
 	column.add_child(editor)
-	column.add_child(_label("Ctrl+V in the editor pastes at the cursor. Anywhere else, or with Paste, it replaces the program and streams it.", BODY, 13, INK_SOFT, true))
+	column.add_child(_label("Ctrl+V in the editor pastes at the cursor. Anywhere else, or Paste, replaces the program and streams it. Y restyles when the editor is not focused.", BODY, 13, INK_SOFT, true))
 	var controls := GridContainer.new()
 	controls.columns = 3
 	controls.add_theme_constant_override("h_separation", 10)
@@ -839,7 +862,19 @@ func _render_column() -> Control:
 	theme_pick.custom_minimum_size = Vector2(190, 0)
 	theme_pick.item_selected.connect(_pick_theme)
 	head.add_child(theme_pick)
-	head.add_child(_hint_pair("Y", "next", Color(PAPER, 0.7)))
+	var next := _hint_pair("Y", "next", Color(PAPER, 0.7))
+	next.name = "NextTheme"
+	theme_hint = next.get_child(1) as Label
+	next.mouse_filter = Control.MOUSE_FILTER_STOP
+	next.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	next.tooltip_text = "Next theme. The Y key works whenever the code editor does not have the keyboard."
+	next.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			cycle_theme()
+			next.accept_event())
+	next.mouse_entered.connect(func() -> void: next.modulate = Color(1.25, 1.25, 1.25))
+	next.mouse_exited.connect(func() -> void: next.modulate = Color.WHITE)
+	head.add_child(next)
 	var mount := PanelContainer.new()
 	mount.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var edge := StyleBoxFlat.new()

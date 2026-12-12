@@ -100,6 +100,9 @@ var _room_zoom := 1.0
 ## (see _fit_scenery). Capped so the miniatures stay readable.
 const FIT_MAX_ZOOM := 1.5
 var _fit_px := 0.0
+## Fastest the frame slides sideways to make room (pixels a second): slow enough to read as one
+## calm drift while an answer streams in.
+const CAMERA_DRIFT_PX := 220.0
 var _fit_zoom := 1.0
 ## The first choice frames the choices, not the whole empty table (see _opening_pose), and a
 ## one-line hint says what to do. Both end with the first move.
@@ -817,7 +820,8 @@ func _make_room(delta: float) -> void:
 			elif need < spare - 60.0: _room_zoom = maxf(_room_zoom - delta * 0.2, 1.0)
 	else:
 		_room_zoom = move_toward(_room_zoom, 1.0, delta * 0.4)
-	_room_px = lerpf(_room_px, want, 1.0 - exp(-7.0 * delta))
+	# the frame drifts, it never jumps: an eased approach with a speed limit (pixels a second)
+	_room_px = move_toward(_room_px, lerpf(_room_px, want, 1.0 - exp(-2.5 * delta)), CAMERA_DRIFT_PX * delta)
 	_fit_scenery(delta, viewport, room > 0.0)
 	var world_per_px := 2.0 * cam_dist * _room_zoom * _fit_zoom * tan(deg_to_rad(cam_fov) * 0.5) / maxf(viewport.y, 1.0)
 	camera.h_offset = -(_room_px + _fit_px) * world_per_px
@@ -875,9 +879,9 @@ func _fit_scenery(delta: float, viewport: Vector2, strip_up: bool) -> void:
 			if r - l > safe.size.x: want_px = safe.get_center().x - (l + r) * 0.5
 			elif l < safe.position.x: want_px = safe.position.x - l
 			elif r > safe.end.x: want_px = safe.end.x - r
-	var k := 1.0 - exp(-4.0 * delta)
-	_fit_zoom = lerpf(_fit_zoom, want_zoom, k)
-	_fit_px = lerpf(_fit_px, want_px, k)
+	var k := 1.0 - exp(-1.8 * delta)
+	_fit_zoom = move_toward(_fit_zoom, lerpf(_fit_zoom, want_zoom, k), 0.3 * delta)
+	_fit_px = move_toward(_fit_px, lerpf(_fit_px, want_px, k), CAMERA_DRIFT_PX * delta)
 	# the figures' nameplates shrink with the pulled-back view, so two plates never overlap
 	if camera != null: camera.set_meta("openui_nameplate_scale", 1.0 / _fit_zoom)
 

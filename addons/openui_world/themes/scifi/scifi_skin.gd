@@ -20,6 +20,11 @@ const SHAPES_KNOWN := ["river"]  # flat scenery the skin draws itself (no baked 
 ## Shared with the other skins: a die visual's own transform before a theme scaled it.
 const DIE_BASE_META := "openui_die_base"
 const DIE_SCALE := 1.75
+## The KayKit skeletons' gear and idle clips, as the dungeon miniatures carry them (parts/enemy.gd).
+const GEAR := [["handslot.r", "res://assets/kaykit_skeletons/Skeleton_Blade.gltf"], ["handslot.l", "res://assets/kaykit_skeletons/Skeleton_Shield_Small_A.gltf"]]
+const IDLE_NAMES := ["Idle_Combat", "Idle", "2H_Melee_Idle", "Unarmed_Idle"]
+## A stock model draws at the dungeon miniature's scale (parts/enemy.gd MODEL_SCALE).
+const FIGURE_SCALE := 0.46
 
 var part: Node3D
 var theme: Resource
@@ -113,7 +118,7 @@ func _initial_projection() -> void:
 	if _projected or _leaving: return
 	# Theme switch or an already-written statement: project in a short cascade.
 	var order := absi(hash(statement_id)) % 7
-	_project_all(0.04 + 0.05 * order)
+	_project_all(0.02 * order)
 
 
 func _on_statement_completed(id: String) -> void:
@@ -127,20 +132,22 @@ func _project_all(delay: float) -> void:
 	for entry in _reveals:
 		var mat: ShaderMaterial = entry.mat
 		if bool(entry.get("panel", false)):
-			KIT.print_in(self, mat, entry.get("labels", []), delay + 0.06 * i, 0.4)
+			KIT.print_in(self, mat, entry.get("labels", []), delay + 0.03 * i, 0.3)
 		else:
-			KIT.materialize(self, mat, delay + 0.06 * i, 0.75)
+			# one short flicker-on: the scan line climbs the figure in a third of a second
+			KIT.materialize(self, mat, delay + 0.03 * i, 0.34)
+			KIT.glitch(self, mat, 0.35, 0.3)
 			for l in entry.get("labels", []):
 				if is_instance_valid(l):
 					(l as Label3D).modulate.a = 0.0
-					create_tween().tween_property(l, "modulate:a", 1.0, 0.25).set_delay(delay + 0.5)
+					create_tween().tween_property(l, "modulate:a", 1.0, 0.2).set_delay(delay + 0.2)
 		i += 1
 	for solid in _solids:
 		if not is_instance_valid(solid): continue
 		var target := solid.scale if solid.scale.length() > 0.01 else Vector3.ONE
-		solid.scale = target * 0.001
-		var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tween.tween_property(solid, "scale", target, 0.45).set_delay(delay + 0.12)
+		solid.scale = target * 0.85
+		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(solid, "scale", target, 0.3).set_delay(delay + 0.05)
 	# the HP segments are lit quads, not part of the plate's shader: they light up once it has printed
 	for seg in _segments:
 		if not is_instance_valid(seg): continue
@@ -150,8 +157,8 @@ func _project_all(delay: float) -> void:
 		if not is_instance_valid(b): continue
 		var mat := b.material_override as ShaderMaterial
 		var rest: float = mat.get_shader_parameter("strength")
-		mat.set_shader_parameter("strength", rest * 4.0)
-		create_tween().tween_property(mat, "shader_parameter/strength", rest, 0.9).set_delay(delay).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+		mat.set_shader_parameter("strength", rest * 2.0)
+		create_tween().tween_property(mat, "shader_parameter/strength", rest, 0.4).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:
@@ -500,22 +507,31 @@ func _build_enemy(props: Dictionary) -> void:
 	var scene := _visual("Enemy", model) as PackedScene
 	if scene != null:
 		var figure := scene.instantiate() as Node3D
-		var natural := maxf(float(figure.get_meta("height", 1.0)), 0.3)
+		# a stock model (the dungeon's own skeleton) projects at the miniature's scale, armed and idling
+		var stock := not figure.has_meta("height")
+		var stock_scale := FIGURE_SCALE * float(_knob("model_scale", 1.0))
+		if stock: _equip(figure)
+		# in the model's own units: the reveal span is scaled by the figure's transform
+		var natural := maxf(_model_height(figure) if stock else float(figure.get_meta("height", 1.0)), 0.3)
+		if stock: figure.scale = Vector3.ONE * stock_scale
 		# each kind projects in its own shade of the hostile colour, unless the program tints it
-		if figure.get_meta("projection", null) is Color and str(props.get("tint", "")).strip_edges().is_empty():
-			projection = figure.get_meta("projection")
-		height = natural * scale_value
+		if str(props.get("tint", "")).strip_edges().is_empty():
+			if (figure.get_meta("projection") if figure.has_meta("projection") else null) is Color: projection = figure.get_meta("projection")
+			elif _knob("projection", null) is Color: projection = _knob("projection", null)
+		height = natural * scale_value * (stock_scale if stock else 1.0)
 		_emitter_node = _emitter(_root, 0.26 * clampf(scale_value, 0.7, 1.4), projection, height * 0.9)
-		_figure_mat = KIT.holo(projection, 0.5, 0.2)
+		_figure_mat = KIT.holo(projection, float(_knob("intensity", 0.5)), float(_knob("body", 0.2)))
 		_figure_mat.set_shader_parameter("scan_density", 46.0)
-		_figure_mat.set_shader_parameter("scan_strength", 0.1)
+		_figure_mat.set_shader_parameter("scan_strength", float(_knob("scan_strength", 0.1)))
 		_figure_mat.set_shader_parameter("fresnel_power", 1.8)
 		_figure_depth = KIT.holo_solid(_figure_mat, true)
 		_figure_world_height = natural * 1.04
 		KIT.holo_detail(_figure_mat, figure)
 		_project_figure(figure)
 		figure.name = "Figure"
-		figure.scale = Vector3.ONE * scale_value
+		figure.scale = (figure.scale if stock else Vector3.ONE) * scale_value
+		# a stock figure leans back a touch toward the high camera so its face reads under a hood
+		if stock: figure.rotation.x = deg_to_rad(float(_knob("model_lean", -10.0)))
 		figure.position.y = 0.05
 		_figure_holder.add_child(figure)
 		_figure = figure
@@ -533,6 +549,8 @@ func _build_enemy(props: Dictionary) -> void:
 	var holder: Node3D = plate.holder
 	holder.position = Vector3(0, 0.0, 0.42)
 	holder.rotation.x = -0.42
+	# plates of figures standing side by side slide apart instead of printing over each other
+	PROP.LABEL_DECLUTTER.register(holder, "side", 0)
 	_plate_mat = plate.mat
 	_plate_title = KIT.label(str(props.get("name", "Hostile")).to_upper(), 60, 0.0015, KIT.font(theme, true), KIT.ice(theme))
 	_plate_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -580,6 +598,11 @@ func _build_enemy(props: Dictionary) -> void:
 func _loop_idle(figure: Node3D) -> void:
 	var player := figure.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var idle := str(figure.get_meta("idle", ""))
+	if idle.is_empty() and player != null:
+		for candidate in IDLE_NAMES:
+			if player.has_animation(candidate):
+				idle = candidate
+				break
 	if player == null or idle.is_empty() or not player.has_animation(idle): return
 	var clip := player.get_animation(idle)
 	clip.loop_mode = Animation.LOOP_LINEAR
@@ -595,10 +618,23 @@ func _project_figure(figure: Node3D) -> void:
 		var mi := node as MeshInstance3D
 		if mi.mesh == null: continue
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sources: Array[Material] = []
+		for s in mi.mesh.get_surface_count(): sources.append(mi.get_active_material(s))
+		# a material_override would win over the per-surface projection passes
+		mi.material_override = null
 		for s in mi.mesh.get_surface_count():
-			var src := mi.get_active_material(s) as BaseMaterial3D
-			if src == null or src.albedo_texture != null:
+			var src := sources[s] as BaseMaterial3D
+			if src == null or src.albedo_texture == _figure_mat.get_shader_parameter("detail_albedo"):
 				mi.set_surface_override_material(s, _figure_depth)
+				continue
+			if src.albedo_texture != null:
+				# a second texture atlas in the same model (scenery mixes packs): its own lit pass
+				var textured := _figure_mat.duplicate() as ShaderMaterial
+				textured.set_shader_parameter("detail_albedo", src.albedo_texture)
+				var textured_depth := _figure_depth.duplicate() as ShaderMaterial
+				textured_depth.next_pass = textured
+				mi.set_surface_override_material(s, textured_depth)
+				_figure_surfaces.append(textured_depth)
 				continue
 			var lit := _figure_mat.duplicate() as ShaderMaterial
 			var c := src.albedo_color
@@ -641,7 +677,8 @@ func _build_prop(props: Dictionary) -> void:
 	_figure_holder = Node3D.new()
 	_figure_holder.name = "Projection"
 	_root.add_child(_figure_holder)
-	var mesh := _visual("Prop", key) as Mesh
+	var visual := _visual("Prop", key)
+	var mesh := visual as Mesh
 	var top := float(shape.get("h", 1.0))
 	if str(shape.get("kind", "")) == "flat" and SHAPES_KNOWN.has(key):
 		# a projected channel: lit banks and flow chevrons running downstream on the glass
@@ -658,6 +695,33 @@ func _build_prop(props: Dictionary) -> void:
 		_figure = KIT.mesh_node(plane, _figure_mat, Vector3(0, 0.012, 0))
 		_figure.name = "Channel"
 		_figure_holder.add_child(_figure)
+		_reveal(_figure_mat, [], false)
+	elif visual is PackedScene:
+		# the dungeon's own scenery model, scanned onto the glass in the table's cool ink
+		var piece := (visual as PackedScene).instantiate() as Node3D
+		# a plain subtree, not an instance: a baked scene must keep the cleared material overrides
+		piece.scene_file_path = ""
+		for light in piece.find_children("*", "Light3D", true, false):
+			light.get_parent().remove_child(light)
+			light.queue_free()
+		for particles in piece.find_children("*", "GPUParticles3D", true, false) + piece.find_children("*", "CPUParticles3D", true, false):
+			(particles as Node3D).visible = false
+		var piece_scale := float(_knob("model_scale", 1.0))
+		piece.scale *= piece_scale
+		top = maxf(_model_height(piece), 0.2)
+		_emitter_node = _emitter(_root, clampf(float(shape.get("r", 0.4)) * 0.55, 0.14, 0.5), terrain, 0.0)
+		_figure_mat = KIT.holo(terrain, intensity, float(_knob("body", 0.06)))
+		_figure_mat.set_shader_parameter("scan_density", 46.0)
+		_figure_mat.set_shader_parameter("scan_strength", float(_knob("scan_strength", 0.12)))
+		_figure_mat.set_shader_parameter("fresnel_power", 1.8)
+		_figure_depth = KIT.holo_solid(_figure_mat, true)
+		_figure_world_height = top / piece_scale * 1.04
+		KIT.holo_detail(_figure_mat, piece)
+		_project_figure(piece)
+		piece.name = "Scan"
+		piece.position.y = 0.04
+		_figure_holder.add_child(piece)
+		_figure = piece
 		_reveal(_figure_mat, [], false)
 	elif mesh != null:
 		top = maxf(mesh.get_aabb().end.y, 0.2)
@@ -681,6 +745,7 @@ func _build_prop(props: Dictionary) -> void:
 		tag.position = Vector3(0, top + 0.22, 0)
 		KIT.fit(tag, 64, maxf(2.2, float(shape.get("r", 0.4)) * 4.0), 30)
 		_root.add_child(tag)
+		PROP.LABEL_DECLUTTER.register(tag, "both", 1)
 		_reveal(_figure_mat, [tag], false)
 
 
@@ -709,6 +774,39 @@ func _unknown_standee(model: String, height: float, hostile: Color) -> void:
 	for l in [header, title, sub]: holder.add_child(l)
 	_figure_mat = mat
 	_reveal(mat, [header, title, sub])
+
+
+## Arms a stock KayKit skeleton with the blade and shield the dungeon miniatures carry.
+func _equip(figure: Node3D) -> void:
+	var skeletons := figure.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty(): return
+	var skeleton := skeletons[0] as Skeleton3D
+	for entry in GEAR:
+		if skeleton.find_bone(entry[0]) < 0 or not ResourceLoader.exists(entry[1]): continue
+		var attach := BoneAttachment3D.new()
+		attach.bone_name = entry[0]
+		skeleton.add_child(attach)
+		attach.add_child((load(entry[1]) as PackedScene).instantiate())
+
+
+## Height above its origin of everything a model draws, in its parent's units (its own scale
+## included), before it enters the tree.
+static func _model_height(model: Node3D) -> float:
+	var top := 0.0
+	var meshes: Array = model.find_children("*", "MeshInstance3D", true, false)
+	for node in meshes:
+		var mi := node as MeshInstance3D
+		if mi.mesh == null: continue
+		var xform := Transform3D.IDENTITY
+		var walk: Node = mi
+		while walk != null and walk != model:
+			if walk is Node3D: xform = (walk as Node3D).transform * xform
+			walk = walk.get_parent()
+		xform = model.transform * xform
+		var box := mi.mesh.get_aabb()
+		if box.size.length() > 12.0: continue
+		for i in 8: top = maxf(top, (xform * box.get_endpoint(i)).y - model.position.y)
+	return top
 
 
 ## The theme's own resource for a vocabulary key (part_visuals), or null for an unknown key.

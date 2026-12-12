@@ -29,4 +29,4 @@ All CC0 1.0, renamed by what they do (`tick`, `complete`, `spawn`, `roll`, `swit
 
 ## Paper theme (`themes/paper/`)
 
-- The figure cut-outs (`cutouts/enemy_*`, `item_*`, `prop_<key>`, `land_*`) are inked renders of CC0 KayKit and Quaternius models (`tools/paper_art/render_models.gd` + `ink_pass.py`); only the renders are shipped. Per-model sources are in the [paper credits](../themes/paper/assets/CREDITS.md).
+- The paper and sci-fi themes restyle the dungeon theme's skeletons, wares and scenery with their own shaders. The few paper cut-outs left (`cutouts/item_coin_purse`, `item_crate`, `item_lantern`, `land_*`) are inked renders of CC0 KayKit and Quaternius models (`tools/paper_art/render_models.gd` + `ink_pass.py`); only the renders are shipped. Per-model sources are in the [paper credits](../themes/paper/assets/CREDITS.md).

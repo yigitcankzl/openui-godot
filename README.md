@@ -4,9 +4,9 @@
 
 OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides how it looks.
 
-![One recorded live OpenUI Lang answer streaming three choice cards into paper, then switching to sci-fi and dungeon without changing the program](docs/hero.gif)
+![One recorded live OpenUI Lang answer (two skeleton knights, a stone bridge, a campfire and a ruined tower) streaming into the dungeon at 4× speed, then switching to paper and sci-fi without changing the program](docs/hero.gif)
 
-The hero is the adventure's opening beat: a recorded live answer (qwen3-next-80b-instruct) to a prompt that names the three destinations, replayed at its recorded chunk timings. It demonstrates streaming and theme switching, not an independent story sample.
+The hero is a recorded live answer (qwen3-next-80b-instruct, 11 Dec) to "Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike.", replayed at its recorded chunk timings played four times faster (the GIF says so), then switched with the Y key a player uses. It demonstrates streaming and theme switching, not an independent story sample. `tools/record_hero_gif.sh` rebuilds it.
 
 Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world parts—statement by statement.<br>
 The same program can render in any installed theme.<br>
@@ -61,7 +61,7 @@ Copy `addons/openui` into your project's `addons/` folder for UI; add `addons/op
 | Addon | What it holds | Size |
 |---|---|---|
 | `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI, OpenUI default (82 components) and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
-| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 48 MB |
+| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 42 MB |
 
 ### 60-second quick start
 
@@ -153,7 +153,7 @@ In the bundled Live 2D example a recorded model answer streams Intelligent UI's 
 
 - **Click** captures mouse look or activates the focused world part.
 - **E** activates the focused world part.
-- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target (click outside the editor first).
+- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target whenever the code editor does not have the keyboard; the `Y next` hint beside the theme menu is also a button.
 - **T** opens the storyteller prompt.
 - **X** toggles the stream X-ray.
 - **B** opens Brom's shop window, **C** the character sheet and quest log (hand-authored programs, no model call).

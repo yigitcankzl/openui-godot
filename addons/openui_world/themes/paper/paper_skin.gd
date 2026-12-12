@@ -56,6 +56,10 @@ var _tear_pivots: Array[Node3D] = []
 var _plate_title: Label3D
 var _external: Array[Node] = []  # paper pieces parented inside the part's own nodes
 var _finished := false
+## A papercraft model (the dungeon's own 3D model rebuilt in card) instead of a flat cut-out:
+## its materials (KIT.papercraft; the first is the shared ink outline) and animation player.
+var _model_mats: Array[ShaderMaterial] = []
+var _model_anim: AnimationPlayer
 
 
 func setup(next_part: Node3D, next_theme: Resource) -> void:
@@ -100,7 +104,7 @@ func _initial_fold() -> void:
 	if part != null and not part.visible: return
 	# Theme switch or an already-written statement: fold up in a short cascade, no accent.
 	var order := absi(hash(statement_id)) % 7
-	_fold_all(0.05 + 0.06 * order)
+	_fold_all(0.02 * order)
 
 
 func _on_statement_completed(id: String) -> void:
@@ -116,7 +120,7 @@ func _fold_all(delay: float) -> void:
 	var i := 0
 	for hinge in _hinges:
 		if not is_instance_valid(hinge): continue
-		KIT.fold_up(self, hinge, delay + 0.07 * i)
+		KIT.fold_up(self, hinge, delay + 0.035 * i)
 		i += 1
 
 
@@ -158,6 +162,8 @@ func _update_focus() -> void:
 				m.material_overlay = null
 	if focused == _focused: return
 	_focused = focused
+	if not _model_mats.is_empty():
+		_model_mats[0].set_shader_parameter("ink", KIT.color(theme, "accent", KIT.VERMILION) if focused else KIT.color(theme, "ink", KIT.INK))
 	for half in _halves:
 		if is_instance_valid(half): (half.material_override as ShaderMaterial).set_shader_parameter("accent", 1.0 if focused else 0.0)
 	if _figure_hinge != null:
@@ -325,6 +331,8 @@ func _rebuild(props: Dictionary) -> void:
 	_hp_label = null
 	_roll_label = null
 	_figure_hinge = null
+	_model_mats.clear()
+	_model_anim = null
 	_tear_pivots.clear()
 	_plate_title = null
 	match kind:
@@ -457,11 +465,22 @@ func _build_enemy(props: Dictionary) -> void:
 	var holder := Node3D.new()
 	holder.name = "Figure"
 	_root.add_child(holder)
-	if art != null:
+	var scene := _visual_scene("Enemy", model)
+	if scene != null:
+		# the card model stands as tall as the cut-out did (part_styles.Enemy.model_height)
+		var figure := scene.instantiate() as Node3D
+		var natural := maxf(KIT.model_height(figure), 0.1)
+		var figure_scale := float(_knob("model_height", 0.6)) * clampf(float(props.get("scale", 1.0)), 0.4, 2.2) / natural
+		_figure_hinge = _paper_model(figure, holder, Transform3D(Basis().scaled(Vector3.ONE * figure_scale), Vector3.ZERO), true)
+		# leaning back a little toward the reader, like a standee: the face shows under a hat or a
+		# hood from the high camera over the book
+		holder.rotation.x = deg_to_rad(float(_knob("model_lean", -26.0)))
+	elif art != null:
 		_figure_hinge = _figure(art, height, holder)
 	else:
 		_figure_hinge = _standee(KIT.humanize(model if not model.is_empty() else "unknown"), height * 0.86, holder)
 	var plate := _nameplate(str(props.get("name", "Enemy")), float(_knob("plate_width", 0.7)), Vector3(0, 0, 0.2), _root, "hp")
+	PROP.LABEL_DECLUTTER.register((plate.hinge as Node3D).get_parent() as Node3D, "side", 0)
 	_plate_title = plate.title
 	_hp_label = plate.sub
 	_hp_label.position = Vector3(-0.2, 0.05, 0.004)
@@ -526,6 +545,51 @@ func _knob(key: String, fallback: Variant) -> Variant:
 	return fallback
 
 
+func _visual_scene(part_type: String, key: String) -> PackedScene:
+	if theme != null and theme.has_method("visual"):
+		var res: Variant = theme.call("visual", part_type, key)
+		if res is PackedScene: return res as PackedScene
+	return null
+
+
+## A model the part itself built (its `_visual` or `_model`), the newest one when an old one is
+## still waiting to be freed; null when it has none.
+func _part_model(holder_name: String) -> Node3D:
+	var holder: Variant = part.get(holder_name)
+	if not holder is Node3D: return null
+	var children := (holder as Node3D).get_children()
+	children.reverse()
+	for child in children:
+		if child is Node3D and not (child as Node).is_queued_for_deletion(): return child as Node3D
+	return null
+
+
+## The same 3D model the dungeon draws, rebuilt as a folded card model (KIT.papercraft) on a
+## hinge at its foot, so it folds up from the page like every other piece. `xform` places the
+## model in the part's space; a figure is equipped and idles.
+func _paper_model(model: Node3D, parent: Node3D, xform: Transform3D, figure := false) -> Node3D:
+	var hinge := Node3D.new()
+	hinge.name = "PaperModel"
+	model.transform = xform
+	# scenery as a plain subtree, not an instance: a baked scene must keep its cleared material
+	# overrides (figures keep theirs: a glb sets none, and its rig must stay an instance)
+	if not figure: model.scene_file_path = ""
+	# a copy of the part's own (hidden) model carries the hidden render layers: show it again
+	for node in [model] + model.find_children("*", "VisualInstance3D", true, false):
+		for meta in [HIDDEN_META, "scifi_hidden_layers"]:
+			if not node.has_meta(meta): continue
+			(node as VisualInstance3D).layers = int(node.get_meta(meta))
+			node.remove_meta(meta)
+	hinge.add_child(model)
+	if figure: _model_anim = KIT.pose_figure(model, _bob_phase)
+	_model_mats = KIT.papercraft(model, theme)
+	var tint_text := str(part.get_meta("openui_props", {}).get("tint", "")).strip_edges()
+	if not tint_text.is_empty():
+		for i in range(1, _model_mats.size()): _model_mats[i].set_shader_parameter("tint", Color.from_string(tint_text, Color.WHITE).lerp(Color.WHITE, 0.35))
+	_add_hinge(hinge, parent)
+	return hinge
+
+
 func _visual_texture(part_type: String, key: String) -> Texture2D:
 	if theme != null and theme.has_method("visual"):
 		var res: Variant = theme.call("visual", part_type, key)
@@ -540,7 +604,17 @@ func _build_item(props: Dictionary) -> void:
 	holder.name = "Ware"
 	_root.add_child(holder)
 	var height := float(_knob("height", 0.58))
-	if art != null:
+	var ware := _part_model("_visual")
+	if ware != null and _visual_scene("Item", model) != null:
+		var at := part.global_transform.affine_inverse() * ware.global_transform if ware.is_inside_tree() else ware.transform
+		# card wares print larger than the miniature they copy, so the shelf reads
+		# (part_styles.Item.model_scale), but no wider than their mount (max_width)
+		var copy := ware.duplicate() as Node3D
+		var wide := (at.basis * KIT.model_box(copy).size).abs()
+		var grow := minf(float(_knob("model_scale", 1.4)), float(_knob("max_width", 0.44)) / maxf(maxf(wide.x, wide.z), 0.01))
+		at.basis = at.basis.scaled(Vector3.ONE * grow)
+		_figure_hinge = _paper_model(copy, holder, at)
+	elif art != null:
 		# wide wares (a helm, a chest) keep to the mount instead of towering over the counter
 		_figure_hinge = _figure(art, height, holder, float(_knob("max_width", 0.0)))
 	else:
@@ -575,6 +649,10 @@ func _build_prop(props: Dictionary) -> void:
 		ribbon.name = "PrintedRiver"
 		ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(ribbon)
+	elif _visual_scene("Prop", key) != null and str(shape.get("kind", "")) != "flat":
+		var piece := _visual_scene("Prop", key).instantiate() as Node3D
+		_figure_hinge = _paper_model(piece, holder, Transform3D(Basis().scaled(Vector3.ONE * float(_knob("model_scale", 1.0))), Vector3.ZERO))
+		if key != "bridge": _tufts(_figure_hinge, key, float(shape.get("r", 0.4)) * float(_knob("model_scale", 1.0)))
 	elif art != null:
 		var height := float(shape.get("h", 1.0)) * size_scale
 		if str(shape.get("kind", "")) == "span":
@@ -594,6 +672,37 @@ func _build_prop(props: Dictionary) -> void:
 		plate_holder.position = Vector3(0, 0, depth * 0.6 + 0.1)
 		_root.add_child(plate_holder)
 		_nameplate(text, float(_knob("plate_width", 0.5)), Vector3.ZERO, plate_holder)
+		# a place name standing at the foot slides along the table, never up off it
+		PROP.LABEL_DECLUTTER.register(plate_holder, "side", 1)
+
+
+## Folded paper grass round the foot of a scenery model, so it stands in a place on the page:
+## a few tufts of three green card blades, folded up with the piece and inked like it.
+func _tufts(hinge: Node3D, key: String, radius: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var tufts := Node3D.new()
+	tufts.name = "PaperGrass"
+	var card := StandardMaterial3D.new()
+	card.albedo_color = _knob("grass", Color("6f9a4a"))
+	var count := 5
+	for i in count:
+		var angle := (float(i) + rng.randf_range(0.1, 0.6)) / float(count) * TAU
+		var tuft := Node3D.new()
+		tuft.position = Vector3(cos(angle), 0.0, sin(angle)) * radius * rng.randf_range(0.95, 1.2)
+		tuft.rotation.y = rng.randf() * TAU
+		tufts.add_child(tuft)
+		for b in 3:
+			var blade := MeshInstance3D.new()
+			var prism := PrismMesh.new()
+			prism.size = Vector3(0.09, rng.randf_range(0.2, 0.32), 0.01)
+			blade.mesh = prism
+			blade.material_override = card
+			blade.position = Vector3((b - 1) * 0.05, prism.size.y * 0.5, 0.0)
+			blade.rotation = Vector3(rng.randf_range(-0.2, 0.2), float(b) * 1.0, (b - 1) * 0.35)
+			tuft.add_child(blade)
+	KIT.papercraft(tufts, theme)
+	hinge.add_child(tufts)
 
 
 ## Printed ground round the foot of a standing piece (a hatched shadow, grass, pebbles), so it
@@ -893,9 +1002,10 @@ func _flinch() -> void:
 ## Death: the pop-up tears down its seam and both halves fall back onto the page.
 func _tear() -> void:
 	_dead = true
-	if _tear_pivots.size() < 2: return
+	if _tear_pivots.size() < 2 and _model_mats.is_empty(): return
 	var tween := create_tween().set_parallel(true)
-	for i in 2:
+	if _model_anim != null: _model_anim.pause()
+	for i in _tear_pivots.size():
 		var pivot := _tear_pivots[i]
 		var sgn := 1.0 if i == 0 else -1.0
 		tween.tween_property(pivot, "rotation:z", sgn * 0.42, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -939,7 +1049,7 @@ func _follow(delta: float) -> void:
 			# cut-out in a back corner reads as a flat pop-up, not a card seen edge-on; a printed
 			# river lies in the page and never turns
 			var cam := get_viewport().get_camera_3d()
-			if cam != null and not _dead and _figure_hinge != null:
+			if cam != null and not _dead and _figure_hinge != null and not (kind == "Prop" and not _model_mats.is_empty()):
 				var yaw: float
 				if kind == "Prop":
 					var back := part.global_basis.orthonormalized().inverse() * cam.global_basis.z
@@ -980,7 +1090,7 @@ func _seat_dice() -> void:
 ## A paper figure never stands perfectly still: a sub-degree sway sampled at 12 fps,
 ## so it reads as stop-motion rather than a tween.
 func _stop_motion_sway() -> void:
-	if _figure_hinge == null or _dead or not _folded_up or _flinching: return
+	if _figure_hinge == null or _dead or not _folded_up or _flinching or not _model_mats.is_empty(): return
 	var t := floorf(Time.get_ticks_msec() / 83.0) * 0.083
 	_figure_hinge.rotation.z = 0.012 * sin(t * 1.7 + _bob_phase) + 0.005 * sin(t * 4.3 + _bob_phase * 2.0)
 
