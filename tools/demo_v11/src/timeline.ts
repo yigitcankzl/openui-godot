@@ -40,8 +40,8 @@ export const defaultMarks: Marks = {
 	shop: 0.833,
 	buy: 2.767,
 	yMenus: 4.333,
-	city: 1.4,
-	tps: 1.2,
+	city: 0.6,
+	tps: 1.0,
 	rpg: 1.4,
 	editor: 0.4,
 	pgStream: 1.0,
@@ -61,15 +61,15 @@ export const T = {
 	enter: 226,
 	morph: [236, 256],
 	build: [236, 520],
-	worlds: [520, 800], // each world holds at least 1.5 s once settled
-	menus: [800, 985],
-	pg: [985, 1245],
-	games: [1245, 1485],
-	nodes: [1485, 1715],
-	outro: [1715, 1785],
-	logo: [1785, 1915],
+	worlds: [520, 790], // each world holds at least 1.5 s once settled
+	menus: [790, 955],
+	pg: [955, 1215],
+	games: [1215, 1550], // three in-game builds, 3.5 s each at 1x
+	nodes: [1550, 1780],
+	outro: [1780, 1840],
+	logo: [1840, 1970],
 };
-export const DEMO_FRAMES = 1915;
+export const DEMO_FRAMES = 1970;
 
 // the cold open: three settled worlds, cross-blurred
 export const COLD = [0, 46, 96];
@@ -92,7 +92,7 @@ export const menusKeys = (M: Marks) => [
 ];
 export const pgFrom = (M: Marks) => M.pgStream - 0.6;
 export const pgKeys = (M: Marks) => M.pgY.map((y) => ({at: T.pg[0] + LEAD + s2f(y - pgFrom(M)), key: 'Y'}));
-export const GAMES = {at: T.games[0] + LEAD, len: 72, rate: 2}; // three games, 2.4 s each
+export const GAMES = {at: T.games[0] + LEAD, len: 105}; // three games, 3.5 s each
 export const NODES = {at: T.nodes[0] + 10, len: 105}; // inspector 3.5 s, then the editor
 // the editor shot zooms on the scene tree so its rows read at about 20 px in the film
 export const EDITOR_ZOOM: [number, number] = [2.15, 2.3];
