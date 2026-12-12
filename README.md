@@ -61,7 +61,7 @@ Copy `addons/openui` into your project's `addons/` folder for UI; add `addons/op
 | Addon | What it holds | Size |
 |---|---|---|
 | `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI, OpenUI default (82 components) and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
-| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 48 MB |
+| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 42 MB |
 
 ### 60-second quick start
 

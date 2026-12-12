@@ -11,6 +11,7 @@ extends OpenUIWorldTheme
 ##   camera_pose(target)   - the locked 3/4 view over the book
 ## Hosts that never call the stage hooks still get paper parts.
 
+const KIT := preload("res://addons/openui_world/themes/paper/paper_kit.gd")
 const SKIN := preload("res://addons/openui_world/themes/paper/paper_skin.gd")
 const STAGE := preload("res://addons/openui_world/themes/paper/paper_stage.gd")
 const SKINNED := ["Enemy", "Item", "MapTable", "ChoiceCard", "Note", "PriceTag", "Say", "CoinPile", "Dice", "Prop"]
@@ -164,6 +165,16 @@ func camera_pose(target: String) -> Dictionary:
 
 
 ## In-game Windows (shops, quest logs, character sheets) in this world's look: paper_window.gd.
+## Inspector thumbnails: the same folded-card model the table shows (cut-outs stay cut-outs).
+func thumbnail_subject(part_type: String, key: String) -> Node3D:
+	var res := visual(part_type, key)
+	if not res is PackedScene: return null
+	var node := (res as PackedScene).instantiate() as Node3D
+	if part_type == "Enemy": KIT.pose_figure(node)
+	KIT.papercraft(node, self)
+	return node
+
+
 func make_window_frame() -> Control:
 	var script: Variant = style("Window", "script", preload("res://addons/openui_world/themes/paper/paper_window.gd"))
 	var frame: Object = (script as Script).new()

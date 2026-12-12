@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://addons/openui_world/themes/scifi/scifi_theme.gd" id="1_theme"]
 [ext_resource type="FontFile" path="res://addons/openui_world/themes/scifi/fonts/ChakraPetch-Bold.ttf" id="2_display"]
 [ext_resource type="FontFile" path="res://addons/openui_world/themes/scifi/fonts/JetBrainsMono.ttf" id="3_mono"]
-[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/enemy_skeleton_warrior.tscn" id="4_skeleton_warrior"]
-[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/enemy_skeleton_minion.tscn" id="5_skeleton_minion"]
-[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/enemy_skeleton_rogue.tscn" id="6_skeleton_rogue"]
-[ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/enemy_skeleton_mage.tscn" id="7_skeleton_mage"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Warrior.glb" id="4_skeleton_warrior"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Minion.glb" id="5_skeleton_minion"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Rogue.glb" id="6_skeleton_rogue"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/assets/kaykit_skeletons/Skeleton_Mage.glb" id="7_skeleton_mage"]
 [ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/item_sword.tscn" id="8_sword"]
 [ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/item_axe.tscn" id="9_axe"]
 [ext_resource type="PackedScene" path="res://addons/openui_world/themes/scifi/props/item_shield.tscn" id="10_shield"]
@@ -27,25 +27,25 @@
 [ext_resource type="AudioStream" path="res://addons/openui_world/themes/scifi/sounds/roll.ogg" id="s_roll"]
 [ext_resource type="AudioStream" path="res://addons/openui_world/themes/scifi/sounds/switch.ogg" id="s_switch"]
 [ext_resource type="AudioStream" path="res://addons/openui_world/themes/scifi/sounds/click.ogg" id="s_click"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_bridge.res" id="p_bridge"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_tree.res" id="p_tree"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_pine.res" id="p_pine"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_rock.res" id="p_rock"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_tower.res" id="p_tower"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_gate.res" id="p_gate"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_wall_ruin.res" id="p_wall_ruin"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_house.res" id="p_house"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_tent.res" id="p_tent"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_campfire.res" id="p_campfire"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_statue.res" id="p_statue"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_well.res" id="p_well"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_crystal.res" id="p_crystal"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_portal.res" id="p_portal"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_cart.res" id="p_cart"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_barrel.res" id="p_barrel"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_crate.res" id="p_crate"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_banner.res" id="p_banner"]
-[ext_resource type="ArrayMesh" path="res://addons/openui_world/themes/scifi/props/prop_signpost.res" id="p_signpost"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/bridge.tscn" id="p_bridge"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/tree.tscn" id="p_tree"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/pine.tscn" id="p_pine"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/rock.tscn" id="p_rock"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/tower.tscn" id="p_tower"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/gate.tscn" id="p_gate"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/wall_ruin.tscn" id="p_wall_ruin"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/house.tscn" id="p_house"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/tent.tscn" id="p_tent"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/campfire.tscn" id="p_campfire"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/statue.tscn" id="p_statue"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/well.tscn" id="p_well"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/crystal.tscn" id="p_crystal"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/portal.tscn" id="p_portal"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/cart.tscn" id="p_cart"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/barrel.tscn" id="p_barrel"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/crate.tscn" id="p_crate"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/banner.tscn" id="p_banner"]
+[ext_resource type="PackedScene" path="res://addons/openui_world/themes/dungeon/scenery/signpost.tscn" id="p_signpost"]
 
 [sub_resource type="Environment" id="Environment_scifi"]
 background_mode = 1
@@ -95,10 +95,10 @@ part_styles = {
 "Stream": {"script": ExtResource("s_stream")},
 "ChoiceCard": {"size": Vector2(0.54, 0.72)},
 "Dice": {"body": Color(0.2, 0.24, 0.32, 1), "label_size": 56, "numerals": Color(0.247, 0.878, 0.91, 1)},
-"Enemy": {"height": 1.0, "plate_width": 0.64},
+"Enemy": {"height": 1.0, "plate_width": 0.64, "projection": Color(1, 0.36, 0.3, 1), "intensity": 0.36, "body": 0.12, "scan_strength": 0.28},
 "Inspector": {"button": Color(0.024, 0.055, 0.1, 1), "chamfer": 18, "code": Color(0.0, 0.016, 0.04, 1), "corner": 0, "danger_ink": Color(1, 0.624, 0.18, 1), "ink": Color(0.918, 0.965, 1, 1), "knob": Color(0.918, 0.965, 1, 1), "muted": Color(0.486, 0.545, 0.651, 1), "on_accent": Color(0.02, 0.031, 0.059, 1), "panel": Color(0.012, 0.027, 0.059, 0.94), "pressed_ink": Color(0.918, 0.965, 1, 1), "rule": Color(0.247, 0.878, 0.91, 0.85), "rule_width": 1, "ruled": true, "shadow": Color(0.247, 0.878, 0.91, 0.1), "shadow_size": 16, "string": Color(0.486, 0.941, 0.784, 1), "thumb": Color(0.008, 0.02, 0.045, 1), "track": Color(0.06, 0.1, 0.17, 1)},
 "Item": {"plate_width": 0.5},
-"Prop": {"body": 0.06, "intensity": 0.4},
+"Prop": {"body": 0.1, "intensity": 0.6, "scan_strength": 0.26},
 "MapTable": {"label_size": 50, "title_size": 44},
 "Note": {"size": Vector2(0.56, 0.66)},
 "Prompt": {"ink": Color(0.918, 0.965, 1, 1), "plate": Color(0.012, 0.031, 0.067, 0.9), "rule": Color(0.247, 0.878, 0.91, 1)},

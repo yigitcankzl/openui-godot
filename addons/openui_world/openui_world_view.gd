@@ -28,13 +28,22 @@ const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutt
 ## host scene already has its own WorldEnvironment).
 @export var apply_theme_rig := true
 
-const THEME_FLIP_TIME := 0.6
-const THEME_FLIP_STAGGER := 0.24
+## A switch cross-fades the whole frame over this many seconds (see set_theme).
+const THEME_FADE_TIME := 0.42
+## Each part settles from this share of its size over THEME_SETTLE_TIME, a beat after the one on
+## its left (THEME_SETTLE_STAGGER, at most six beats).
+const THEME_SETTLE_FROM := 0.97
+const THEME_SETTLE_TIME := 0.3
+const THEME_SETTLE_STAGGER := 0.03
 const SHOWCASE_THEMES := ["paper", "scifi", "dungeon"]
-## Fold and scan switches take every part out of the outgoing look within this share of its own
-## turn delay, so nothing of the old world is left standing on the new stage; the new look still
-## lands one part after another.
-const THEME_LEAVE_RIPPLE := 0.25
+## A part the layout moves while an answer streams in waits GLIDE_HOLD seconds for the new spot to
+## hold, then glides there over GLIDE_TIME (see _glide_moved_parts).
+const GLIDE_HOLD := 0.3
+const GLIDE_TIME := 0.5
+const GLIDE_TARGET_META := "openui_glide_target"
+const GLIDE_AT_META := "openui_glide_at"
+const GLIDE_PENDING_META := "openui_glide_pending"
+const GLIDE_TWEEN_META := "openui_glide_tween"
 
 var last_result: Dictionary = {}
 var reconciled_count := 0
@@ -69,6 +78,8 @@ var _theme_environment: WorldEnvironment
 var _theme_key_light: DirectionalLight3D
 var _theme_fill_light: DirectionalLight3D
 var _theme_generation := 0
+var _fade_layer: CanvasLayer
+var _stream_settling := false
 var _placements: Dictionary = {}
 
 
@@ -128,7 +139,10 @@ func end_stream() -> Dictionary:
 	_program = _stream.program()
 	_streaming = false
 	_capture_defaults()
+	# the stream's last layout still glides (a part moved by the final statement)
+	_stream_settling = true
 	_reconcile(last_result.get("root"), true)
+	_stream_settling = false
 	_sync_queries()
 	_emit_completed(last_result.get("statements", []))
 	stream_finished.emit()
@@ -239,11 +253,11 @@ func statement_node(statement_id: String) -> Node3D:
 
 ## Re-skins the mounted scene in place. No program parse or state reset happens here.
 ## A theme can be a Resource or a theme id found below addons/openui_world/themes/.
-## With animate, parts flip edge-on one after another (left to right on screen), swap
-## their look while hidden, and land in the new theme; light and fog cross-fade underneath.
-## When either theme sets part_transition = "fold", parts fold flat into the table and
-## stand up again instead (pop-up book style); "scan" (holograms) collapses each part to a
-## bright line like a CRT turning off and powers it back on in the new look.
+## With animate, the switch is a calm cross-fade: the last frame of the old world fades out over
+## the new one (THEME_FADE_TIME), every part takes its new look in place at once and settles with
+## a small ease, light and fog change underneath the fade. Nothing scatters, flies in or moves
+## across the table; a theme's own skin adds its short entrance (a pop-up unfolding, a hologram
+## flickering on) inside the fade. part_transition only names that entrance now.
 func set_theme(next: Variant, animate := true) -> bool:
 	var resolved: OpenUIWorldTheme = _resolve_theme(next)
 	if resolved == null: return false
@@ -252,33 +266,30 @@ func set_theme(next: Variant, animate := true) -> bool:
 	# Y continues from whichever theme is showing, however it got there.
 	if _theme_paths.has(theme.id): _theme_index = _theme_paths.find(theme.id)
 	var animated := animate and is_inside_tree() and not Engine.is_editor_hint() and previous != resolved
-	var fold := animated and (theme.part_transition == "fold" or (previous != null and previous.part_transition == "fold"))
-	var scan := animated and not fold and (theme.part_transition == "scan" or (previous != null and previous.part_transition == "scan"))
 	_theme_generation += 1
-	_apply_theme_rig(previous if animated else null)
+	if animated: _crossfade()
+	_apply_theme_rig()
 	var order: Array[Node3D] = _parts_in_screen_order()
 	var moving: Array[Node3D] = []
+	var sizes := {}
 	var delay := 0.0
 	for part in order:
 		part.set_meta("openui_theme", theme)
 		if not animated or not part.is_visible_in_tree() or not _flippable(part):
 			_reskin_part(part)
 			continue
-		if fold: _fold_part(part, delay, previous)
-		elif scan: _scan_part(part, delay, previous)
-		else: _flip_part(part, delay, _theme_generation)
 		moving.append(part)
-		delay += THEME_FLIP_STAGGER
-	var sizes := {}
-	for part in moving: sizes[part] = part.scale
+		_morph_part(part, delay, previous)
+		sizes[part] = part.scale
+		delay = minf(delay + THEME_SETTLE_STAGGER, THEME_SETTLE_STAGGER * 6.0)
 	_update_theme_picker()
 	theme_changed.emit(theme)
-	# A host may re-place its anchors for the new theme (a book instead of a table). Parts still
-	# waiting for their turn keep their old size until they are reskinned, then take the new one.
+	# A host may re-place its anchors for the new theme (a book instead of a table): a part still
+	# settling eases toward its new size instead of its old one.
 	for part in moving:
-		if not is_instance_valid(part) or part.scale.is_equal_approx(sizes[part]): continue
-		part.set_meta("openui_theme_target_scale", part.scale)
-		part.scale = sizes[part]
+		if not is_instance_valid(part) or not part.has_meta("openui_flip_home"): continue
+		if part.scale.is_equal_approx(sizes[part]): continue
+		_retarget_settle(part, part.scale / THEME_SETTLE_FROM)
 	return true
 
 
@@ -301,7 +312,8 @@ func theme_transition_length() -> float:
 	var count := 0
 	for part in _parts_in_screen_order():
 		if part.is_visible_in_tree() and _flippable(part): count += 1
-	return 0.0 if count == 0 else (count - 1) * THEME_FLIP_STAGGER + THEME_FLIP_TIME
+	if count == 0: return 0.0
+	return maxf(THEME_FADE_TIME, minf(count - 1, 6) * THEME_SETTLE_STAGGER + THEME_SETTLE_TIME)
 
 
 func _reskin_part(part: Node3D) -> void:
@@ -361,164 +373,65 @@ func _end_part_transition(part: Node3D) -> void:
 		if part.has_meta(key): part.remove_meta(key)
 
 
-## One part's morph: lift and turn edge-on, swap the look at 90 degrees, land in the new theme.
-func _flip_part(part: Node3D, delay: float, _generation: int) -> void:
+## One part's switch: the outgoing theme lets go of it at once (its skin, if any, comes off), the
+## part takes the new look in place and settles from a hair smaller (THEME_SETTLE_FROM). The
+## cross-fade over the whole frame carries the change; the part never leaves its spot.
+func _morph_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
 	_stop_part_transition(part)
-	var half := THEME_FLIP_TIME * 0.5
+	var home := _capture_flip_home(part)
+	var home_scale: Vector3 = home[1]
+	if previous != null: previous.release_node(part)
+	_reskin_part(part)
 	var tween := part.create_tween()
 	part.set_meta("openui_flip_tween", tween)
-	tween.tween_interval(delay)
-	tween.tween_callback(func() -> void:
-		if not is_instance_valid(part): return
-		var home := _capture_flip_home(part)
-		var home_rotation: Vector3 = home[0]
-		var home_scale: Vector3 = home[1]
-		var home_y: float = home[2]
-		var lift := 0.06 * maxf(home_scale.y, 0.2)
-		_theme_burst(part, false)
-		var motion := part.create_tween()
-		part.set_meta("openui_flip_tween", motion)
-		motion.tween_property(part, "rotation:y", home_rotation.y + PI * 0.5, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		motion.parallel().tween_property(part, "position:y", home_y + lift, half).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		motion.parallel().tween_property(part, "scale", part.scale * Vector3(0.82, 1.08, 0.82), half)
-		motion.tween_callback(func() -> void:
-			_reskin_part(part)
-			part.rotation.y = home_rotation.y - PI * 0.5
-			part.scale = home_scale * Vector3(0.82, 1.08, 0.82)
-			_theme_burst(part, true))
-		motion.tween_property(part, "rotation:y", home_rotation.y, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		motion.parallel().tween_property(part, "position:y", home_y, half * 1.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		motion.parallel().tween_property(part, "scale", home_scale, half * 1.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		motion.tween_callback(_end_part_transition.bind(part)))
+	part.scale = home_scale * THEME_SETTLE_FROM
+	if delay > 0.0: tween.tween_interval(delay)
+	tween.tween_property(part, "scale", home_scale, THEME_SETTLE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(_end_part_transition.bind(part))
 
 
-## Pop-up morph: the part folds flat into the table (a theme with release_node() animates its
-## own pieces down meanwhile), is reskinned while flat, and stands up in the new look. A fold
-## theme stands its own pieces up, so the part itself only gets its new size back.
-func _fold_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
-	_stop_part_transition(part)
-	var down := THEME_FLIP_TIME * 0.42
-	var up := THEME_FLIP_TIME * 0.58
-	var leave := delay * THEME_LEAVE_RIPPLE
+## The host re-placed a part's anchor during the switch: settle toward the new size instead.
+func _retarget_settle(part: Node3D, target: Vector3) -> void:
+	var running: Variant = part.get_meta("openui_flip_tween") if part.has_meta("openui_flip_tween") else null
+	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
+	var home: Array = part.get_meta("openui_flip_home")
+	home[1] = target
+	part.set_meta("openui_flip_home", home)
+	part.scale = target * THEME_SETTLE_FROM
 	var tween := part.create_tween()
 	part.set_meta("openui_flip_tween", tween)
-	tween.tween_interval(leave)
-	tween.tween_callback(func() -> void:
-		if not is_instance_valid(part): return
-		var home := _capture_flip_home(part)
-		var home_scale: Vector3 = home[1]
-		_theme_burst(part, false)
-		if previous != null: previous.release_node(part)
-		var motion := part.create_tween()
-		part.set_meta("openui_flip_tween", motion)
-		motion.tween_property(part, "scale", part.scale * Vector3(1.04, 0.03, 1.04), down).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		_wait_hidden(part, motion, delay - leave)
-		motion.tween_callback(func() -> void:
-			_show_after_wait(part)
-			_reskin_part(part)
-			_theme_burst(part, true)
-			part.scale = home_scale if theme.part_transition == "fold" else home_scale * Vector3(1.0, 0.03, 1.0))
-		if theme.part_transition != "fold":
-			motion.tween_property(part, "scale", home_scale, up).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		else:
-			motion.tween_interval(up)
-		motion.tween_callback(_end_part_transition.bind(part)))
+	tween.tween_property(part, "scale", target, THEME_SETTLE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(_end_part_transition.bind(part))
 
 
-## Hologram morph: the part collapses to a thin bright line (the outgoing theme's release_node()
-## scans its own pieces out meanwhile), is reskinned as a line, and powers on in the new look.
-func _scan_part(part: Node3D, delay: float, previous: OpenUIWorldTheme) -> void:
-	_stop_part_transition(part)
-	var down := THEME_FLIP_TIME * 0.4
-	var up := THEME_FLIP_TIME * 0.6
-	var leave := delay * THEME_LEAVE_RIPPLE
-	var tween := part.create_tween()
-	part.set_meta("openui_flip_tween", tween)
-	tween.tween_interval(leave)
-	tween.tween_callback(func() -> void:
-		if not is_instance_valid(part): return
-		var home := _capture_flip_home(part)
-		var home_scale: Vector3 = home[1]
-		_theme_burst(part, false)
-		if previous != null: previous.release_node(part)
-		var motion := part.create_tween()
-		part.set_meta("openui_flip_tween", motion)
-		motion.tween_property(part, "scale", part.scale * Vector3(1.12, 0.04, 1.12), down * 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-		motion.tween_property(part, "scale", part.scale * Vector3(0.02, 0.02, 0.02), down * 0.4).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-		_wait_hidden(part, motion, delay - leave)
-		motion.tween_callback(func() -> void:
-			_show_after_wait(part)
-			_reskin_part(part)
-			_theme_burst(part, true)
-			part.scale = home_scale * Vector3(1.0, 0.02, 1.0))
-		motion.tween_property(part, "scale", home_scale * Vector3(1.0, 1.06, 1.0), up * 0.55).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-		motion.tween_property(part, "scale", home_scale, up * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		motion.tween_callback(_end_part_transition.bind(part)))
+## The last frame of the old world, laid over the new one and faded out. Drawn under the host's
+## HUD layers (CanvasLayer -1), so the HUD restyles crisply; the world never shows a half-built
+## frame. Works the same in Forward+ and Compatibility (one viewport read-back per switch).
+func _crossfade() -> void:
+	var viewport := get_viewport()
+	if viewport == null or DisplayServer.get_name() == "headless": return
+	var image := viewport.get_texture().get_image()
+	if image == null or image.is_empty(): return
+	if _fade_layer != null and is_instance_valid(_fade_layer): _fade_layer.queue_free()
+	_fade_layer = CanvasLayer.new()
+	_fade_layer.name = "OpenUIThemeCrossfade"
+	_fade_layer.layer = -1
+	add_child(_fade_layer)
+	var rect := TextureRect.new()
+	rect.texture = ImageTexture.create_from_image(image)
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_layer.add_child(rect)
+	var layer := _fade_layer
+	var tween := rect.create_tween()
+	tween.tween_property(rect, "modulate:a", 0.0, THEME_FADE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void: if is_instance_valid(layer): layer.queue_free())
 
 
-## A part that has left the outgoing look waits out of sight until its turn to land.
-func _wait_hidden(part: Node3D, motion: Tween, seconds: float) -> void:
-	if seconds <= 0.0: return
-	motion.tween_callback(func() -> void:
-		part.set_meta("openui_flip_hidden", true)
-		part.visible = false)
-	motion.tween_interval(seconds)
-
-
-func _show_after_wait(part: Node3D) -> void:
-	if not part.has_meta("openui_flip_hidden"): return
-	part.remove_meta("openui_flip_hidden")
-	part.visible = true
-
-
-## A small ring of motes in the incoming theme's accent marks where a part is changing.
-func _theme_burst(part: Node3D, landing: bool) -> void:
-	if not is_instance_valid(part) or not part.is_inside_tree(): return
-	var accent := theme.color("accent", Color("e8913a")) if theme != null else Color("e8913a")
-	var size := clampf(part.global_basis.get_scale().x, 0.2, 1.6)
-	var particles := CPUParticles3D.new()
-	particles.one_shot = true
-	particles.explosiveness = 0.85
-	particles.amount = 26 if landing else 14
-	particles.lifetime = 0.7
-	particles.local_coords = false
-	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	particles.emission_ring_axis = Vector3.UP
-	particles.emission_ring_radius = 0.42 * size
-	particles.emission_ring_inner_radius = 0.3 * size
-	particles.emission_ring_height = 0.02
-	particles.direction = Vector3.UP
-	particles.spread = 35.0
-	particles.initial_velocity_min = 0.25 * size
-	particles.initial_velocity_max = 0.7 * size
-	particles.gravity = Vector3(0, -0.35, 0)
-	particles.scale_amount_min = 0.5
-	particles.scale_amount_max = 1.0
-	var ramp := Gradient.new()
-	ramp.colors = PackedColorArray([Color(accent.lightened(0.35), 1.0), Color(accent, 0.0)])
-	particles.color_ramp = ramp
-	var mote := SphereMesh.new()
-	mote.radius = 0.012 * size
-	mote.height = 0.024 * size
-	mote.radial_segments = 6
-	mote.rings = 3
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.emission_enabled = true
-	material.emission = accent
-	material.emission_energy_multiplier = 2.0
-	mote.material = material
-	particles.mesh = mote
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(particles)
-	particles.global_position = part.global_position + Vector3(0, 0.03, 0)
-	particles.emitting = true
-	get_tree().create_timer(1.2).timeout.connect(particles.queue_free)
-
-
-func _apply_theme_rig(previous: OpenUIWorldTheme = null) -> void:
+## Light and fog of the theme. A switch is covered by the cross-fade, so they change at once.
+func _apply_theme_rig() -> void:
 	if theme == null or not apply_theme_rig: return
 	if _theme_environment == null and _host_owns_environment(): return
 	if theme.environment != null:
@@ -526,21 +439,7 @@ func _apply_theme_rig(previous: OpenUIWorldTheme = null) -> void:
 			_theme_environment = WorldEnvironment.new()
 			_theme_environment.name = "OpenUIThemeEnvironment"
 			add_child(_theme_environment)
-		var old_env := _theme_environment.environment
 		var next_env := theme.environment
-		if previous != null and old_env != null:
-			# Cross-fade a private copy so the theme resource itself is never mutated.
-			next_env = theme.environment.duplicate() as Environment
-			var targets := {
-				"background_color": next_env.background_color,
-				"ambient_light_color": next_env.ambient_light_color,
-				"ambient_light_energy": next_env.ambient_light_energy,
-				"fog_light_color": next_env.fog_light_color,
-				"fog_density": next_env.fog_density,
-			}
-			for property in targets: next_env.set(property, old_env.get(property))
-			var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
-			for property in targets: fade.tween_property(next_env, property, targets[property], THEME_FLIP_TIME * 2.0)
 		_theme_environment.environment = next_env
 		_theme_environment.camera_attributes = _renderer_camera_attributes(theme.camera_attributes)
 	if _theme_key_light == null:
@@ -557,14 +456,6 @@ func _apply_theme_rig(previous: OpenUIWorldTheme = null) -> void:
 		_theme_fill_light.rotation_degrees = Vector3(-24, 160, 0)
 		_theme_fill_light.shadow_enabled = false
 		add_child(_theme_fill_light)
-	if previous != null:
-		var lights := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
-		var span := THEME_FLIP_TIME * 2.0
-		lights.tween_property(_theme_key_light, "light_color", theme.key_light_color, span)
-		lights.tween_property(_theme_key_light, "light_energy", theme.key_light_energy, span)
-		lights.tween_property(_theme_fill_light, "light_color", theme.fill_light_color, span)
-		lights.tween_property(_theme_fill_light, "light_energy", theme.fill_light_energy, span)
-		return
 	_theme_key_light.light_color = theme.key_light_color
 	_theme_key_light.light_energy = theme.key_light_energy
 	_theme_fill_light.light_color = theme.fill_light_color
@@ -841,6 +732,7 @@ func _reconcile(root_value: Variant, final := false) -> void:
 			if is_instance_valid(old): _remove_part(old as Node3D)
 	_layout_anchor_groups()
 	_apply_placements()
+	_glide_moved_parts()
 
 
 func _reconcile_component(data: Dictionary, parent: Node3D, path: String, seen: Dictionary) -> String:
@@ -965,6 +857,7 @@ func _reposition_anchors() -> void:
 		_place_at_anchor(part, str(_types.get(key, "")), part.get_meta("openui_props", {}), part.get_parent() as Node3D)
 	_layout_anchor_groups()
 	_apply_placements()
+	_glide_moved_parts(true)
 
 
 func _layout_anchor_groups() -> void:
@@ -1006,6 +899,66 @@ func _layout_anchor_groups() -> void:
 		var stage := _anchors.get("scenery") as Node3D
 		if stage == null or not is_instance_valid(stage): stage = _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
 		if stage != null and is_instance_valid(stage): SCENERY_LAYOUT.layout(stage, scenery, others)
+
+
+## While an answer streams in, a part already on the table that the layout moves (a second figure
+## joins the row, scenery makes room for a newcomer) does not jump: it stays where it is drawn
+## until the new spot has held for GLIDE_HOLD seconds (a spot the layout takes back at once is
+## never shown), then glides there over GLIDE_TIME. Outside a stream, and with snap (anchors
+## re-placed for a theme, a hand placement), parts go straight to their spot.
+func _glide_moved_parts(snap := false) -> void:
+	var gliding := (_streaming or _stream_settling) and not snap and not Engine.is_editor_hint() and is_inside_tree()
+	for key in _nodes:
+		var value: Variant = _nodes[key]
+		if not is_instance_valid(value): continue
+		var part := value as Node3D
+		var target := part.global_position
+		var settled: Variant = (part.get_meta(GLIDE_TARGET_META) if part.has_meta(GLIDE_TARGET_META) else null)
+		if settled is Vector3 and (settled as Vector3).distance_to(target) < 0.002:
+			# same spot as before: a glide or hold under way keeps drawing where it is
+			if part.has_meta(GLIDE_AT_META): part.global_position = part.get_meta(GLIDE_AT_META)
+			if part.has_meta(GLIDE_PENDING_META): part.remove_meta(GLIDE_PENDING_META)
+			continue
+		if not gliding or not settled is Vector3 or not _appeared.has(key) or not part.is_visible_in_tree():
+			_stop_glide(part)
+			part.set_meta(GLIDE_TARGET_META, target)
+			continue
+		var shown: Vector3 = part.get_meta(GLIDE_AT_META, settled)
+		part.set_meta(GLIDE_AT_META, shown)
+		part.global_position = shown
+		var pending: Variant = (part.get_meta(GLIDE_PENDING_META) if part.has_meta(GLIDE_PENDING_META) else null)
+		if pending is Vector3 and (pending as Vector3).distance_to(target) < 0.002: continue
+		part.set_meta(GLIDE_PENDING_META, target)
+		get_tree().create_timer(GLIDE_HOLD).timeout.connect(_start_glide.bind(part, target))
+
+
+func _start_glide(part: Node3D, target: Vector3) -> void:
+	if not is_instance_valid(part) or not part.is_inside_tree(): return
+	var pending: Variant = (part.get_meta(GLIDE_PENDING_META) if part.has_meta(GLIDE_PENDING_META) else null)
+	if not pending is Vector3 or (pending as Vector3).distance_to(target) >= 0.002: return
+	part.remove_meta(GLIDE_PENDING_META)
+	var running: Variant = (part.get_meta(GLIDE_TWEEN_META) if part.has_meta(GLIDE_TWEEN_META) else null)
+	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
+	var from: Vector3 = part.get_meta(GLIDE_AT_META, part.global_position)
+	part.set_meta(GLIDE_TARGET_META, target)
+	var tween := part.create_tween()
+	part.set_meta(GLIDE_TWEEN_META, tween)
+	tween.tween_method(func(t: float) -> void:
+		if not is_instance_valid(part): return
+		var at := from.lerp(target, t)
+		part.set_meta(GLIDE_AT_META, at)
+		part.global_position = at, 0.0, 1.0, GLIDE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		if not is_instance_valid(part): return
+		for meta in [GLIDE_AT_META, GLIDE_TWEEN_META]:
+			if part.has_meta(meta): part.remove_meta(meta))
+
+
+func _stop_glide(part: Node3D) -> void:
+	var running: Variant = (part.get_meta(GLIDE_TWEEN_META) if part.has_meta(GLIDE_TWEEN_META) else null)
+	if running is Tween and (running as Tween).is_valid(): (running as Tween).kill()
+	for meta in [GLIDE_AT_META, GLIDE_TWEEN_META, GLIDE_PENDING_META]:
+		if part.has_meta(meta): part.remove_meta(meta)
 
 
 func _layout_row(anchor: Node3D, parts: Array, minimum_width: float, fill_ratio: float) -> void:
