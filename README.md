@@ -1,5 +1,7 @@
 # OpenUI for Godot
 
+[![tests](https://github.com/yigitcankzl/openui-godot/actions/workflows/tests.yml/badge.svg)](https://github.com/yigitcankzl/openui-godot/actions/workflows/tests.yml)
+
 OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides how it looks.
 
 ![One recorded live OpenUI Lang answer streaming three choice cards into paper, then switching to sci-fi and dungeon without changing the program](docs/hero.gif)
@@ -10,7 +12,9 @@ Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world p
 The same program can render in any installed theme.<br>
 Edit supported generated parts in the in-game Inspector, then bake a static themed snapshot to `.tscn`.
 
-## Quick start
+**71/71 official conformance (59 L1 + 12 L2)** · all 82 OpenUI default components · 14,560 fuzzed panel streams and 800 world streams, 0 mismatches in CI · pure GDScript, no native code · [component coverage](docs/COVERAGE.md)
+
+## Try the demo
 
 Use the standard Godot 4.7 build, not .NET:
 
@@ -30,30 +34,64 @@ OPENUI_LLM_API_KEY
 OPENUI_LLM_MODEL
 ```
 
-The renderer ships as two addons:
+### Try it in your browser: the Playground
+
+<!-- WEB_BUILD_URL: put the hosted web build link on the next line once it is live -->
+The web build opens the same launcher as the desktop one, with no install and no key. Its second card, **Playground** (key 2), is the quickest way to check this renderer against your own model output:
+
+![The Playground: an OpenUI Lang program streaming into native Godot Controls, with the streamed lines tinted in the editor](docs/shots/playground-streaming.png)
+
+- **Paste any OpenUI Lang answer** (Ctrl+V, or the Paste button) or pick a sample: upstream OpenUI docs examples, recorded model answers, a game-kit panel, a 3D scene from the adventure, and one broken on purpose.
+- **Stream** replays it through `push()` in chunks from 1 character up to whole statements, at 5 to 480 chunks per second; **Render instantly** parses it in one go. It shows statements, errors and warnings (click one to jump to its line), node count and time to the first node.
+- The library is picked from the component names (OpenUI default library, Intelligent UI, game kit or 3D world parts) or by hand. Panels render in `OpenUIView`; world programs render on the adventure's own table through `OpenUIWorldView`.
+- **Y** (or the Theme menu) restyles without touching the program: Dark, Parchment, the paper / sci-fi / dungeon window frames and Tavern shop for panels; paper, sci-fi, dungeon and Ember for 3D.
+
+| The same default-library answer in the sci-fi window frame | A live-recorded 3D answer on the paper table |
+|---|---|
+| ![The upstream KPI and product cards example rendered inside the sci-fi window frame](docs/shots/playground-scifi-frame.png) | ![A recorded qwen3 answer: two skeleton knights, a tower, a bridge and a die on the paper pop-up table](docs/shots/playground-world.png) |
+
+In the browser, Ctrl+V reads the page's own paste event, so no clipboard permission is needed. The Paste button asks the clipboard API; if the browser refuses, a paste box opens over the game. Details and the browser test are in [docs/WEB.md](docs/WEB.md#playground).
+
+## For developers
+
+### Install
+
+Copy `addons/openui` into your project's `addons/` folder for UI; add `addons/openui_world` as well for 3D worlds and themes (it depends on the core addon). Enabling **OpenUI** under **Project > Project Settings > Plugins** is only needed for the editor dock (live preview and **Bake to scene**).
 
 | Addon | What it holds | Size |
 |---|---|---|
-| `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
+| `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI, OpenUI default (82 components) and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
 | `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 48 MB |
 
-Copy `addons/openui` into another project's `addons/` folder for UI, then enable **OpenUI** under **Project > Project Settings > Plugins**. Add `addons/openui_world` as well for 3D worlds and themes; it depends on the core addon.
+### 60-second quick start
 
-Panel (`main.gd` on a `Control` root):
+Attach this to any `Control` scene root and run. Chunks can be any size, so pass model deltas straight to `push()` as they arrive:
 
+<!-- tests/readme_streaming_smoke.gd runs this block verbatim -->
 ```gdscript
 extends Control
+
 func _ready() -> void:
     var view := OpenUIView.new()
     add_child(view)
     view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    view.set_program('root = Text("Panel path works")')
+    # Query and Mutation call host functions you register; game state stays in game code.
+    view.register_tool("load_items", func(_args: Dictionary): return [])
+    view.register_tool("save_item", func(args: Dictionary): return {"saved": args.id})
+    view.action.connect(func(event: Dictionary): print(event.type, " ", event.humanFriendlyMessage))
+    var source := """items = Query("load_items", {}, [])
+save = Mutation("save_item", {id: "potion"})
+root = Card([Text("Streaming inventory"), Button("Save", Action([@Run(save), @Run(items)]))])"""
+    for offset in range(0, source.length(), 24):
+        view.push(source.substr(offset, 24))
+    view.end_stream()
 ```
 
-World (`main.gd` on a `Node3D` root, needs `addons/openui_world`):
+The 3D version (needs `addons/openui_world`) is the same calls on a `Node3D` root; anchors tell the model's parts where to stand:
 
 ```gdscript
 extends Node3D
+
 func _ready() -> void:
     var view := OpenUIWorldView.new()
     add_child(view)
@@ -65,47 +103,57 @@ func _ready() -> void:
 
 Both paths are exercised from the packaged addons in a blank project by [`tools/verify_blank_project.sh`](tools/verify_blank_project.sh): first with the core addon alone (panel + streaming), then with both addons (panel + world).
 
-## Run the tests
+### API
 
-Headless, from the repository root after `source tools/env.sh`. Each test exits non-zero on failure:
+`OpenUIView` (a `Control`) renders panels; `OpenUIWorldView` (a `Node3D`) renders world parts. They share the streaming and runtime surface:
+
+| Call or signal | Panel | World | What it does |
+|---|:-:|:-:|---|
+| `push(chunk) -> Dictionary` | yes | yes | Feed any slice of the model's answer; completed statements render immediately. |
+| `end_stream() -> Dictionary` | yes | yes | Finish the stream with one full parse; returns `{root, errors, statements, ...}`. |
+| `set_program(text)` / `apply_patch(text)` | yes | yes | Render a whole program, or merge an edit answer into the current one. |
+| `register_tool(name, callable)` | yes | yes | Host function behind `Query`/`Mutation`; return a value or a `Signal`. |
+| `refresh_queries()`, `reset()` | yes | yes | Re-run every `Query`; clear the program and nodes. |
+| `statement_node(id)`, `program_text()`, `state_snapshot()` | yes | yes | Node for a statement id, current source, `$state` values. |
+| signal `action(event)` | yes | yes | `@ToAssistant` and custom actions: `{type, params, humanFriendlyMessage, formName, formState}`. |
+| signal `tool_call(name, args, callback)` | yes | yes | Answer tools asynchronously (network, MCP) by calling `callback(value)`. |
+| signals `statement_completed(id)`, `chunk_pushed(text)`, `stream_finished` | yes | yes | Stream progress hooks. |
+| `set_theme_preset(name)` | yes | | `default_dark`, `parchment`, `tavern_board`, `tavern_shop`. |
+| `set_theme(id_or_theme)`, `available_themes()`, signal `theme_changed` | | yes | Switch theme folders live; the program and state are kept. |
+| `register_anchor(name, node)`, `register_asset(key, resource)`, `register_part(name, script, schema)` | | yes | Host-owned places, models and custom parts; the model never sees `res://` paths. |
+| `edit_part(id, changes)`, signal `part_edited` | | yes | Rewrite one statement in place (used by the in-game Inspector). |
+| `bake_to_path(path)` | | yes | Save a static themed `.tscn` snapshot. Panels: `OpenUISceneBaker.save_view_to_path(view, path)`. |
+
+For a model connection, `OpenUISession` binds a view to an `OpenUILLMClient` (any OpenAI-compatible endpoint) and streams answers with `ask(message)`; see [`tests/live_smoke.gd`](tests/live_smoke.gd) for the wiring.
+
+### Run the tests
 
 ```bash
-$GODOT --headless --path . -s tests/run_conformance.gd        # L1 conformance: 59/59, L2 conformance: 12/12
-$GODOT --headless --path . -s tests/readme_streaming_smoke.gd # README streaming snippet: OK
-$GODOT --headless --path . -s tests/stream_fuzz.gd            # stream fuzz: 14240 streams, 0 mismatches (~6 min)
-tools/verify_blank_project.sh                                 # packaged addons in a blank project (core only, core + world): OK
+source tools/env.sh
+tools/run_tests.sh             # every test headless, PASS/FAIL table, non-zero exit on failure (~6 min)
+tools/run_tests.sh --full      # same, with the stream fuzzers at full size (14,560 + 800 streams, ~15 min)
+tools/run_tests.sh run_conformance readme_streaming_smoke   # pick tests by file name
 ```
 
-Every other `tests/*.gd` file runs the same way (`tests/live_smoke.gd -- replay` for the offline replay check).
+CI runs the same script on every push ([workflow](.github/workflows/tests.yml)): the whole suite with a fuzz subset and the blank-project check of both packaged addons, plus the full-size fuzzers in a second job. No test calls a live model. Full logs are written to `.home/test-logs/`.
 
-## Streaming API
+## Default component library
 
-`push()` accepts arbitrary text chunks. Registered tools provide the host-owned reads and writes used by `Query` and `Mutation`:
+![A hand-authored program using OpenUI's default library: snippet cards, an area chart in tabs, a table with tag cells, image cards, steps, a callout, a form with select, chips, slider and switches, and an accordion](docs/shots/default-library.png)
 
-```gdscript
-var view := OpenUIView.new()
-add_child(view)
-view.register_tool("load_items", func(_args: Dictionary): return [])
-view.register_tool("save_item", func(args: Dictionary): return {"saved": args.id})
-var source := """items = Query("load_items", {}, [])
-save = Mutation("save_item", {id: "potion"})
-root = Card([Text("Streaming inventory"), Button("Save", Action([@Run(save), @Run(items)]))])"""
-for offset in range(0, source.length(), 24):
-    view.push(source.substr(offset, 24))
-view.end_stream()
-```
+Set `view.library_preset = "default"` to render OpenUI's own default library (the `@openuidev/react-ui` `openuiLibrary`, 82 components: `Stack`, `Tabs`, `Accordion`, `Modal`, `Table`, nine chart types, `Form` inputs, card blocks, ...) as native Godot Controls, and give the model `addons/openui/library/default.prompt.txt`. The program in the screenshot is hand-authored (`examples/default_library/showcase.oui`); **Replay stream** in `examples/default_library/default_library.tscn` streams it in chunks. Per-component status is in [COVERAGE](docs/COVERAGE.md#default-library-defaultspecjson).
 
 ## Panel path
 
 ![A recorded model answer streaming KPI cards, a chart and a table into ordinary Godot Control nodes, statement by statement, beside the X-ray stream view](docs/panel.gif)
 
-In the bundled Live 2D example a recorded model answer streams the default library's `Card`, `Grid`, `Chart`, and `Table` into ordinary `Control` nodes, one statement at a time; the X-ray on the left shows the raw OpenUI Lang as it arrives. (The recording is untimed, so the GIF replays it at a fixed token rate.)
+In the bundled Live 2D example a recorded model answer streams Intelligent UI's `Card`, `Grid`, `Chart`, and `Table` into ordinary `Control` nodes, one statement at a time; the X-ray on the left shows the raw OpenUI Lang as it arrives. (The recording is untimed, so the GIF replays it at a fixed token rate.)
 
 ## Demo controls
 
 - **Click** captures mouse look or activates the focused world part.
 - **E** activates the focused world part.
-- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember.
+- **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target (click outside the editor first).
 - **T** opens the storyteller prompt.
 - **X** toggles the stream X-ray.
 - **B** opens Brom's shop window, **C** the character sheet and quest log (hand-authored programs, no model call).
@@ -164,8 +212,9 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 |---|---:|---|
 | OpenUI L1 conformance | 59/59 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
-| Panel stream fuzz | 14,240 streams, 0 mismatches; 1,850 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
-| World stream fuzz | 640 streams, 0 mismatches across 8 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
+| Panel stream fuzz | 14,560 streams, 0 mismatches; 1,870 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
+| World stream fuzz | 800 streams, 0 mismatches across 10 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
+| OpenUI default library | 82/82 components render native Controls (76 full, 6 partial); 6/6 upstream examples; 28 random-chunk streams match the one-shot parse | [`tests/default_library_smoke.gd`](tests/default_library_smoke.gd) · [coverage](docs/COVERAGE.md#default-library-defaultspecjson) |
 | Live adventure evaluation | 30 capped live calls: the first 6 exposed a no-root prompt bug (fixed); the last 24 were 24/24 usable; the final 3, after the prompt-echo fix, were 3/3 usable with 0 copy matches and an 872 ms median first object | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
 
 ## Docs

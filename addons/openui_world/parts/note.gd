@@ -104,10 +104,10 @@ var _syncing_exports := false
 
 var _paper_root := Node3D.new()
 var _paper_mesh := MeshInstance3D.new()
-var _title := Label3D.new()
-var _body := Label3D.new()
-var _reward := Label3D.new()
-var _seal_label := Label3D.new()
+var _title: Label3D
+var _body: Label3D
+var _reward: Label3D
+var _seal_label: Label3D
 var _seal := MeshInstance3D.new()
 var _coin: Node3D
 var _hit := Area3D.new()

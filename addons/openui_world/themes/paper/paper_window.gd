@@ -129,7 +129,9 @@ func panel_theme() -> OpenUITheme:
 	rule.thickness = 1
 	kit.styles = {"panel": card, "panel_soft": soft, "button": button, "badge": badge, "badge_mode": "stamp", "divider": rule,
 		"button_ink": PAPER, "chart_ink": Color("5b5347"), "chart_grid": Color(INK, 0.6), "tint_icons": true}
+	# vermilion leads (one series is the accent); ink takes the second so two series never match
 	kit.chart1 = VERMILION
+	kit.chart2 = INK
 	return kit
 
 

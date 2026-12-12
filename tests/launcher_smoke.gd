@@ -25,7 +25,7 @@ func _check(window: Vector2i) -> String:
 	await process_frame
 	var failure := ""
 	var buttons: Array = launcher.get("_buttons")
-	if buttons.size() != 3: failure += "expected 3 demo cards; "
+	if buttons.size() != 4: failure += "expected 4 demo cards; "
 	elif not (buttons[0] as Button).has_focus(): failure += "the adventure card does not start focused; "
 	for demo in launcher.get("DEMOS"):
 		if not ResourceLoader.exists(str(demo.scene)): failure += "missing scene %s; " % demo.scene

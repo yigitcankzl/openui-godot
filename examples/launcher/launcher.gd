@@ -1,7 +1,7 @@
 extends Control
 ## Title screen in the paper theme's language: printed cards on a dark desk under one lamp.
-## The themed adventure leads; the shop and the 2D panels are smaller cards beside it.
-## Keys 1-3, arrows + Enter, or a click open a demo. Control-only, so it runs on the web
+## The themed adventure leads; the Playground, the shop and the 2D panels are smaller cards beside
+## it. Keys 1-4, arrows + Enter, or a click open a demo. Control-only, so it runs on the web
 ## export (Compatibility renderer) as it does on desktop.
 
 const DISPLAY := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
@@ -28,9 +28,11 @@ const DEMOS := [
 	{"title": "The Storyteller's Table", "subtitle": "One OpenUI program, three themes",
 		"blurb": "An AI game master streams each scene as OpenUI Lang and the table builds it from real 3D parts: cards stand up, skeletons rise, dice roll.",
 		"scene": "res://examples/adventure/adventure.tscn"},
-	{"title": "Brom's Shop", "blurb": "Walk the tavern. The shopkeeper's answer becomes wares on the counter, price tags and a quest board.",
+	{"title": "Playground", "blurb": "Paste any OpenUI Lang answer, watch it stream into native nodes, restyle it with Y.",
+		"scene": "res://examples/playground/playground.tscn"},
+	{"title": "Brom's Shop", "blurb": "Walk the tavern: the shopkeeper's answer becomes wares, price tags and a quest board.",
 		"scene": "res://examples/tavern_3d/tavern.tscn"},
-	{"title": "Panels & 2D", "blurb": "The classic OpenUI view: ask for a screen and watch native Control nodes stream in.",
+	{"title": "Panels & 2D", "blurb": "The classic OpenUI view: ask for a screen, native Control nodes stream in.",
 		"scene": "res://examples/live_2d/main.tscn"},
 ]
 
@@ -60,7 +62,7 @@ func _ready() -> void:
 	row.add_child(hero)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_theme_constant_override("separation", 20)
+	side.add_theme_constant_override("separation", 12)
 	row.add_child(side)
 	side.add_child(_label("Also on the desk", ITALIC, 22, MUTED))
 	for i in range(1, DEMOS.size()): side.add_child(_small_card(i))
@@ -239,21 +241,21 @@ func _snapshot(entry: Dictionary) -> Control:
 	return frame
 
 
-## The shop and the 2D panels: smaller cards with the same paper and key.
+## The Playground, the shop and the 2D panels: smaller cards with the same paper and key.
 func _small_card(index: int) -> PanelContainer:
 	var demo: Dictionary = DEMOS[index]
 	var button := _card(index)
 	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var column := _card_column(button, 22, 16)
-	column.add_theme_constant_override("separation", 4)
+	var column := _card_column(button, 20, 10)
+	column.add_theme_constant_override("separation", 2)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := _label(demo.title, DISPLAY, 28, INK)
+	var title := _label(demo.title, DISPLAY, 26, INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	head.add_child(_keycap(str(index + 1), 16))
 	column.add_child(head)
-	column.add_child(_label(demo.blurb, BODY, 16, INK_SOFT, true))
+	column.add_child(_label(demo.blurb, BODY, 15, INK_SOFT, true))
 	return button
 
 

@@ -1,21 +1,40 @@
 extends SceneTree
 
-const SOURCE := """items = Query("load_items", {}, [])
-save = Mutation("save_item", {id: "potion"})
-root = Card([Text("Streaming inventory"), Button("Save", Action([@Run(save), @Run(items)]))])"""
+## Runs the README's "60-second quick start" block verbatim: the GDScript after the
+## marker comment is compiled, attached to a Control, and must stream to a root with no errors.
+
+const MARKER := "<!-- tests/readme_streaming_smoke.gd runs this block verbatim -->"
 
 
 func _initialize() -> void:
-	var view := OpenUIView.new()
-	root.add_child(view)
-	var load_calls := [0]
-	view.register_tool("load_items", func(_args: Dictionary) -> Variant:
-		load_calls[0] += 1
-		return [])
-	view.register_tool("save_item", func(args: Dictionary) -> Variant: return {"saved": args.id})
-	for offset in range(0, SOURCE.length(), 24):
-		view.push(SOURCE.substr(offset, 24))
-	var result := view.end_stream()
-	var ok: bool = result.get("errors", []).is_empty() and result.get("root") != null and load_calls[0] > 0
-	print("README streaming snippet: %s" % ("OK" if ok else "FAIL"))
-	quit(0 if ok else 1)
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var problem: String = await _run_readme_block()
+	print("README streaming snippet: %s" % ("OK" if problem.is_empty() else "FAIL (%s)" % problem))
+	quit(0 if problem.is_empty() else 1)
+
+
+func _run_readme_block() -> String:
+	var readme := FileAccess.get_file_as_string("res://README.md")
+	var at := readme.find(MARKER)
+	var open := readme.find("```gdscript\n", at)
+	var close := readme.find("\n```", open + 1)
+	if at < 0 or open < 0 or close < 0: return "quick start block not found in README.md"
+	var script := GDScript.new()
+	script.source_code = readme.substr(open + 12, close - open - 12)
+	if script.reload() != OK: return "quick start block does not compile"
+	var host := Control.new()
+	host.set_script(script)
+	root.add_child(host)
+	await process_frame
+	var view := host.get_child(0) as OpenUIView if host.get_child_count() > 0 else null
+	if view == null: return "quick start did not add an OpenUIView"
+	var errors: Array = view.last_result.get("errors", [])
+	if not errors.is_empty(): return JSON.stringify(errors)
+	var card := view.statement_node("root")
+	if card == null: return "no root node rendered"
+	for node in card.find_children("*", "", true, false):
+		if "text" in node and str(node.get("text")).contains("Streaming inventory"): return ""
+	return "card text missing"
