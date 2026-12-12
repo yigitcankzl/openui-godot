@@ -14,8 +14,8 @@ uniform vec4 flash = vec4(1.0, 0.7, 0.4, 0.0);
 uniform float fade : hint_range(0.0, 1.0) = 1.0;
 // card stock: the model's colour, lifted toward the page and a little desaturated
 uniform vec3 paper_color : source_color = vec3(0.949, 0.910, 0.835);
-uniform float stock = 0.08;
-uniform float saturation = 0.95;
+uniform float stock = 0.04;
+uniform float saturation = 1.1;
 uniform sampler2D grain : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float grain_scale = 9.0;
 uniform float grain_strength = 0.12;

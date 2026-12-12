@@ -697,6 +697,8 @@ func _build_prop(props: Dictionary) -> void:
 	elif visual is PackedScene:
 		# the dungeon's own scenery model, scanned onto the glass in the table's cool ink
 		var piece := (visual as PackedScene).instantiate() as Node3D
+		# a plain subtree, not an instance: a baked scene must keep the cleared material overrides
+		piece.scene_file_path = ""
 		for light in piece.find_children("*", "Light3D", true, false):
 			light.get_parent().remove_child(light)
 			light.queue_free()

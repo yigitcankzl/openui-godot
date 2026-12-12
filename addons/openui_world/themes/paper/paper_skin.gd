@@ -570,6 +570,9 @@ func _paper_model(model: Node3D, parent: Node3D, xform: Transform3D, figure := f
 	var hinge := Node3D.new()
 	hinge.name = "PaperModel"
 	model.transform = xform
+	# scenery as a plain subtree, not an instance: a baked scene must keep its cleared material
+	# overrides (figures keep theirs: a glb sets none, and its rig must stay an instance)
+	if not figure: model.scene_file_path = ""
 	# a copy of the part's own (hidden) model carries the hidden render layers: show it again
 	for node in [model] + model.find_children("*", "VisualInstance3D", true, false):
 		for meta in [HIDDEN_META, "scifi_hidden_layers"]:

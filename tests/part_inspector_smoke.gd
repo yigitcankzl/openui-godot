@@ -62,14 +62,20 @@ func _run() -> void:
 	_check(paper.overlay_ink().get_luminance() > 0.5, "overlay_ink picked dark ink over a dark bg")
 
 	# The bundled paper theme styles the panel through part_styles.Inspector: a light printed
-	# sheet with ink lettering, and its cutout art doubles as the model thumbnails.
+	# sheet with ink lettering, and its thumbnails are the same folded-card models as the table.
 	view.set_theme("paper", false)
 	inspector.open(view.statement_node("bailiff"))
 	var sheet := inspector._panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var title_ink: Color = inspector._title.get_theme_color("font_color")
 	_check(sheet != null and sheet.bg_color.get_luminance() > 0.8 and title_ink.get_luminance() < 0.2, "paper inspector is not ink on paper")
-	var thumb := inspector._thumb_buttons.get("skeleton_mage") as Button
-	_check(thumb != null and thumb.icon is Texture2D, "paper cutouts were not used as model thumbnails")
+	_check(inspector._thumb_buttons.get("skeleton_mage") is Button, "paper inspector has no model grid")
+	var subject: Node3D = view.current_theme().thumbnail_subject("Enemy", "skeleton_mage")
+	var card := false
+	if subject != null:
+		for node in subject.find_children("*", "MeshInstance3D", true, false):
+			if (node as MeshInstance3D).get_surface_override_material(0) is ShaderMaterial: card = true
+		subject.free()
+	_check(card, "paper thumbnails are not the folded-card models")
 	_check(view.current_theme().hud_panel().get_luminance() > 0.8 and OpenUIWorldTheme.new().hud_panel().a < 0.9, "hud_panel fallback/override wrong")
 
 	inspector.close()

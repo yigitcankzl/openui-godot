@@ -85,7 +85,7 @@ func _frames(count: int) -> void:
 
 ## One 10 fps strip frame (three 30 fps frames apart), small JPG.
 func _strip(file_name: String) -> void:
-		for key in rects: print("   %s %s pos=%s" % [key, rects[key], scene.view._nodes[key].global_position])
+	await _frames(3)
 	var image := root.get_texture().get_image()
 	image.resize(STRIP_SIZE.x, STRIP_SIZE.y, Image.INTERPOLATE_BILINEAR)
 	image.save_jpg(out.path_join(file_name), 0.85)

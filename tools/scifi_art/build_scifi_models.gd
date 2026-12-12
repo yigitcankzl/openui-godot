@@ -2,25 +2,15 @@ extends SceneTree
 
 ## Builds the sci-fi theme's model scenes from the CC0 models in themes/scifi/models/ (copied
 ## there by tools/scifi_art/import_scifi_models.py):
-##   props/enemy_<key>.tscn - an animated creature, projected by the skin as a hologram
 ##   props/item_<key>.tscn  - a textured ware, shown solid on its projector pad
 ## Each scene is a plain Node3D wrapping one model instance, scaled to the theme's part units,
-## turned to face the reader and standing on y = 0 (a drone hovers). Enemy scenes carry the
-## idle clip to loop in their "idle" meta. theme.tres lists them in part_visuals, so a
+## turned to face the reader and standing on y = 0 (enemies are the dungeon theme's skeletons,
+## projected by the skin). theme.tres lists them in part_visuals, so a
 ## contributor can swap one file. Run from the repo root (after an import pass):
 ##   $GODOT --headless --path . -s tools/scifi_art/build_scifi_models.gd
 
 const SRC := "res://addons/openui_world/themes/scifi/models/"
 const OUT := "res://addons/openui_world/themes/scifi/props/"
-
-## key -> [model, height (m, part units), max footprint width, yaw degrees, lift, idle clip,
-## projection colour: each kind its own shade of the hostile amber]
-const ENEMIES := {
-	"skeleton_warrior": ["Mech_3.glb", 0.95, 0.95, 0.0, 0.0, "RobotArmature|Idle", Color(1.0, 0.5, 0.16)],
-	"skeleton_minion": ["Enemy_EyeDrone.gltf", 0.42, 0.5, 0.0, 0.26, "Idle", Color(1.0, 0.76, 0.3)],
-	"skeleton_rogue": ["Enemy_QuadShell.gltf", 0.62, 0.95, 0.0, 0.0, "Idle", Color(1.0, 0.62, 0.18)],
-	"skeleton_mage": ["Alien_Scolitex.gltf", 0.95, 1.0, 0.0, 0.0, "Alien_Idle", Color(1.0, 0.44, 0.3)],
-}
 
 ## key -> [model, longest side (m), rotation degrees (x, y, z), glow {material name or "*": Color},
 ## finish {"roughness", "metallic"} for every surface (optional)]
@@ -47,40 +37,10 @@ func _initialize() -> void:
 
 func _build() -> void:
 	var failed := 0
-	for key in ENEMIES:
-		var spec: Array = ENEMIES[key]
-		if not _save_enemy(key, spec): failed += 1
 	for key in ITEMS:
 		if not _save_item(key, ITEMS[key]): failed += 1
 	print("built sci-fi models, failures: %d" % failed)
 	quit(1 if failed > 0 else 0)
-
-
-func _save_enemy(key: String, spec: Array) -> bool:
-	var root := Node3D.new()
-	root.name = "Enemy_" + key
-	var source := (load(SRC + str(spec[0])) as PackedScene).instantiate() as Node3D
-	source.name = "Model"
-	root.add_child(source)
-	source.owner = root
-	get_root().add_child(root)
-	var idle := str(spec[5])
-	var player := source.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if player == null or not player.has_animation(idle):
-		push_error("%s: no %s clip" % [key, idle])
-		root.free()
-		return false
-	player.play(idle)
-	player.seek(0.0, true)
-	source.rotation.y = deg_to_rad(float(spec[3]))
-	_fit(root, source, float(spec[1]), float(spec[2]), float(spec[4]))
-	root.set_meta("idle", idle)
-	root.set_meta("projection", spec[6])
-	root.set_meta("height", _posed_aabb(source, root).end.y)
-	root.set_meta("source", str(spec[0]))
-	player.stop()
-	get_root().remove_child(root)
-	return _pack(root, OUT + "enemy_%s.tscn" % key)
 
 
 func _save_item(key: String, spec: Array) -> bool:

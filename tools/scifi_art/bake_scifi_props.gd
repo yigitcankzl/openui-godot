@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Bakes the sci-fi theme's scenery (Prop parts) into single-surface hologram meshes:
-##   props/prop_<key>.res - ArrayMesh in part units, standing on y = 0
+## Bakes the sci-fi map chart's landmarks into single-surface hologram meshes (Prop scenery is
+## the dungeon theme's miniatures, projected by the skin at run time):
 ##   props/land_<kind>.res - the map chart's landmark holograms, a few centimetres tall
 ## Every piece is a CC0 model read straight from asset-staging (Quaternius Ultimate Space Kit,
 ## Sci-Fi Essentials and Modular Sci-Fi MegaKit, KayKit Space Base Bits, Kenney Space Kit; see
@@ -11,7 +11,6 @@ extends SceneTree
 ## here; a rigged model is posed in its idle clip first. Run from the repo root:
 ##   $GODOT --headless --path . -s tools/scifi_art/bake_scifi_props.gd -- [staging=/path/to/asset-staging]
 
-const PROP := preload("res://addons/openui_world/parts/prop.gd")
 const OUT := "res://addons/openui_world/themes/scifi/props/"
 const PP := "quaternius/poly-pizza-scifi/"
 const ESS := "quaternius/sci-fi-essentials-kit/glTF/"
@@ -19,29 +18,6 @@ const MEGA := "quaternius/modular-sci-fi-megakit/Modular SciFi MegaKit[Standard]
 const USK := "quaternius/ultimate-space-kit/glb/"
 const KAY := "scifi/kaykit-space-base-bits/KayKit-Space-Base-Bits-1.0-main/addons/kaykit_space_base_bits/Assets/gltf/"
 const KEN := "scifi/kenney-space-kit/Models/"
-
-## key -> [model under asset-staging, yaw degrees, fit ("size" = height and footprint, "span" = length)]
-const SOURCES := {
-	"bridge": ["res://addons/openui_world/themes/dungeon/scenery/bridge.tscn", 0.0, "keep"],
-	"tree": [PP + "Tree_Blob__QHYRrAnKzW.glb", 0.0, "size"],
-	"pine": [PP + "Tree_Spiral__poFJzEWCk8.glb", 0.0, "size"],
-	"rock": [PP + "Rock_Large__li0YBlBEMz.glb", 30.0, "size"],
-	"tower": [PP + "Structure__ilWoURnbZW.glb", -30.0, "size"],
-	"gate": [MEGA + "Platforms/Door_Frame_A.gltf", 0.0, "size"],
-	"wall_ruin": [MEGA + "Walls/WallAstra_Straight_Broken.gltf", 90.0, "size"],
-	"house": [PP + "House_Pod__w8v6HfZzpE.glb", -20.0, "size"],
-	"tent": [PP + "Dome_Building__UyH95ZAeJ2.glb", 0.0, "size"],
-	"campfire": [ESS + "Prop_Barrel2_Open.gltf", 0.0, "size"],
-	"statue": [USK + "Astronaut_1.glb", 0.0, "size"],
-	"well": [PP + "Water_Tank__xgsh3kWbAM.glb", 90.0, "size"],
-	"crystal": [PP + "Crystal__pf5lzmgr2J.glb", 0.0, "size"],
-	"portal": [KEN + "portal.obj", 0.0, "size"],
-	"cart": [KAY + "spacetruck.gltf", -90.0, "size"],
-	"barrel": [ESS + "Prop_Barrel1.gltf", 0.0, "size"],
-	"crate": [PP + "Scifi_Pod__bPeXlVjwCH.glb", -15.0, "size"],
-	"banner": [PP + "Banner__dQjx8fBjIl.glb", -20.0, "size"],
-	"signpost": [MEGA + "Props/Prop_Computer.gltf", -20.0, "size"],
-}
 
 ## Map landmark kind (scifi_models.gd landmark_kind) -> [model, yaw, fit, shape]; baked to
 ## props/land_<kind>.res at the chart's scale (the map projection reveals up to 0.36 m).
@@ -76,8 +52,6 @@ func _bake() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var failed := 0
 	var jobs := []
-	for key in PROP.KEYS:
-		if PROP.shape_of(key).kind != "flat": jobs.append(["prop_" + key, SOURCES[key], PROP.shape_of(key)])
 	for kind in LANDMARKS: jobs.append(["land_" + kind, LANDMARKS[kind], LANDMARKS[kind][3]])
 	for job in jobs:
 		var key := str(job[0])
