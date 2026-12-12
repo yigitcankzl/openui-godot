@@ -14,9 +14,12 @@ void vertex() {
 }
 
 void fragment() {
-	float facing = abs(dot(normalize(NORMAL), VIEW));
+	// pow() of a negative base is NaN, and glow spreads one NaN pixel into a white blob. With
+	// MSAA an edge pixel's centre can lie past the triangle, so the interpolated `rise` overshoots
+	// 1.0 at the cone's top rim (and `facing` can overshoot 1.0): clamp both before pow().
+	float facing = clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0);
 	float body = pow(facing, 1.6);
-	float fall = pow(1.0 - rise, 1.8);
+	float fall = pow(clamp(1.0 - rise, 0.0, 1.0), 1.8);
 	float stripes = 0.75 + 0.25 * sin(rise * 40.0 - TIME * 3.0);
 	ALBEDO = tint.rgb * strength * body * fall * stripes;
 }
