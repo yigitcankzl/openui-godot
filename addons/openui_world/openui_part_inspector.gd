@@ -37,6 +37,9 @@ var view: OpenUIWorldView
 var target: Node3D
 var statement_id := ""
 var part_type := ""
+## Shows the "Ask the model" line. Hosts with no model behind them (replay mode) turn it off, so the
+## panel never offers a request that nothing could answer; direct edits still work.
+var ask_enabled := true
 
 var _theme: OpenUIWorldTheme
 var _panel := PanelContainer.new()
@@ -408,6 +411,7 @@ func _build_actions() -> void:
 		if text.strip_edges().is_empty(): return
 		ask_requested.emit(statement_id, text.strip_edges())
 		_ask.clear())
+	_ask.visible = ask_enabled
 	_body.add_child(_ask)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)

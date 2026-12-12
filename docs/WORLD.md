@@ -15,7 +15,7 @@ The 3D world renderer is the optional `addons/openui_world` addon. Install it ne
 
 - In `examples/adventure`, press `Tab` or right-click while looking at a world part to open a small in-game inspector near that object.
 - The inspector is OpenUI-rendered from the part's exported properties (sliders/inputs/selects), and edits apply live to the looked-at part.
-- The inspector's **Ask** field can request replay/live patches using `edit <statementId>: <request>`. Replay includes two recorded patch examples:
+- With a live model, the inspector's **Ask** field requests a patch using `edit <statementId>: <request>`. In replay mode the field is hidden (no model could answer it); `tools/shoot_world_edit.gd` still applies the two bundled patch examples:
   - `make Ashbone stronger` (raises HP, enlarges and renames the skeleton)
   - `golden sword` (recolors loot into a golden sword)
 

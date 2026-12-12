@@ -12,7 +12,7 @@ var _card := PanelContainer.new()
 ## Chip text: names the answer source so players know what they are talking to.
 static func mode_text(live: bool, model: String) -> String:
 	if live: return "live answers" if (OS.has_feature("web") or model.is_empty() or model == "default") else "live · " + model
-	return "offline demo answers" if OS.has_feature("web") else "replay"
+	return "replay mode"
 
 
 static func wanted() -> bool:
@@ -48,7 +48,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 10)
 	_card.add_child(column)
 	column.add_child(_label("The Gilded Flagon", 34, Color("ffe0a0")))
-	var mode := "Live answers: the NPCs write their UI with an LLM as you talk." if _live else "Offline demo answers: the NPCs reply with recorded model output, picked by your keywords. Same renderer, no network."
+	var mode := "Live answers: the NPCs write their UI with an LLM as you talk." if _live else "Replay mode: talk to Mara or Brom and pick a question. Each answer is a recorded model answer or a hand-authored program, and says which. Same renderer, no model calls."
 	column.add_child(_label(mode, 16, Color("d9c7a0"), true))
 	column.add_child(HSeparator.new())
 	var grid := GridContainer.new()

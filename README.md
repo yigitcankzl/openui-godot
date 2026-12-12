@@ -26,7 +26,7 @@ $GODOT --headless --path . --import
 $GODOT --path .
 ```
 
-The last command opens the bundled launcher. With no key it replays recorded model answers through the real streaming path; live mode reads these names from `.env` or the environment:
+The last command opens the bundled launcher. With no key it runs in replay mode: each demo has no free-text prompt, lists the prompts it has recorded answers for (exact wording, tagged with model and date, or "hand-authored"), and plays them through the real streaming path. Live mode reads these names from `.env` or the environment:
 
 ```text
 OPENUI_LLM_API_BASE
@@ -183,7 +183,7 @@ In the bundled Live 2D example a recorded model answer streams Intelligent UI's 
 - **Click** captures mouse look or activates the focused world part.
 - **E** activates the focused world part.
 - **Y** cycles the paper, sci-fi, and dungeon showcase themes; click the theme chip to include Ember. In the Playground it cycles the themes of the current target whenever the code editor does not have the keyboard; the `Y next` hint beside the theme menu is also a button.
-- **T** opens the storyteller prompt.
+- **T** opens the storyteller prompt (in replay mode, the list of recorded requests: **1**-**8** play one, **R** replays, **N** plays the next).
 - **X** toggles the stream X-ray.
 - **B** opens Brom's shop window, **C** the character sheet and quest log (hand-authored programs, no model call).
 - **Esc** releases the mouse or closes the part inspector.

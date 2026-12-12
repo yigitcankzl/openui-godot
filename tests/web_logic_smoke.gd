@@ -6,7 +6,7 @@ func _initialize() -> void:
 	if TavernSurface.pick_recording(entries, "anything dangerous that pays well") != "hard": failure += "score pick; "
 	if TavernSurface.pick_recording(entries, "something easy") != "easy": failure += "easy pick; "
 	if TavernSurface.pick_recording(entries, "hello there") != "default": failure += "default pick; "
-	if TavernIntro.mode_text(false, "") != "replay": failure += "desktop replay chip; "
+	if TavernIntro.mode_text(false, "") != "replay mode": failure += "replay chip; "
 	if TavernIntro.mode_text(true, "gpt-x") != "live · gpt-x": failure += "desktop live chip; "
 	if TavernIntro.wanted(): failure += "intro must not show headless; "
 	var replay := OpenUIReplayTransport.new()

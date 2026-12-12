@@ -113,6 +113,15 @@ var _hint_labels: Array[Label] = []
 var _hint_keys: Array[PanelContainer] = []
 var _waiting: PanelContainer
 var _waiting_label: Label
+## Replay mode (no model configured): T lists the recorded requests instead of a text field,
+## R replays what played last (the opening first), N plays the next recorded request.
+var replay_mode := false
+var scene_choices: ReplayChoices
+var replay_scenes: Array[Dictionary] = []
+var mode_note: Label
+var _replay_buttons: Array[Button] = []
+## -1: the opening (beat 1); otherwise an index into replay_scenes.
+var _last_played := -1
 
 
 func _ready() -> void:
@@ -157,7 +166,9 @@ func _ready() -> void:
 	add_child(gm)
 	gm.setup(view, state, force_replay, record_live)
 	var live := gm.replay == null
-	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "OFFLINE · replays only")
+	replay_mode = not live
+	_mode_chip = ModeChip.build(_mode_layer, "LIVE · " + gm.session.model_name() if live else "REPLAY MODE")
+	if replay_mode: _build_mode_note()
 	gm.model_turn_started.connect(_on_model_turn_started)
 	gm.recording_loaded.connect(_on_recording_loaded)
 	gm.failed.connect(_show_prompt_note)
@@ -215,7 +226,12 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+	if replay_mode and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and _prompt_panel.visible:
+		_prompt_panel.hide()
+		get_viewport().set_input_as_handled()
+	elif replay_mode and scene_choices.handle_key(event):
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
 		_open_free_prompt()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_B, KEY_C]:
@@ -312,7 +328,7 @@ func _build_free_prompt() -> void:
 	var quill := Button.new()
 	_quill = quill
 	quill.name = "QuillButton"
-	quill.text = "T   Ask the storyteller"
+	quill.text = "T   Recorded requests" if replay_mode else "T   Ask the storyteller"
 	quill.position = Vector2(28, 660)
 	quill.add_theme_font_override("font", load(FONT_SC) as Font)
 	quill.add_theme_font_size_override("font_size", 15)
@@ -378,11 +394,104 @@ func _build_free_prompt() -> void:
 	ask.pressed.connect(func() -> void: sounds.play("click"); _submit_free_prompt())
 	buttons.add_child(ask)
 	_prompt_buttons.append(ask)
+	if replay_mode: _build_replay_mode(layer, column, buttons)
+
+
+## Replay mode: the dialog lists the recorded requests (exact prompt, model, date) in place of
+## the text field, and two quiet buttons beside the quill replay the last answer or play the next.
+func _build_replay_mode(layer: CanvasLayer, column: VBoxContainer, buttons: HBoxContainer) -> void:
+	replay_scenes = DemoMode.adventure_scenes()
+	_prompt_kicker.text = "REPLAY MODE · RECORDED LIVE ANSWERS"
+	_prompt_title.text = "Pick a recorded request"
+	_prompt_input.visible = false
+	_prompt_buttons[1].visible = false
+	_prompt_panel.custom_minimum_size = Vector2(960, 0)
+	_prompt_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	scene_choices = ReplayChoices.new()
+	scene_choices.columns = 2
+	# styled here from the world theme (hover and the playing card included), not by the stage dressing
+	scene_choices.set_meta("openui_theme_skip", true)
+	scene_choices.set_entries(replay_scenes)
+	column.add_child(scene_choices)
+	column.move_child(scene_choices, _prompt_input.get_index())
+	_prompt_note.text = DemoMode.NOTE
+	_prompt_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Close sits on the controls row, after Replay, Next and Speed
+	buttons.get_parent().remove_child(buttons)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scene_choices.controls.add_child(spacer)
+	scene_choices.controls.add_child(buttons)
+	scene_choices.chosen.connect(func(index: int) -> void: sounds.play("click"); play_scene(index))
+	scene_choices.replay_requested.connect(replay_last)
+	scene_choices.next_requested.connect(func() -> void: play_scene((_last_played + 1) % maxi(replay_scenes.size(), 1)))
+	scene_choices.speed_changed.connect(func(speed: float) -> void: DemoMode.apply_speed(gm.replay, speed, 18))
+	for pair in [["R   Replay", replay_last], ["N   Next", func() -> void: scene_choices.next_requested.emit()]]:
+		var button := Button.new()
+		button.name = "ReplayHud" + str(pair[0]).get_slice(" ", 3)
+		button.text = pair[0]
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_override("font", load(FONT_SC) as Font)
+		button.add_theme_font_size_override("font_size", 15)
+		button.pressed.connect(func() -> void: sounds.play("click"); (pair[1] as Callable).call())
+		layer.add_child(button)
+		_replay_buttons.append(button)
+		button.resized.connect(_place_replay_buttons)
+	_quill.resized.connect(_place_replay_buttons)
+	_place_replay_buttons.call_deferred()
+
+
+## R and N sit in a row after the quill, whatever width the theme's button style gives each.
+func _place_replay_buttons() -> void:
+	var x := _quill.position.x + _quill.size.x + 10.0
+	for button in _replay_buttons:
+		button.position = Vector2(x, _quill.position.y)
+		x += button.size.x + 10.0
+
+
+## Replay mode: streams recorded request `index` (replay_scenes) as a new scene, through the
+## same session, stream parser and table as a live answer.
+func play_scene(index: int) -> bool:
+	if not replay_mode or index < 0 or index >= replay_scenes.size(): return false
+	_prompt_panel.hide()
+	_last_played = index
+	scene_choices.set_current(index)
+	DemoMode.restart(gm.session, gm.client, view)
+	return gm.play_recording(str(replay_scenes[index].path))
+
+
+## R: plays the last answer again (the opening until a request is picked).
+func replay_last() -> bool:
+	if not replay_mode: return false
+	if _last_played >= 0: return play_scene(_last_played)
+	_prompt_panel.hide()
+	DemoMode.restart(gm.session, gm.client, view)
+	return gm.begin()
+
+
+func _build_mode_note() -> void:
+	mode_note = Label.new()
+	mode_note.name = "ReplayModeNote"
+	mode_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# top right, under the theme picker: the lower third belongs to the storyteller's line
+	mode_note.text = DemoMode.NOTE.replace(" Add a key", "\nAdd a key")
+	mode_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mode_note.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	mode_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	mode_note.offset_left = -22.0
+	mode_note.offset_right = -22.0
+	mode_note.offset_top = 78.0
+	mode_note.offset_bottom = 78.0
+	mode_note.add_theme_font_size_override("font_size", 12)
+	_mode_layer.add_child(mode_note)
 
 
 func _open_free_prompt() -> void:
 	_prompt_panel.show()
-	_prompt_note.text = "LIVE MODEL" if gm.replay == null else "REPLAY · plays the closest recorded live answer"
+	if replay_mode: return
+	_prompt_note.text = "LIVE MODEL"
 	_prompt_input.grab_focus()
 
 
@@ -743,6 +852,19 @@ func _apply_world_theme(theme: OpenUIWorldTheme) -> void:
 		_style_label(_prompt_note, body, 16, theme.color("muted"), shadow)
 		_prompt_input.add_theme_font_override("font", body)
 		for button in _prompt_buttons: button.add_theme_font_override("font", theme.bold_font())
+		if scene_choices != null:
+			_prompt_note.add_theme_font_size_override("font_size", 14)
+			scene_choices.set_style({"font": body, "bold_font": theme.bold_font(), "prompt_size": 17, "tag_size": 12, "key_size": 16, "button_size": 13,
+					"ink": ink, "muted": Color(ink, 0.62), "accent": accent, "card": Color(ink, 0.05), "card_hover": Color(accent, 0.12),
+					"card_active": Color(accent, 0.2), "border": Color(ink, 0.22), "button": Color(ink, 0.06), "corner": 3})
+	for button in _replay_buttons:
+		button.theme = ui
+		button.add_theme_font_override("font", theme.bold_font())
+		button.add_theme_font_size_override("font_size", 14)
+		button.add_theme_color_override("font_color", Color(ink, 0.8))
+		button.add_theme_stylebox_override("normal", _quill.get_theme_stylebox("normal"))
+	if mode_note != null:
+		_style_label(mode_note, body, 12, Color(theme.color("muted"), 0.9), shadow)
 	if _mode_chip != null and _mode_chip.get_child_count() > 0:
 		var chip_box := StyleBoxFlat.new()
 		chip_box.bg_color = Color(theme.color("bg"), 0.7)
@@ -1012,7 +1134,7 @@ func _build_opening_hint() -> void:
 	row.add_theme_constant_override("separation", 7)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.add_child(row)
-	for entry in [["", "Pick a road"], ["Y", "switch theme"], ["T", "ask the storyteller"]]:
+	for entry in [["", "Pick a road"], ["Y", "switch theme"], ["T", "recorded requests" if replay_mode else "ask the storyteller"]]:
 		if row.get_child_count() > 0: row.add_child(_hint_label("·"))
 		if not str(entry[0]).is_empty():
 			var key := PanelContainer.new()

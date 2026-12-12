@@ -106,6 +106,18 @@ func is_replay() -> bool:
 	return replay != null
 
 
+## Replay mode: streams one listed recording (a DemoMode entry) as the answer to its exact
+## prompt. A "follow_up" entry edits the finished answer on screen (refused while there is none
+## or it is still streaming); any other entry replaces it.
+func play_entry(entry: Dictionary) -> bool:
+	if replay == null: return false
+	if bool(entry.get("follow_up", false)):
+		if session.current_program.is_empty() or client.is_active(): return false
+	else: DemoMode.restart(session, client, view)
+	replay.program = FileAccess.get_file_as_string(str(entry.path))
+	return session.ask(str(entry.prompt))
+
+
 func ask(message: String) -> bool:
 	if replay != null: _pick(message)
 	return session.ask(message)

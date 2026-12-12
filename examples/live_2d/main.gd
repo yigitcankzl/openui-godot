@@ -16,11 +16,25 @@ hintBody = Text("A blacksmith shop · A weekly workout plan · A sales summary",
 
 ## Forces recorded answers even when an LLM is configured (also: pass `replay` after `--`).
 @export var force_replay := false
-## The prompt sent automatically in replay mode.
-@export var start_prompt := "A blacksmith shop with 3 items and gold"
+## Replay mode's choices: the three recorded answers with the exact user prompts they were recorded
+## with (`tools/record_stream.gd`, 9 Dec; the recorder did not log the model). The first plays on open.
+const RECORDINGS: Array[Dictionary] = [
+	{"prompt": "Create a compact offline blacksmith shop with exactly 3 items, prices, current gold, and working Buy buttons that use @ToAssistant. Do not use Image, URLs, Query, or tools. Fit one 1280x800 screen.",
+		"path": "res://examples/live_2d/recordings/blacksmith.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "Create a compact offline weekly workout plan with seven short day cards in a 3-column Grid. Add exactly Timer($seconds, \"Workout timer\") and declare $seconds = 1800. The Timer already has its own controls; add no timer buttons. Do not use Query or tools. Fit one 1280x800 screen.",
+		"path": "res://examples/live_2d/recordings/workout.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "Create a compact offline sales summary with 3 KPI cards, one chart, and one table. Use positional arguments only, with this exact structure: root = Col([title, kpis, chart, table], 2); kpis = Grid([kpi1, kpi2, kpi3], 3, 240, 12); each KPI is Card([Title(\"$37,000\", \"xl\"), Caption(\"Revenue\")], \"soft\", 2, 8); chart = Chart(\"bar\", salesData, \"month\", [\"sales\"], \"number\", false, 220); table = Table([\"Month\", \"Sales\", \"Orders\"], @Each(salesData, \"row\", [row.month, row.sales, row.orders])); salesData is a plain literal statement with no $. Do not use Query, named prop objects, quoted code, or variables in KPI text.",
+		"path": "res://examples/live_2d/recordings/sales.oui", "source": "recorded", "date": "2026-12-09"},
+]
+const REPLAY_CHUNK := 24
+## Replay mode: the recording (index into RECORDINGS) that plays on open.
+@export var start_recording := 0
 
 var _replay: OpenUIReplayTransport
 var _xray: OpenUIXRay
+## Replay mode only: the recorded prompts as cards (no free prompt) and the mode note.
+var choices: ReplayChoices
+var mode_note: Label
 
 
 func _ready() -> void:
@@ -34,20 +48,25 @@ func _ready() -> void:
 	session.status_changed.connect(_status_changed)
 	session.failed.connect(_failed)
 	view.set_program(WELCOME)
-	if OpenUILLMClient.is_configured() and not force_replay and not OS.get_cmdline_user_args().has("replay"):
+	if DemoMode.is_live(force_replay):
 		status.text = session.model_name()
 	else:
 		_replay = OpenUIReplayTransport.new()
+		_replay.chunk_size = REPLAY_CHUNK
 		client.configuration = {"api_base": "http://replay", "api_key": "replay", "model": "recorded"}
 		client.set_transport(_replay)
-		call_deferred("_submit", start_prompt)
+		_build_replay_mode()
+		call_deferred("play_recording", start_recording)
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if choices != null and choices.handle_key(event): get_viewport().set_input_as_handled()
+
+
+## Live mode: the typed prompt goes to the model.
 func _submit(message: String) -> void:
 	var prompt := message.strip_edges()
-	if prompt.is_empty() or client.is_active(): return
-	if _replay != null:
-		_replay.program = FileAccess.get_file_as_string(_recording_for(prompt))
+	if prompt.is_empty() or client.is_active() or _replay != null: return
 	input.clear()
 	input.editable = false
 	session.ask(prompt)
@@ -57,15 +76,49 @@ func _submit_input() -> void:
 	_submit(input.text)
 
 
-func _recording_for(prompt: String) -> String:
-	var lower := prompt.to_lower()
-	if lower.contains("workout") or lower.contains("timer"): return "res://examples/live_2d/recordings/workout.oui"
-	if lower.contains("sales") or lower.contains("chart") or lower.contains("table"): return "res://examples/live_2d/recordings/sales.oui"
-	return "res://examples/live_2d/recordings/blacksmith.oui"
+## Replay mode: streams recording `index` as a fresh answer to its exact recorded prompt.
+func play_recording(index: int) -> bool:
+	if _replay == null or index < 0 or index >= RECORDINGS.size(): return false
+	var entry: Dictionary = RECORDINGS[index]
+	DemoMode.restart(session, client, view)
+	_replay.program = FileAccess.get_file_as_string(str(entry.path))
+	choices.set_current(index)
+	return session.ask(str(entry.prompt))
+
+
+## The prompt row becomes the recorded prompts: three cards with Replay, Next and speed.
+func _build_replay_mode() -> void:
+	var row := $Layout/PromptPanel/PromptMargin/PromptRow as Control
+	row.visible = false
+	choices = ReplayChoices.new()
+	choices.columns = RECORDINGS.size()
+	choices.max_prompt_lines = 2
+	choices.set_entries(RECORDINGS)
+	choices.set_style({"prompt_size": 13, "tag_size": 11, "button_size": 12, "ink": Color("d9e2ea"), "muted": Color("7f96a8"),
+			"accent": Color("8fd3ef"), "card": Color("121a22"), "card_hover": Color("1c2833"), "card_active": Color("1c2f3d"),
+			"border": Color("2b3a48"), "button": Color("1c2b35"), "corner": 10})
+	$Layout/PromptPanel/PromptMargin.add_child(choices)
+	choices.chosen.connect(play_recording)
+	choices.replay_requested.connect(func() -> void: play_recording(maxi(choices.current, 0)))
+	choices.next_requested.connect(func() -> void: play_recording(choices.next_index()))
+	choices.speed_changed.connect(func(speed: float) -> void: DemoMode.apply_speed(_replay, speed, REPLAY_CHUNK))
+	mode_note = Label.new()
+	mode_note.name = "ReplayModeNote"
+	mode_note.text = DemoMode.NOTE
+	mode_note.add_theme_font_size_override("font_size", 12)
+	mode_note.add_theme_color_override("font_color", Color("7f96a8"))
+	mode_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	choices.controls.add_child(spacer)
+	choices.controls.add_child(mode_note)
 
 
 func _status_changed(next: String) -> void:
-	status.text = ("streaming · " if next == "streaming" else "") + session.model_name()
+	var source := session.model_name()
+	if _replay != null:
+		source = "REPLAY · " + DemoMode.tag(RECORDINGS[maxi(choices.current, 0)])
+	status.text = ("streaming · " if next == "streaming" else "") + source
 	if next != "streaming": input.editable = true
 
 

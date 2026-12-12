@@ -9,7 +9,6 @@ extends SceneTree
 ## Timeline (seconds of movie): 0-0.6 welcome screen and prompt, 0.6-~4.2 streaming, end ~7.3;
 ## the GIF starts at START, as the first chunk lands.
 
-const PROMPT := "A sales summary with KPI cards, a chart and a table"
 const RECORDING := "res://examples/live_2d/recordings/sales.oui"
 const FIRST_CHUNK_MS := 600
 const CHUNK_MS := 17
@@ -26,17 +25,15 @@ func _initialize() -> void:
 func _run() -> void:
 	scene = (load("res://examples/live_2d/main.tscn") as PackedScene).instantiate() as Control
 	scene.force_replay = true
-	scene.start_prompt = PROMPT
+	scene.start_recording = 2  # the sales summary
 	root.add_child(scene)
 	var replay: OpenUIReplayTransport = scene._replay
 	replay.game_clock = true
 	replay.load_recording({"chunks": _timed_chunks(FileAccess.get_file_as_string(RECORDING))})
 	_stage_xray(scene._xray)
-	# main.gd submits start_prompt on the next idle frame and clears the field; show what was asked
+	# main.gd starts the recording on the next idle frame; its card shows the recorded prompt
 	await process_frame
 	await process_frame
-	var input: LineEdit = scene.input
-	input.text = PROMPT
 	while scene.client.is_active(): await process_frame
 	print("PANEL_STATEMENTS ", scene.view.program_text().count("\n") + 1)
 	await create_timer(END_HOLD).timeout

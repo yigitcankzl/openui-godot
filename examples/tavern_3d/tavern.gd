@@ -9,6 +9,28 @@ const WorldFeedback := preload("res://examples/tavern_3d/world_feedback.gd")
 const TAVERN_UI_AUDIO := preload("res://examples/tavern_3d/tavern_ui_audio.gd")
 const MARA_QUESTIONS: Array[String] = ["What work do you have for me?", "Anything dangerous that pays well?", "Something easy and quick?", "Heard any rumors?"]
 const BROM_QUESTIONS: Array[String] = ["What do you have for sale?", "Show me your best weapons.", "What can I afford with my gold?", "What is in the chest?"]
+const RECORDINGS := "res://examples/tavern_3d/recordings/"
+## Replay mode's questions (DemoMode entries). Mara's first three are model answers recorded with
+## these exact questions by tools/record_tavern.gd (9 Dec; the recorder did not log the model);
+## the rumor board is hand-authored. Brom's counter shows the 3D wares, which are hand-authored.
+const MARA_REPLAY: Array[Dictionary] = [
+	{"prompt": "What work do you have for me?", "path": RECORDINGS + "mara_quests.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "Anything dangerous that pays well?", "path": RECORDINGS + "mara_dangerous.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "Something easy and quick?", "path": RECORDINGS + "mara_easy.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "Heard any rumors?", "path": RECORDINGS + "mara_rumors.oui", "source": "hand-authored"},
+]
+const BROM_WORLD_REPLAY: Array[Dictionary] = [
+	{"prompt": "Show me your best weapons.", "path": RECORDINGS + "brom_world_weapons.oui", "source": "hand-authored"},
+	{"prompt": "What can I afford with my gold?", "path": RECORDINGS + "brom_world_afford_patch.oui", "source": "hand-authored", "follow_up": true},
+]
+## Brom's flat shop sign (use_world_shop = false).
+const BROM_SIGN_REPLAY: Array[Dictionary] = [
+	{"prompt": "What do you have for sale?", "path": RECORDINGS + "brom_shop.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "Show me your best weapons.", "path": RECORDINGS + "brom_weapons.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "What can I afford with my gold?", "path": RECORDINGS + "brom_budget.oui", "source": "recorded", "date": "2026-12-09"},
+	{"prompt": "What is in the chest?", "path": RECORDINGS + "brom_chest.oui", "source": "hand-authored"},
+]
+const REPLAY_CHUNK := 14
 const WELCOME := """root = Col([title, hint], 3)
 title = Title("%s", "xl")
 hint = Text("%s", "md", "muted")"""
@@ -19,6 +41,8 @@ const LOCATIONS := {
 
 @export var force_replay := false
 @export var use_world_shop := true
+## Replay mode: Mara's board and Brom's counter each play their first recording on open.
+@export var autoplay_recordings := true
 
 var state: TavernGameState
 var player := TavernPlayer.new()
@@ -47,6 +71,11 @@ var _time := 0.0
 var _xray: OpenUIXRay
 var _flicker_lights: Array[Dictionary] = []
 var _light_noise := FastNoiseLite.new()
+## No model configured (or forced replay): the talk panel lists recorded questions instead of a text field.
+var replay_mode := false
+var talk_choices: ReplayChoices
+var mode_note: Label
+var _last_choice := {}
 
 
 func _ready() -> void:
@@ -54,6 +83,7 @@ func _ready() -> void:
 	state.reset()
 	add_child(ui_audio)
 	force_replay = force_replay or OS.get_cmdline_user_args().has("replay")
+	replay_mode = not DemoMode.is_live(force_replay)
 	_build_environment()
 	_build_room()
 	_build_furniture()
@@ -66,8 +96,9 @@ func _ready() -> void:
 	add_child(feedback)
 	feedback.setup(self, state, player, board)
 	world = TavernWorld.install(self)
-	if TavernIntro.wanted(): add_child(TavernIntro.new(player, not force_replay and OpenUILLMClient.is_configured()))
+	if TavernIntro.wanted(): add_child(TavernIntro.new(player, not replay_mode))
 	else: player.capture_mouse()
+	if replay_mode and autoplay_recordings: _autoplay.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -604,6 +635,14 @@ func begin_talk(npc: TavernNPC) -> void:
 		_xray.set_active(true)
 	player.frozen = true
 	player.release_mouse()
+	_talk_panel.custom_minimum_size.x = minf(760.0, get_viewport().get_visible_rect().size.x - 24.0)
+	if replay_mode:
+		_talk_title.text = "Ask %s · pick a question with a recorded answer · Esc to cancel" % npc.npc_name
+		talk_choices.set_entries(replay_entries(npc))
+		talk_choices.set_current(int(_last_choice.get(npc.npc_name, -1)))
+		mode_note.visible = false  # the panel sits over it and says the same
+		_talk_panel.visible = true
+		return
 	_talk_title.text = "Talking to %s - Esc to cancel" % npc.npc_name
 	_talk_input.text = ""
 	var active_session := world_shop.session if world_brom else npc.surface.session
@@ -611,13 +650,44 @@ func begin_talk(npc: TavernNPC) -> void:
 	var questions := MARA_QUESTIONS if npc == mara else BROM_QUESTIONS
 	for i in _talk_buttons.get_child_count():
 		(_talk_buttons.get_child(i) as Button).text = questions[i]
-	_talk_panel.custom_minimum_size.x = minf(760.0, get_viewport().get_visible_rect().size.x - 24.0)
 	_talk_panel.visible = true
 	_talk_input.grab_focus()
 
 
+## Replay mode: the questions an NPC has recorded (or hand-authored) answers for.
+func replay_entries(npc: TavernNPC) -> Array[Dictionary]:
+	if npc == mara: return MARA_REPLAY
+	return BROM_WORLD_REPLAY if world_shop != null else BROM_SIGN_REPLAY
+
+
+## Replay mode: plays entry `index` of the NPC's list on the surface that shows it (Brom's
+## 3D counter or his sign, Mara's board) through the normal session and renderer.
+func play_choice(npc: TavernNPC, index: int) -> bool:
+	var entries := replay_entries(npc)
+	if index < 0 or index >= entries.size(): return false
+	_last_choice[npc.npc_name] = index
+	if talk_choices != null: talk_choices.set_current(index)
+	if _talk_panel.visible: end_talk()
+	if npc == brom and world_shop != null:
+		_xray.set_active(false)
+		return world_shop.play_entry(entries[index])
+	_xray.set_panel_side(npc == mara)
+	_xray.set_view(npc.surface.view)
+	_xray.set_active(true)
+	return npc.surface.play_entry(entries[index])
+
+
+func _autoplay() -> void:
+	board.play_entry(MARA_REPLAY[0])
+	_last_choice[mara.npc_name] = 0
+	if world_shop != null: world_shop.play_entry(BROM_WORLD_REPLAY[0])
+	else: shop.play_entry(BROM_SIGN_REPLAY[0])
+	_last_choice[brom.npc_name] = 0
+
+
 func end_talk() -> void:
 	_talk_panel.visible = false
+	if mode_note != null: mode_note.visible = true
 	if _xray != null: _xray.set_active(false)
 	_talk_npc = null
 	player.frozen = false
@@ -650,6 +720,8 @@ func talk_to(npc: TavernNPC, message: String) -> bool:
 func _input(event: InputEvent) -> void:
 	if _talk_panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		end_talk()
+		get_viewport().set_input_as_handled()
+	elif _talk_panel.visible and replay_mode and talk_choices.handle_key(event):
 		get_viewport().set_input_as_handled()
 
 
@@ -722,8 +794,25 @@ func _build_hud() -> void:
 	_hint.add_theme_constant_override("outline_size", 8)
 	_hint.visible = false
 	layer.add_child(_hint)
-	var live := not force_replay and OpenUILLMClient.is_configured()
-	ModeChip.build(layer, TavernIntro.mode_text(live, str(OpenUILLMClient.load_configuration().get("model", ""))))
+	var chip := ModeChip.build(layer, TavernIntro.mode_text(not replay_mode, str(OpenUILLMClient.load_configuration().get("model", ""))))
+	if replay_mode:
+		mode_note = Label.new()
+		mode_note.name = "ReplayModeNote"
+		mode_note.text = DemoMode.NOTE.replace(" Add a key", "\nAdd a key")
+		mode_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		mode_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mode_note.add_theme_font_size_override("font_size", 12)
+		mode_note.add_theme_color_override("font_color", Color("d9b57a", 0.78))
+		mode_note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		mode_note.add_theme_constant_override("outline_size", 4)
+		mode_note.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		mode_note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		mode_note.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		mode_note.offset_left = -16.0
+		mode_note.offset_right = -16.0
+		mode_note.offset_top = -18.0 - chip.get_combined_minimum_size().y
+		mode_note.offset_bottom = mode_note.offset_top
+		layer.add_child(mode_note)
 	add_child(_talk_layer)
 	_talk_panel.visible = false
 	_talk_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -753,3 +842,25 @@ func _build_hud() -> void:
 		button.pressed.connect(func() -> void: say((_talk_buttons.get_child(i) as Button).text))
 		_talk_buttons.add_child(button)
 	_talk_layer.add_child(_talk_panel)
+	if replay_mode: _build_talk_choices(column)
+
+
+## Replay mode: no text field; the panel lists the NPC's recorded questions with their source tags.
+func _build_talk_choices(column: VBoxContainer) -> void:
+	_talk_input.visible = false
+	_talk_buttons.visible = false
+	talk_choices = ReplayChoices.new()
+	talk_choices.columns = 2
+	talk_choices.set_style({"prompt_size": 16, "tag_size": 12, "key_size": 15, "button_size": 13,
+			"ink": Color("f2e3c0"), "muted": Color("c9ad7c"), "accent": Color("ffd36a"),
+			"card": Color("1d160f", 0.9), "card_hover": Color("3a2c1c"), "card_active": Color("4a3620"),
+			"border": Color("6e5330"), "button": Color("2a2117"), "corner": 6})
+	column.add_child(talk_choices)
+	talk_choices.chosen.connect(func(index: int) -> void: if _talk_npc != null: play_choice(_talk_npc, index))
+	talk_choices.replay_requested.connect(func() -> void:
+		if _talk_npc != null: play_choice(_talk_npc, maxi(int(_last_choice.get(_talk_npc.npc_name, 0)), 0)))
+	talk_choices.next_requested.connect(func() -> void:
+		if _talk_npc != null: play_choice(_talk_npc, (int(_last_choice.get(_talk_npc.npc_name, -1)) + 1) % replay_entries(_talk_npc).size()))
+	talk_choices.speed_changed.connect(func(speed: float) -> void:
+		for transport in [board.replay, shop.replay, world_shop.replay if world_shop != null else null]:
+			DemoMode.apply_speed(transport, speed, REPLAY_CHUNK))

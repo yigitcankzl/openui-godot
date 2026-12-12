@@ -157,5 +157,11 @@ func _input(event: InputEvent) -> void:
 	var activate: bool = event is InputEventKey and event.keycode == KEY_E
 	activate = activate or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)
 	if not activate: return
+	# E typed into a text field (the free prompt, the inspector's Ask line) and clicks on a button or
+	# panel over the view belong to that UI, not to the part in focus behind it.
+	var focus := get_viewport().gui_get_focus_owner()
+	if event is InputEventKey and (focus is LineEdit or focus is TextEdit): return
+	var hovered := get_viewport().gui_get_hovered_control()
+	if event is InputEventMouseButton and hovered != null and hovered.mouse_filter == Control.MOUSE_FILTER_STOP: return
 	activate_focused()
 	get_viewport().set_input_as_handled()

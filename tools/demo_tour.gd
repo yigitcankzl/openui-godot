@@ -277,7 +277,7 @@ func _tavern_tour() -> void:
 func _live_2d() -> void:
 	var live := (load(LIVE_2D) as PackedScene).instantiate()
 	live.force_replay = true
-	live.start_prompt = "A weekly workout plan with a timer"
+	live.start_recording = 1  # the weekly workout plan
 	root.add_child(live)
 	await _fade_to(0.0, 0.5)
 	_say("The same renderer in a plain 2D app")

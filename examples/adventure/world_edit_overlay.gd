@@ -2,7 +2,8 @@ class_name AdventureWorldEditOverlay
 extends CanvasLayer
 
 ## Hosts the addon's OpenUIPartInspector in the adventure: Tab or right-click inspects the part
-## in focus. The "Ask the model" line patches the statement live, or replays a recorded patch.
+## in focus. With a model, its "Ask the model" line patches the statement live; in replay mode the
+## line is hidden (the two bundled patches stay reachable through _on_ask for tools/shoot_world_edit.gd).
 
 const PartInspector := preload("res://addons/openui_world/openui_part_inspector.gd")
 const PATCH_REPLIES := [
@@ -24,6 +25,8 @@ func setup(host) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(inspector)
 	inspector.setup(world_view)
+	# replay mode: no model to ask for a patch, so the inspector offers direct edits only
+	inspector.ask_enabled = gm == null or not gm.is_replay()
 	inspector.ask_requested.connect(_on_ask)
 	inspector.closed.connect(func() -> void: _make_room(false))
 	set_process_unhandled_input(true)
