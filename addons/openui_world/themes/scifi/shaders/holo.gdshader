@@ -44,7 +44,7 @@ void fragment() {
 	}
 	if (dot(mesh_n, VIEW) < 0.0) mesh_n = -mesh_n;
 	vec3 n = normalize(mix(facet_n, mesh_n, smooth_normals));
-	float facing = abs(dot(n, VIEW));
+	float facing = min(abs(dot(n, VIEW)), 1.0);  // pow() of a negative base is NaN
 	float fres = pow(1.0 - facing, fresnel_power);
 	float facet = 0.55 + 0.45 * facing; // flat-shade the fill a little so planes separate
 	float key = max(dot(n, normalize(vec3(-0.35, 0.8, 0.5))), 0.0);

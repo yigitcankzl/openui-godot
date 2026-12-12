@@ -4,7 +4,8 @@ extends SceneTree
 ## the real _process path to the same statements and node count as an instant render, with no
 ## errors (the deliberately broken sample reports exactly its typo and its missing reference);
 ## Y cycles every theme of the target and keeps the program text and nodes; pasted text replaces
-## the program and streams; chunk splitting is lossless in every mode.
+## the program and streams; a hand edit shows "Custom program" in the sample menu; the Y hint is
+## clickable; chunk splitting is lossless in every mode.
 
 const EXPECTED_LIBRARY := ["default", "default", "default", "default", "intelligent_ui", "game", "world", "world", "default"]
 
@@ -118,6 +119,22 @@ func _paste(pg: Node) -> void:
 	editor.set_caret_column(editor.get_line(1).length())
 	pg.call("_on_clipboard_text", "\nu = TextContent(\"inserted\")", "insert")
 	_check(editor.get_line_count() == 3 and editor.get_line(2).begins_with("u = "), "Ctrl+V text did not go in at the caret: %s" % editor.text)
+	await process_frame  # TextEdit emits text_changed deferred
+	var samples: OptionButton = pg.get("samples")
+	_check(samples.selected == -1 and samples.text == "Custom program", "an edited program still shows '%s' in the sample menu" % samples.text)
+	pg.call("_load_sample", 0, false)
+	await process_frame
+	_check(samples.selected == 0, "loading a sample marked it as a hand edit: '%s'" % samples.text)
+	# the "Y next" hint is also a button, for when the editor has the keyboard and Y types
+	editor.grab_focus()
+	await process_frame
+	var next: Control = pg.find_child("NextTheme", true, false)
+	var before: String = pg.call("current_theme_id")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	next.gui_input.emit(click)
+	_check(pg.call("current_theme_id") != before, "clicking the Y hint did not switch the theme")
 
 
 func _check(condition: bool, message: String) -> bool:

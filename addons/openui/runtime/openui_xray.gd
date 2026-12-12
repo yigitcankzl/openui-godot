@@ -38,6 +38,7 @@ var _blink_timer := 0.0
 var _flash_timer: Timer
 var _panel_on_right := false
 var _flash_until: Dictionary = {}
+var _sync_queued := false
 ## The [X] hint chip is debug UI: hidden until X-ray is toggled, unless this is set or `-- debug` / OPENUI_DEBUG is present.
 var debug_chip := OS.get_cmdline_user_args().has("debug") or OS.get_environment("OPENUI_DEBUG") != ""
 
@@ -87,6 +88,7 @@ func set_active(enabled: bool) -> void:
 	_panel.visible = active
 	_chip.visible = active or debug_chip
 	if active:
+		_sync_source()  # rows are only built while the panel shows
 		_panel.position.x = _panel_hidden_x()
 		var tween := create_tween()
 		tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -209,7 +211,7 @@ func _build_ui() -> void:
 
 func _on_chunk(text: String) -> void:
 	_source += text
-	_sync_source()
+	_queue_sync()
 
 
 func _on_source_changed(text: String) -> void:
@@ -221,14 +223,26 @@ func _on_source_changed(text: String) -> void:
 func _on_statement_completed(id: String) -> void:
 	_completed[id] = true
 	if active: _flash_until[id] = Time.get_ticks_msec() + 700
-	_sync_source()
+	_queue_sync()
 	if active:
 		if view is OpenUIView: _outline.outline_id(id, 0.46)
 		else: _flash_world_marker(id)
 
 
+## Several pushes in one frame rebuild the rows once.
+func _queue_sync() -> void:
+	if _sync_queued: return
+	_sync_queued = true
+	(func() -> void:
+		_sync_queued = false
+		_sync_source()).call_deferred()
+
+
 func _sync_source() -> void:
 	if view == null or _code == null: return
+	# Hidden (the default), the panel keeps only the source text: rebuilding a row per line on
+	# every streamed chunk and every cursor blink cost several ms per push in the web build.
+	if not active: return
 	for row in _rows:
 		if is_instance_valid(row): row.queue_free()
 	_rows.clear()
