@@ -19,10 +19,10 @@ const FIGURES := {
 
 ## Readable class names shown under the enemy's own name.
 const CLASS_NAMES := {
-	"sentinel": "SENTINEL WALKER",
-	"drone": "PICKET DRONE",
-	"stalker": "STALKER UNIT",
-	"oracle": "XENO ORACLE",
+	"sentinel": "SKELETON WARRIOR",
+	"drone": "SKELETON MINION",
+	"stalker": "SKELETON ROGUE",
+	"oracle": "SKELETON MAGE",
 }
 
 

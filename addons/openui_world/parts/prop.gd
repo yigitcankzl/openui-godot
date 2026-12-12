@@ -43,6 +43,8 @@ const SHAPES := {
 const UNKNOWN_SHAPE := {"h": 1.0, "r": 0.4, "kind": "mid"}
 const DEFAULT_THEME := "res://addons/openui_world/themes/dungeon/theme.tres"
 const THEME_DIR := "res://addons/openui_world/themes/%s/theme.tres"
+## Seconds a piece takes to appear (fade in with a small settle).
+const APPEAR_TIME := 0.32
 
 @export_enum("bridge", "tree", "pine", "rock", "tower", "gate", "wall_ruin", "house", "tent", "campfire", "statue", "well", "crystal", "portal", "cart", "barrel", "crate", "banner", "signpost", "river") var key: String = "tree":
 	set(value):
@@ -184,16 +186,31 @@ func set_focused(on: bool) -> void:
 		(mesh as MeshInstance3D).material_overlay = _outline if on else null
 
 
-## Scenery grows up out of the table (a skin theme folds or projects its own pieces instead).
+## Scenery appears where it stands: one short fade with a small settle, no growing or dust, so
+## the table stays calm while an answer streams in (a skin theme folds or projects its own pieces).
 func appear() -> void:
 	if not is_inside_tree() or Engine.is_editor_hint(): return
-	var flat := str(prop_shape().get("kind", "")) == "flat"
-	_model.scale = Vector3(1.0, 0.02, 1.0) if not flat else Vector3(0.02, 1.0, 1.0)
-	var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_model, "scale", Vector3.ONE, 0.55 if not flat else 0.7)
+	_model.scale = Vector3.ONE * 0.94
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_model, "scale", Vector3.ONE, APPEAR_TIME)
+	fade_in(_model, APPEAR_TIME)
 	_caption.modulate.a = 0.0
-	create_tween().tween_property(_caption, "modulate:a", 1.0, 0.3).set_delay(0.35)
-	_dust()
+	create_tween().tween_property(_caption, "modulate:a", 1.0, 0.25).set_delay(0.12)
+
+
+## Fades every mesh under `root` in from clear over `seconds` (GeometryInstance3D.transparency,
+## which any material honours in Forward+ and Compatibility), then back to the opaque pass.
+static func fade_in(root: Node, seconds: float) -> void:
+	var meshes: Array[GeometryInstance3D] = []
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		if node is GeometryInstance3D and not node is Label3D and not node is GPUParticles3D and not node is CPUParticles3D: meshes.append(node as GeometryInstance3D)
+	if meshes.is_empty() or not root.is_inside_tree(): return
+	var set_clear := func(value: float) -> void:
+		for mesh in meshes:
+			if is_instance_valid(mesh): mesh.transparency = value
+	set_clear.call(1.0)
+	var tween := root.create_tween()
+	tween.tween_method(set_clear, 1.0, 0.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func disappear() -> void:
