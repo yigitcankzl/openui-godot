@@ -533,6 +533,8 @@ func _build_enemy(props: Dictionary) -> void:
 	var holder: Node3D = plate.holder
 	holder.position = Vector3(0, 0.0, 0.42)
 	holder.rotation.x = -0.42
+	# plates of figures standing side by side slide apart instead of printing over each other
+	PROP.LABEL_DECLUTTER.register(holder, "side", 0)
 	_plate_mat = plate.mat
 	_plate_title = KIT.label(str(props.get("name", "Hostile")).to_upper(), 60, 0.0015, KIT.font(theme, true), KIT.ice(theme))
 	_plate_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -681,6 +683,7 @@ func _build_prop(props: Dictionary) -> void:
 		tag.position = Vector3(0, top + 0.22, 0)
 		KIT.fit(tag, 64, maxf(2.2, float(shape.get("r", 0.4)) * 4.0), 30)
 		_root.add_child(tag)
+		PROP.LABEL_DECLUTTER.register(tag, "both", 1)
 		_reveal(_figure_mat, [tag], false)
 
 
