@@ -6,6 +6,7 @@
 
 ```bash
 tools/record_demo_v11.sh                         # v11 final: footage (adds the Playground take), Remotion install, render, music, mix
+VO_DIR=<folder with vo2/> STEPS="music mix" tools/record_demo_v11.sh   # v11 with a voice-over (vo2/<key>.wav from openai-fm/level.sh; tools/mix_vo.py ducks the music 7 dB)
 tools/record_demo_v10.sh                         # v10c: footage, Remotion install (npm, outside the repo), render, music, mix
 STEPS="render mix" tools/record_demo_v10.sh      # re-render the motion over the existing footage in $WORK
 tools/record_demo_v9.sh                          # v9: every step but vo; no network, no key

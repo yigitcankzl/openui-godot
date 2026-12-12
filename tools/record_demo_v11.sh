@@ -25,7 +25,8 @@
 #   render    remotion render: demo and xclip (headless Chromium renders frames offline; nothing
 #             is played on the speakers)
 #   music     tools/make_music_bed.py ... game: the v10c track, cut to the v11 picture
-#   mix       the music under the picture at -14.5 LUFS -> demo-v11-final.mp4, x-clip-v11-final.mp4
+#   mix       the music under the picture at -14.5 LUFS -> demo-v11-final.mp4, x-clip-v11-final.mp4;
+#             with VO_DIR set, the voice-over over the ducked music -> demo-v11-vo.mp4, x-clip-v11-vo.mp4
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/env.sh
@@ -128,20 +129,34 @@ if step music; then
 	"${LIMIT[@]}" python3 tools/make_music_bed.py "$WORK/music-xclip.wav" "$(cue xclipSeconds)" game "$(cue xclipSections)" "$(cue xclipAccents)" "$(cue xclipWhooshes)"
 fi
 
+# Voice-over (VO_DIR=<folder with vo2/<key>.wav>, levelled by openai-fm/level.sh): each line starts
+# about 0.3 s into its beat (T in timeline.ts) and ends before the next; the music ducks 7 dB under
+# it (tools/mix_vo.py). Without VO_DIR the mix is music only.
+VO_DEMO="l1@0.3 l2@5.2 l3@17.6 l4@27.0 l5@33.1 l6@41.8 l7@49.8 l8a@57.5 l8b@59.9"
+VO_XCLIP="${VO_XCLIP-l1@0.3}"
+
 if step mix; then
 	echo "== mix"
 	lufs() { ffmpeg -nostats -i "$1" -af ebur128 -f null - 2>&1 | grep -E '^\s+I:' | tail -1 | awk '{print $2}'; }
-	for pair in "demo demo" "xclip x-clip"; do
+	SUFFIX="v11-final"; [[ -n "${VO_DIR:-}" ]] && SUFFIX="v11-vo"
+	for pair in "demo demo VO_DEMO" "xclip x-clip VO_XCLIP"; do
 		set -- $pair
-		PIC="$WORK/$1.mp4"
+		# the picture: this run's render, else the v11 final cut (its video stream is copied unchanged)
+		PIC="$WORK/$1.mp4"; [[ -f "$PIC" ]] || PIC="video/$2-v11-final.mp4"
+		BED="$WORK/music-$1.wav"
+		if [[ -n "${VO_DIR:-}" ]]; then
+			python3 tools/mix_vo.py "$BED" "$VO_DIR/vo2" "$WORK/vo-$1.wav" ${!3}
+			BED="$WORK/vo-$1.wav"
+		fi
+		OUTV="video/$2-$SUFFIX.mp4"
 		D="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$PIC")"
-		GAIN="$(python3 -c "print(round(-14.5 - $(lufs "$WORK/music-$1.wav"), 2))")"
-		"${LIMIT[@]}" ffmpeg -v error -y -i "$PIC" -i "$WORK/music-$1.wav" -filter_complex "
+		GAIN="$(python3 -c "print(round(-14.5 - $(lufs "$BED"), 2))")"
+		"${LIMIT[@]}" ffmpeg -v error -y -i "$PIC" -i "$BED" -filter_complex "
 			[1:a]atrim=0:$D,asetpts=PTS-STARTPTS,volume=${GAIN}dB,alimiter=limit=0.84:level=false,
 			afade=t=out:st=$(python3 -c "print(max(0, $D - 0.8))"):d=0.8[a]" \
-			-map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart "video/$2-v11-final.mp4"
-		echo "--- video/$2-v11-final.mp4 ($(stat -c %s "video/$2-v11-final.mp4") bytes)"
-		ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 "video/$2-v11-final.mp4" | tr '\n' ' '; echo
-		ffmpeg -nostats -i "video/$2-v11-final.mp4" -af ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tr -s ' ' | tr '\n' ' '; echo
+			-map 0:v -map '[a]' -c:v copy -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart "$OUTV"
+		echo "--- $OUTV ($(stat -c %s "$OUTV") bytes)"
+		ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 "$OUTV" | tr '\n' ' '; echo
+		ffmpeg -nostats -i "$OUTV" -af ebur128=peak=true -f null - 2>&1 | grep -E '^\s+(I|Peak):' | tr -s ' ' | tr '\n' ' '; echo
 	done
 fi
