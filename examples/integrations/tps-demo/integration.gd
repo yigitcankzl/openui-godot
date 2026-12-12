@@ -3,6 +3,18 @@ extends Node3D
 const SPEC := "res://addons/openui/library/game.spec.json"
 const RECORDING := "res://examples/integrations/tps-demo/upgrade_faster.oui"
 const DIRECTOR := "res://examples/integrations/demo_director.gd"
+const CAPTION := "res://examples/integrations/stream_caption.gd"
+## Hand-authored OpenUI Lang answer (not a model recording) staged into the level with the game's own scenes.
+const AMBUSH := "res://examples/integrations/tps-demo/ambush.oui"
+const AMBUSH_REQUEST := "\"Set up an ambush in the cargo hall: three robots behind cover, alarm flares.\""
+const ROBOT := "res://enemies/red_robot/red_robot.tscn"
+const BLAST := "res://enemies/red_robot/laser/impact_effect/impact_effect.tscn"
+const PROPS := "res://level/geometry/models/props.glb"
+## Meshes of the level's own props.glb used as cover (stacked pairs keep their offset).
+const COVER_MESHES := {"crate": ["prop_cargobox3_021"], "crates": ["prop_cargobox5b_022", "prop_cargobox5a_019"], "container": ["prop_container2_010"], "barrel": ["prop_barrel3_013"], "gas": ["prop_gastriple_009"], "flare": ["prop_lightstick_000"]}
+const FLARE_COLORS := {"red": Color(1.0, 0.16, 0.1), "orange": Color(1.0, 0.5, 0.12), "cyan": Color(0.3, 0.85, 1.0)}
+## The cargo hall floor below the spawn walkway; `at: [x, z]` is dropped onto it with a ray.
+const FLOOR_PROBE_Y := -3.5
 const FONT := "res://menu/font/PT_Sans-Web-Bold.ttf"
 const CYAN := Color("60dcff")
 const TERMINAL_SIZE := Vector2i(1024, 672)
@@ -47,6 +59,11 @@ var hud_name := Label.new()
 var hud_rows: Dictionary = {}
 var ammo_label := Label.new()
 var streaming := false
+var scene: OpenUISceneRenderer
+var caption: CanvasLayer
+var cover_templates: Dictionary = {}
+var cover_bodies: Array[RID] = [] # rays that drop objects on the floor ignore the cover placed so far
+var instant := false
 
 func _enter_tree() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -60,14 +77,23 @@ func _ready() -> void:
 	_apply_weapon()
 	_build_terminal()
 	_build_hud()
+	_build_scene_renderer()
+	if OS.get_environment("OPENUI_INGAME_TEST") == "1":
+		_world_selftest()
+		return
 	var director_script := load(DIRECTOR) as Script
 	if director_script != null and director_script.call("enabled"):
 		director = director_script.new()
 		add_child(director)
 		director.set_pointer_scale(1.5)
-		_run_demo()
+		if OS.get_environment("OPENUI_DEMO_BEAT") == "world": _run_world_demo()
+		else: _run_demo()
 	else:
 		await _stream_upgrade()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode == KEY_P:
+		_play_ambush()
 
 func _build_terminal() -> void:
 	viewport.name = "UpgradeViewport"
@@ -289,6 +315,214 @@ func _hide_debug_overlay() -> void:
 		debug.visible = false
 		if debug is Label:
 			(debug as Label).set_process(false)
+
+# --- in-game encounter: OpenUI Lang staged into the level itself (P replays it) ---
+
+## Robot(at, facing?), Cover(kind, at, turn?), Flare(at, color?): the game's red robot scene with its own AI,
+## the level's prop meshes with collision, and light sticks with a coloured light, placed on the floor.
+func _build_scene_renderer() -> void:
+	scene = OpenUISceneRenderer.new()
+	scene.name = "OpenUIEncounter"
+	scene.target = $Level/SpawnedNodes
+	add_child(scene)
+	scene.register("Robot(at: number[], facing?: number)", _spawn_robot, Callable(), Callable(),
+		"The level's red robot at [x, z], facing degrees (0 = +z). It guards and fires at the player.")
+	scene.register("Cover(kind: \"crate\" | \"crates\" | \"container\" | \"barrel\" | \"gas\", at: number[], turn?: number)", _place_cover, Callable(), Callable(),
+		"A prop from the level with collision, at [x, z], turned by degrees.")
+	scene.register("Flare(at: number[], color?: \"red\" | \"orange\" | \"cyan\")", _place_flare, Callable(), Callable(),
+		"A light stick on the floor that lights the area in its colour.")
+
+func _floor(at: Variant) -> Vector3:
+	var xz := Vector2(float(at[0]), float(at[1])) if at is Array and (at as Array).size() >= 2 else Vector2(64, 50)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(Vector3(xz.x, FLOOR_PROBE_Y, xz.y), Vector3(xz.x, FLOOR_PROBE_Y - 20.0, xz.y))
+	query.collide_with_areas = false
+	query.exclude = cover_bodies
+	var hit := space.intersect_ray(query)
+	return Vector3(xz.x, (hit.position as Vector3).y if not hit.is_empty() else -6.4, xz.y)
+
+func _spawn_robot(p: Dictionary) -> Node3D:
+	var robot := (load(ROBOT) as PackedScene).instantiate() as Node3D
+	robot.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(p.get("facing", 0)))), _floor(p.at))
+	$Level/SpawnedNodes.add_child(robot, true)
+	if not instant:
+		var model := robot.get_node_or_null("RedRobotModel") as Node3D
+		if model != null:
+			var size := model.scale
+			model.scale = size * 0.05
+			model.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(model, "scale", size, 0.35)
+	return robot
+
+func _place_cover(p: Dictionary) -> Node3D:
+	var holder := _prop(str(p.kind), true)
+	holder.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(p.get("turn", 0)))), _floor(p.at))
+	$Level/SpawnedNodes.add_child(holder)
+	if not instant: _drop_in(holder)
+	return holder
+
+func _place_flare(p: Dictionary) -> Node3D:
+	var holder := _prop("flare", false)
+	holder.position = _floor(p.at)
+	var color: Color = FLARE_COLORS.get(str(p.get("color", "red")), FLARE_COLORS.red)
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 0.0 if not instant else 2.6
+	light.omni_range = 6.5
+	light.shadow_enabled = true
+	light.position = Vector3(0, 1.1, 0)
+	holder.add_child(light)
+	for mesh in holder.find_children("*", "MeshInstance3D", true, false):
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = color
+		glow.emission_enabled = true
+		glow.emission = color
+		glow.emission_energy_multiplier = 6.0
+		(mesh as MeshInstance3D).material_override = glow
+	$Level/SpawnedNodes.add_child(holder)
+	if not instant:
+		var tween := light.create_tween()
+		tween.tween_property(light, "light_energy", 4.0, 0.12)
+		tween.tween_property(light, "light_energy", 2.0, 0.3)
+		tween.tween_property(light, "light_energy", 2.6, 0.6).set_trans(Tween.TRANS_SINE)
+	return holder
+
+## A Node3D holding copies of the level's prop meshes for `kind`, bottom on y = 0 and centred, plus a box collider.
+func _prop(kind: String, solid: bool) -> Node3D:
+	if cover_templates.is_empty():
+		var props := (load(PROPS) as PackedScene).instantiate()
+		for key in COVER_MESHES:
+			var group := Node3D.new()
+			var first_origin := Vector3.INF
+			for mesh_name in COVER_MESHES[key]:
+				var source := props.find_child(mesh_name, true, false) as MeshInstance3D
+				if source == null: continue
+				var copy := source.duplicate() as MeshInstance3D
+				if first_origin == Vector3.INF: first_origin = source.transform.origin
+				copy.transform.origin = source.transform.origin - first_origin
+				group.add_child(copy)
+			var box := AABB()
+			var first := true
+			for mesh in group.find_children("*", "MeshInstance3D", true, false):
+				var piece := (mesh as MeshInstance3D)
+				var local := _relative_transform(piece, group) * piece.get_aabb()
+				box = local if first else box.merge(local)
+				first = false
+			for child in group.get_children(): (child as Node3D).position -= Vector3(box.get_center().x, box.position.y, box.get_center().z)
+			group.set_meta("size", box.size)
+			cover_templates[key] = group
+		props.free()
+	var template := cover_templates.get(kind, cover_templates.crate) as Node3D
+	var holder := template.duplicate() as Node3D
+	holder.name = "OpenUI" + kind.capitalize()
+	if solid:
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		var size: Vector3 = template.get_meta("size")
+		box_shape.size = size
+		shape.shape = box_shape
+		shape.position.y = size.y * 0.5
+		body.add_child(shape)
+		holder.add_child(body)
+		cover_bodies.append(body.get_rid())
+	return holder
+
+func _relative_transform(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var result := Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != ancestor:
+		result = (current as Node3D).transform * result
+		current = current.get_parent()
+	return result
+
+func _drop_in(node: Node3D) -> void:
+	var land := node.position
+	node.position = land + Vector3(0, 2.2, 0)
+	var tween := node.create_tween()
+	tween.tween_property(node, "position", land, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(func() -> void: _blast(land + Vector3(0, 0.2, 0)))
+
+## The robots' own laser impact effect (sparks, light rays, smoke) as a spawn flash.
+func _blast(at: Vector3) -> void:
+	var blast := (load(BLAST) as PackedScene).instantiate() as Node3D
+	$Level.add_child(blast)
+	blast.global_position = at
+	blast.scale = Vector3.ONE * 0.22
+
+func _play_ambush(chunk := 7, interval := 1.0 / 30.0) -> void:
+	if caption == null: _build_caption()
+	scene.reset()
+	cover_bodies.clear()
+	var text := FileAccess.get_file_as_string(AMBUSH)
+	for offset in range(0, text.length(), chunk):
+		scene.push(text.substr(offset, chunk))
+		caption.call("show_source", text.substr(0, offset + chunk))
+		await get_tree().create_timer(interval).timeout
+	scene.end_stream()
+	caption.call("show_source", text)
+
+func _build_caption() -> void:
+	caption = (load(CAPTION) as Script).new()
+	add_child(caption)
+	caption.call("setup", AMBUSH_REQUEST, "HAND-AUTHORED REPLAY  ·  not a model call", Rect2(Vector2(40, 36), Vector2(660, 0)),
+		{"bg": Color(0.02, 0.05, 0.08, 0.84), "ink": Color("eef8ff"), "dim": Color(1, 1, 1, 0.38), "accent": CYAN, "font": font, "size": 21, "lines": 10, "radius": 6, "border_width": 2, "border": Color(CYAN, 0.5), "chip_bg": CYAN, "chip_ink": Color("06121c")})
+
+func _stage_world_camera() -> void:
+	var level_camera := $Level.get_node_or_null("Camera3D") as Camera3D
+	if level_camera == null: return
+	level_camera.current = true
+	level_camera.fov = 58.0
+	level_camera.global_position = Vector3(57.0, -2.4, 58.0)
+	level_camera.look_at(Vector3(69.5, -5.4, 54.0), Vector3.UP)
+	var drift := level_camera.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	drift.tween_property(level_camera, "global_position", Vector3(58.2, -2.6, 57.0), 5.0)
+
+func _run_world_demo() -> void:
+	quad.visible = false
+	# The player waits up on the spawn walkway, just outside the robots' 20 m detection sphere, so they hold
+	# their posts for the shot; in normal play (P) they come for the player.
+	player.global_position = Vector3(65.6, -1.05, 79.6)
+	_stage_world_camera()
+	await director.lead_in()
+	await _play_ambush()
+	await director.wait(0.9)
+	await director.capture("OPENUI_SHOT_AFTER")
+	await director.wait(1.0)
+	get_tree().quit()
+
+## OPENUI_INGAME_TEST=1: the encounter streamed in small chunks must spawn the same game objects as a one-shot parse.
+func _world_selftest() -> void:
+	instant = true
+	var text := FileAccess.get_file_as_string(AMBUSH)
+	var expected := {}
+	var failures: Array[String] = []
+	for chunk in [0, 1, 4, 13]:
+		scene.reset()
+		cover_bodies.clear()
+		await get_tree().process_frame
+		if chunk == 0:
+			var result := scene.set_program(text)
+			if not result.get("errors", []).is_empty(): failures.append("parse errors: %s" % [result.errors])
+		else:
+			await scene.play(text, chunk, 0.0)
+		var snapshot := {}
+		for key in scene.rendered():
+			var node := scene.handle(key) as Node3D
+			if node != null: snapshot[key] = [scene.rendered()[key].type, node.get_class(), node.global_position.snappedf(0.01), node.get_parent().name]
+		if chunk == 0:
+			expected = snapshot
+			var robots := 0
+			for key in snapshot:
+				if snapshot[key][0] == "Robot":
+					robots += 1
+					if not (scene.handle(key) as Node).has_method("hit") or snapshot[key][3] != "SpawnedNodes": failures.append("%s is not the game's robot in SpawnedNodes" % key)
+					if absf(float(snapshot[key][2].y) + 6.4) > 0.5: failures.append("%s is not on the hall floor (%s)" % [key, snapshot[key][2]])
+			if robots != 3 or snapshot.size() != 9: failures.append("expected 3 robots and 9 objects, got %d and %d" % [robots, snapshot.size()])
+			if (scene.handle("wall") as Node).find_children("*", "CollisionShape3D", true, false).is_empty(): failures.append("cover has no collision")
+		elif snapshot != expected:
+			failures.append("chunk %d: streamed encounter differs from the one-shot parse" % chunk)
+	print("OPENUI_INGAME_TEST %s %s" % ["PASS" if failures.is_empty() else "FAIL", "; ".join(failures) if not failures.is_empty() else "ambush: 3 robots, 4 covers, 2 flares on the hall floor, streamed == one-shot at chunk 1/4/13"])
+	get_tree().quit(0 if failures.is_empty() else 1)
 
 # --- demo staging (OPENUI_DEMO=1 only) ---
 

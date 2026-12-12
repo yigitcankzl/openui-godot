@@ -20,9 +20,24 @@ OpenUI, apply the patch, and install these files. The `.oui` recording works
 offline; live LLM use remains optional through the existing client. Demo runs reset the purse to
 20 coins and no wands so every take starts the same.
 
-Integration game-side code: 0 patched lines; 242 lines of new integration
-GDScript (cutscene skip, pixel theme, panel, replay stream, inventory Query/Mutation tools, and
-demo staging).
+## On the town's gameboard: `market_day.oui`
+
+Press **P** (or record with `BEAT=world`) and a hand-authored OpenUI Lang answer to "Set up a market day
+in the square: a merchant, a guard, the elder, and a prize chest" streams onto the town through
+`OpenUISceneRenderer`. The game registers `NPC(name, look, cell, says)` (the game's `Gamepiece` with one
+of its character sprites and a conversation `Interaction` whose Dialogic timeline is built from `says`),
+`Chest(cell, item, amount?)` (its treasure chest) and `Pickup(cell, item, amount?)` (its pickup
+trigger). Pieces snap to their cells and register on the gameboard like hand-placed ones, so the player
+can walk up and talk, open the chest or collect the coins. The recorded beat then runs the merchant's
+interaction: her streamed line plays in the town's own dialogue box. The answer is hand-authored, not a
+model recording, and the overlay says so.
+
+`tools/games/ingame_smoke.sh godot-open-rpg` streams it at 1, 4 and 13 characters per chunk and checks
+the placed pieces, the merchant's cell and timeline and the chest's item against a one-shot parse.
+
+Integration game-side code: 0 patched lines; 410 lines of new integration GDScript (cutscene skip,
+pixel theme, panel, replay stream, inventory Query/Mutation tools, the market renderer, its self-test,
+and demo staging).
 
 Clip and shots: `tools/record_integration_clips.sh godot-open-rpg` sets up the clone, records a 1280x720,
 30 fps Movie Maker take into `video/integrations/godot-open-rpg.mp4` (gitignored) and rewrites the two shots.
@@ -32,3 +47,4 @@ clicks one button through `Viewport.push_input`; `../demo_director.gd` only runs
 Showcase shots:
 - `docs/shots/game-godot-open-rpg-before.png` (panel streamed, before the click)
 - `docs/shots/game-godot-open-rpg-after.png` (about a second after the click)
+- `docs/shots/game-godot-open-rpg-world.png` (market day, `BEAT=world`)

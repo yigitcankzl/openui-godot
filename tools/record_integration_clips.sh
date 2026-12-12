@@ -12,6 +12,9 @@
 #   RES=1920x1080 LEAD=1.2 OUT=video/integrations-1080 SHOTS=0 ...
 #       capture size (default 1280x720), seconds of the game alone before the panel (default 0.4),
 #       output folder, and SHOTS=0 to leave docs/shots alone
+#   BEAT=world ...    the in-game beat instead: the game's own objects built from a hand-authored OpenUI
+#       Lang answer (OpenUISceneRenderer); writes <game>-world.mp4 and docs/shots/game-<game>-world.png
+#   SHEET=path.jpg    also writes a contact sheet of the take at 10 fps (one game per call)
 #   UI_SCALE=1.5 ...  for a game without its own stretch settings (the city builder): an override.cfg
 #       in the clone, for the run only, draws a RES frame with the 2D at that scale (canvas_items)
 #
@@ -43,12 +46,16 @@ for game in "${GAMES[@]}"; do
 	if [[ "${SYNC:-}" == 1 ]]; then
 		rm -rf "$dest/addons/openui"
 		cp -R addons/openui "$dest/addons/openui"
-		cp examples/integrations/demo_director.gd "$dest/examples/integrations/demo_director.gd"
+		cp examples/integrations/demo_director.gd examples/integrations/stream_caption.gd "$dest/examples/integrations/"
 		for f in examples/integrations/"$game"/*; do
 			case "$f" in *.md|*.patch) ;; *) cp -R "$f" "$dest/examples/integrations/$game/" ;; esac
 		done
 	fi
+	name="$game"
 	before="$ROOT/docs/shots/game-$game-before.png"; after="$ROOT/docs/shots/game-$game-after.png"
+	if [[ "${BEAT:-}" == world ]]; then
+		name="$game-world"; before=""; after="$ROOT/docs/shots/game-$game-world.png"
+	fi
 	[[ "${SHOTS:-1}" == 1 ]] || { before=""; after=""; }
 	timeout 600 "${LIMIT[@]}" "$GODOT" --headless --audio-driver Dummy --path "$dest" --import > "$WORK/$game-import.log" 2>&1 || true
 	if [[ -n "${UI_SCALE:-}" ]]; then
@@ -57,7 +64,7 @@ for game in "${GAMES[@]}"; do
 	fi
 	frames="$WORK/$game"
 	rm -rf "$frames"; mkdir -p "$frames"
-	OPENUI_DEMO=1 \
+	OPENUI_DEMO=1 OPENUI_DEMO_BEAT="${BEAT:-}" \
 	OPENUI_SHOT_BEFORE="$before" OPENUI_SHOT_AFTER="$after" OPENUI_DEMO_LEAD="${LEAD:-0.4}" \
 	timeout 300 xvfb-run -a -s "-screen 0 ${RES}x24" "${LIMIT[@]}" "$GODOT" --path "$dest" \
 		--audio-driver Dummy --rendering-method forward_plus --resolution "$RES" --fixed-fps 30 \
@@ -70,7 +77,14 @@ for game in "${GAMES[@]}"; do
 	[[ "$count" -gt 0 ]] || { echo "no frames recorded for $game" >&2; cat "$WORK/$game-movie.log" >&2; exit 1; }
 	nice -n 10 ffmpeg -loglevel error -y -framerate 30 -i "$frames/frame%08d.png" \
 		-vf "scale=${RES%x*}:${RES#*x}:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 16 -movflags +faststart \
-		"$OUT/$game.mp4"
-	printf '%s: %d frames, %.2f s -> %s/%s.mp4\n' "$game" "$count" "$(echo "$count / 30" | bc -l)" "$OUT" "$game"
+		"$OUT/$name.mp4"
+	printf '%s: %d frames, %.2f s -> %s/%s.mp4\n' "$game" "$count" "$(echo "$count / 30" | bc -l)" "$OUT" "$name"
+	if [[ -n "${SHEET:-}" ]]; then
+		rows=$(( (count / 3 + 5) / 6 ))
+		nice -n 10 ffmpeg -loglevel error -y -framerate 30 -i "$frames/frame%08d.png" \
+			-vf "fps=10,scale=320:-2,drawtext=text='%{n}':x=6:y=6:fontsize=16:fontcolor=white:box=1:boxcolor=black@0.6,tile=6x${rows}:padding=4:color=white" \
+			-frames:v 1 -q:v 4 "$SHEET"
+		echo "sheet -> $SHEET (10 fps, frame n = n/10 s)"
+	fi
 	rm -rf "$frames"
 done

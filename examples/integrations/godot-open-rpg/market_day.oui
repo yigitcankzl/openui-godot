@@ -1,0 +1,7 @@
+root = Scene([mira, rowan, bram, chest, purse, key], "Market day")
+mira = NPC("Mira", "thief", [12, 8], "Fresh wands from the coast! The green one mends a whole party.")
+rowan = NPC("Rowan", "knight", [15, 8], "Keep the peace at the fair, traveller. The chest is for the winner.")
+bram = NPC("Bram", "monk", [9, 8], "The fair opens at dusk. Bring coins, not trouble.")
+chest = Chest([13, 9], "green_wand", 1)
+purse = Pickup([15, 9], "coin", 5)
+key = Pickup([11, 11], "key", 1)

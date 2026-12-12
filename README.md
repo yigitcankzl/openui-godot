@@ -126,6 +126,35 @@ Both paths are exercised from the packaged addons in a blank project by [`tools/
 
 For a model connection, `OpenUISession` binds a view to an `OpenUILLMClient` (any OpenAI-compatible endpoint) and streams answers with `ask(message)`; see [`tests/live_smoke.gd`](tests/live_smoke.gd) for the wiring.
 
+### Render into your own game
+
+Panels and the world addon's parts are OpenUI's own nodes. `OpenUISceneRenderer` (core addon) renders OpenUI Lang into **your game's** nodes instead: register components by signature with a factory that uses your own scenes and code, and a streamed answer creates, updates and removes real game objects statement by statement.
+
+```gdscript
+var scene := OpenUISceneRenderer.new()
+scene.target = $Level/Spawned                  # where returned nodes go (default: the renderer's parent)
+add_child(scene)
+scene.register("Robot(at: number[], facing?: number)", func(p: Dictionary) -> Node3D:
+    var robot := preload("res://enemies/robot.tscn").instantiate()
+    robot.position = Vector3(p.at[0], 0, p.at[1])
+    robot.rotation_degrees.y = p.get("facing", 0)
+    return robot)
+scene.register("Crate(at: number[], size?: \"small\" | \"big\")", make_crate)
+system_prompt += scene.library_prompt()       # signatures and descriptions for the model
+
+# root = Scene([guard, box])  /  guard = Robot([4, 2], 180)  /  box = Crate([5, 2], "big")
+for chunk in answer_chunks: scene.push(chunk) # each object appears when its line is complete
+scene.end_stream()                            # exactly the one-shot parse; dropped objects are removed
+```
+
+A factory may return a `Node` (added under `target` unless it already has a parent), any other handle (a GridMap cell list, an id) or `null`; optional `update(handle, props)` and `remove(handle)` callables follow it. Signature types are `string`, `number`, `boolean`, `object`, `any`, `"a" | "b"`, `T[]`, `Node` and `Node[]` (child components, rendered too); `Scene(children: Node[], title?: string)` is the built-in root. Signals `node_created`, `node_updated`, `node_removed` drive camera moves or effects, `rendered()` lists what is on screen, and `play(text, chunk, interval)` replays a recording. [`tests/scene_renderer_smoke.gd`](tests/scene_renderer_smoke.gd) checks streamed against one-shot results at seven chunk sizes.
+
+The three existing-game integrations use it with their own systems (press **P** in each; hand-authored answers, not model recordings): the city builder grows a street block on its GridMap and pays for it from its cash, the TPS demo stages an ambush with its red robots, level props and light sticks, and Open RPG places NPCs with Dialogic lines, a treasure chest and pickups on its gameboard. `tools/games/ingame_smoke.sh` runs each game and compares the streamed objects with a one-shot parse.
+
+| City builder: `east_end.oui` | TPS demo: `ambush.oui` | Open RPG: `market_day.oui` |
+|---|---|---|
+| ![Kenney city builder: roads, houses, a garage, parks and a fountain square built on the game's grid from a streamed answer](docs/shots/game-Starter-Kit-City-Builder-world.png) | ![Godot TPS demo: three red robots, a container, crates, gas tanks and a red light stick placed in the cargo hall](docs/shots/game-tps-demo-world.png) | ![GDQuest Open RPG: three new townspeople, a chest and pickups in the town square, the merchant speaking her line in the game's dialogue box](docs/shots/game-godot-open-rpg-world.png) |
+
 ### Run the tests
 
 ```bash
