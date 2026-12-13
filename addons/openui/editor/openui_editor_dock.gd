@@ -41,6 +41,8 @@ var _busy := false
 var _mode := OptionButton.new()
 var _panel_nodes: Array[Control] = []
 var _world_mode := VBoxContainer.new()
+## "Paste OpenUI Lang" mode: paste an answer, see it render (and stream) in the dock.
+var paste_preview := OpenUIPastePreview.new()
 var _world_view  # OpenUIWorldView when addons/openui_world is installed, else null
 var _world_client := OpenUILLMClient.new()
 var _world_session := OpenUISession.new()
@@ -79,11 +81,11 @@ func _ready() -> void:
 	brand.add_theme_font_size_override("font_size", 15)
 	brand.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	header.add_child(brand)
-	_mode.add_item("Panel tools")
+	_mode.add_item("Panel tools", 0)
 	if ResourceLoader.exists(WORLD_VIEW_PATH):
 		_world_view = (load(WORLD_VIEW_PATH) as GDScript).new()
-		_mode.add_item("World scene")
-	_mode.visible = _world_view != null
+		_mode.add_item("World scene", 1)
+	_mode.add_item("Paste OpenUI Lang", 2)
 	_mode.item_selected.connect(_on_mode_selected)
 	header.add_child(_mode)
 	var spacer := Control.new()
@@ -147,6 +149,8 @@ func _ready() -> void:
 	_world_mode.add_child(_world_bake)
 	_world_status.add_theme_font_size_override("font_size", 12)
 	_world_mode.add_child(_world_status)
+	paste_preview.visible = false
+	add_child(paste_preview)
 
 	_save_dialog.access = EditorFileDialog.ACCESS_RESOURCES
 	_save_dialog.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE
@@ -489,6 +493,8 @@ func _scene_name(text: String) -> String:
 
 
 func _on_mode_selected(index: int) -> void:
+	var id := _mode.get_item_id(index)
 	for node in _panel_nodes:
-		node.visible = index == 0
-	_world_mode.visible = index == 1
+		node.visible = id == 0
+	_world_mode.visible = id == 1
+	paste_preview.visible = id == 2

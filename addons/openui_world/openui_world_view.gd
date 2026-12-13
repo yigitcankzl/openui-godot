@@ -27,6 +27,9 @@ const LABEL_DECLUTTER := preload("res://addons/openui_world/openui_label_declutt
 ## Let the theme install its WorldEnvironment and key/fill lights (skipped automatically when the
 ## host scene already has its own WorldEnvironment).
 @export var apply_theme_rig := true
+## While streaming, ghosts hold the spots of parts still arriving and of children referenced
+## before they are defined (OpenUIWorldPlaceholder); they go as the parts appear and at end_stream().
+@export var stream_placeholders := true
 
 ## A switch cross-fades the whole frame over this many seconds (see set_theme).
 const THEME_FADE_TIME := 0.42
@@ -89,6 +92,8 @@ var _theme_generation := 0
 var _fade_layer: CanvasLayer
 var _stream_settling := false
 var _placements: Dictionary = {}
+var _ghost_root: Node3D
+var _ghosts: Dictionary = {} # slot -> OpenUIWorldPlaceholder, live only while streaming
 
 
 func _ready() -> void:
@@ -137,6 +142,7 @@ func push(chunk: String) -> Dictionary:
 	_program = _stream.program()
 	_reconcile(last_result.get("root"))
 	_emit_completed(_stream.take_new_completed_ids())
+	_sync_placeholders()
 	return last_result
 
 
@@ -146,6 +152,7 @@ func end_stream() -> Dictionary:
 	last_result = _stream.end()
 	_program = _stream.program()
 	_streaming = false
+	_clear_placeholders()
 	_capture_defaults()
 	# the stream's last layout still glides (a part moved by the final statement)
 	_stream_settling = true
@@ -165,6 +172,7 @@ func set_program(text: String) -> Dictionary:
 	_streaming = false
 	_program = OpenUIProgram.new(library.spec, library.functions, true)
 	_program.state = previous_state
+	_clear_placeholders()
 	_query_args.clear()
 	last_result = _program.parse(_source)
 	_capture_defaults()
@@ -183,6 +191,7 @@ func apply_patch(text: String) -> Dictionary:
 	last_result = _program.parse(_source)
 	last_result.statements = merged.statements
 	_streaming = false
+	_clear_placeholders()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
 	source_changed.emit(_source)
@@ -191,6 +200,7 @@ func apply_patch(text: String) -> Dictionary:
 
 
 func reset() -> void:
+	_clear_placeholders()
 	for timer in _query_timers.values():
 		if is_instance_valid(timer): (timer as Timer).queue_free()
 	for part in _nodes.values():
@@ -681,6 +691,114 @@ func delete_part(statement_id: String) -> Dictionary:
 			break
 	var result := apply_patch("%s\n%s = null" % [next_root, statement_id])
 	return {"status": "ok" if result.get("errors", []).is_empty() else "error", "result": result}
+
+
+## Number of streaming ghosts in the world (tests, diagnostics).
+func placeholder_count() -> int:
+	return _ghosts.size()
+
+
+## Streaming ghosts by slot: "part|<statement id>" over a part still arriving, "<parent key>|<arg>|<entry>"
+## for a referenced child not defined yet.
+func placeholder_nodes() -> Dictionary:
+	return _ghosts.duplicate()
+
+
+func _clear_placeholders() -> void:
+	for ghost in _ghosts.values(): _drop_ghost(ghost)
+	_ghosts.clear()
+
+
+func _drop_ghost(ghost: Variant) -> void:
+	if not is_instance_valid(ghost): return
+	var node := ghost as Node
+	if node.get_parent() != null: node.get_parent().remove_child(node)
+	node.queue_free()
+
+
+func _sync_placeholders() -> void:
+	var wanted := {}
+	if stream_placeholders and _streaming and _program != null:
+		for key in _nodes:
+			var value: Variant = _nodes[key]
+			if not is_instance_valid(value): continue
+			var part := value as Node3D
+			# a part stays hidden until its statement's line completes: hold its spot at its size
+			if not _appeared.has(key) and not part.visible:
+				var slot := "part|" + str(key)
+				wanted[slot] = true
+				_ghost(slot, str(key)).configure(str(key), OpenUIWorldPlaceholder.bounds_of(part), _ghost_color())
+			# its children's tokens wait until the part itself shows
+			if not part.is_visible_in_tree(): continue
+			var statement := _program.statement(str(key))
+			if statement.is_empty() or statement.get("kind") != "value" or statement.expr.get("k") != "call": continue
+			if part.has_method("owns_children"): continue
+			_ghost_pending_children(statement.expr, part, str(key), wanted)
+	for slot in _ghosts.keys():
+		if wanted.has(slot): continue
+		_drop_ghost(_ghosts[slot])
+		_ghosts.erase(slot)
+
+
+## Children of `part` its statement references that have not rendered: tokens in a row where the
+## part stands (an Area without an anchor stands at the fallback anchor, the table).
+func _ghost_pending_children(call: Dictionary, part: Node3D, key: String, wanted: Dictionary) -> void:
+	var definition: Variant = _program.library.components.get(str(call.name))
+	if definition == null: return
+	var props: Dictionary = part.get_meta("openui_props", {})
+	var params: Array = definition.params
+	var pending: Array = []
+	for i in mini(call.args.size(), params.size()):
+		var arg: Dictionary = call.args[i]
+		if arg.k != "array": continue
+		var kept: Variant = props.get(str(params[i].name))
+		if not kept is Array: kept = []
+		var cursor := 0
+		for j in arg.values.size():
+			var entry: Dictionary = arg.values[j]
+			if entry.k != "ref":
+				if cursor < kept.size(): cursor += 1
+				continue
+			var item: Variant = kept[cursor] if cursor < kept.size() else null
+			if item is Dictionary and str(item.get("statementId", "")) == str(entry.n):
+				cursor += 1
+				continue
+			if item != null and not item is Dictionary and not _program.statement(str(entry.n)).is_empty():
+				cursor += 1 # a plain value
+				continue
+			pending.append(["%s|%d|%d" % [key, i, j], str(entry.n)])
+	if pending.is_empty(): return
+	var stand: Node3D = part
+	if str(_types.get(key, "")) == "Area" and str(props.get("anchor", "")).is_empty():
+		var fallback := _anchors.get(_fallback_anchor_name.to_lower()) as Node3D
+		if fallback != null and is_instance_valid(fallback): stand = fallback
+	var unit := clampf(stand.global_basis.get_scale().x, 0.1, 1.0)
+	var size := OpenUIWorldPlaceholder.TOKEN_SIZE * unit
+	var spacing := size.x * 1.8
+	for n in pending.size():
+		var slot: String = pending[n][0]
+		wanted[slot] = true
+		var offset := Vector3((n - (pending.size() - 1) * 0.5) * spacing, 0, 0)
+		var at := _anchor_position(stand, offset)
+		_ghost(slot, pending[n][1]).configure(pending[n][1], AABB(at - Vector3(size.x * 0.5, 0, size.z * 0.5), size), _ghost_color())
+
+
+func _ghost(slot: String, reference: String) -> OpenUIWorldPlaceholder:
+	var ghost := _ghosts.get(slot) as OpenUIWorldPlaceholder
+	if ghost != null and is_instance_valid(ghost): return ghost
+	if _ghost_root == null or not is_instance_valid(_ghost_root):
+		_ghost_root = Node3D.new()
+		_ghost_root.name = "OpenUIWorldPlaceholders"
+		add_child(_ghost_root)
+	ghost = OpenUIWorldPlaceholder.new()
+	ghost.ref_name = reference
+	_ghost_root.add_child(ghost)
+	_ghosts[slot] = ghost
+	return ghost
+
+
+func _ghost_color() -> Color:
+	return theme.color("accent", Color("d7ad58")) if theme != null else Color("d7ad58")
 
 
 func rendered_node_count() -> int:

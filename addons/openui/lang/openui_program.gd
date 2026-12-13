@@ -78,6 +78,12 @@ func reevaluate() -> Dictionary:
 	return _evaluate([])
 
 
+## The installed statement `{id, kind, expr}` for `id` ({} when it has not been defined yet). While
+## streaming this includes the auto-closed pending statement.
+func statement(id: String) -> Dictionary:
+	return _statements.get(id, {})
+
+
 ## Drops every statement and cached value. `state` and `runtime_values` are kept.
 func clear_statements() -> void:
 	_statements.clear()

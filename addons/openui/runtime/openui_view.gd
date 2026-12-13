@@ -24,6 +24,9 @@ signal component_feedback(kind: String)
 		library = OpenUIComponentRegistry.named(value)
 		if is_node_ready(): _apply_theme_preset()
 @export var reveal_pacing := true
+## While streaming, a child the answer references but has not defined yet is held by a sized shimmer
+## (OpenUIPlaceholder) in its slot; the real node replaces it in place. end_stream() clears them.
+@export var stream_placeholders := true
 @export var reduced_motion := false
 ## Animates nodes added, changed, or removed by apply_patch().
 @export var animate_changes := false
@@ -72,6 +75,7 @@ var _hidden: Dictionary = {}      # keys no longer in the tree (freed by the nex
 var _tree_valid := false          # bookkeeping above describes the current tree
 var _root_key := ""
 var _abort_incremental := false
+var _placeholders: Dictionary = {} # slot key -> OpenUIPlaceholder, live only while streaming
 ## Number of component nodes visited by the last reconcile (diagnostics, tests, benchmarks).
 var reconciled_count := 0
 
@@ -115,7 +119,9 @@ func push(chunk: String) -> Dictionary:
 	chunk_pushed.emit(chunk)
 	last_result = _stream.push(chunk)
 	_program = _stream.program()
+	_stash_placeholders()
 	_reconcile(last_result.get("root"))
+	_sync_placeholders()
 	_emit_completed(_stream.take_new_completed_ids())
 	return last_result
 
@@ -128,6 +134,7 @@ func end_stream() -> Dictionary:
 	last_result = _stream.end()
 	_program = _stream.program()
 	_streaming = false
+	_clear_placeholders()
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
 	_sync_queries()
@@ -144,6 +151,7 @@ func set_program(text: String) -> Dictionary:
 	_streaming = false
 	_program = OpenUIProgram.new(library.spec, library.functions, true)
 	_program.state = previous_state
+	_clear_placeholders()
 	last_result = _program.parse(_source)
 	_capture_defaults()
 	_reconcile(last_result.get("root"), true)
@@ -161,6 +169,7 @@ func apply_patch(text: String) -> Dictionary:
 	last_result = _program.parse(_source)
 	last_result.statements = merged.statements
 	_streaming = false
+	_clear_placeholders()
 	_animating_patch = animate_changes and not reduced_motion
 	_reconcile(last_result.get("root"), true)
 	_animating_patch = false
@@ -179,6 +188,7 @@ func mount_tree(root_value: Variant, streaming := false) -> void:
 	var force := _streaming != streaming
 	_streaming = streaming
 	_mounted_root = root_value
+	_clear_placeholders()
 	_reconcile(root_value, true, force)
 
 
@@ -190,6 +200,7 @@ func restyle() -> void:
 
 
 func reset() -> void:
+	_clear_placeholders()
 	for timer in _query_timers.values():
 		if is_instance_valid(timer): (timer as Timer).queue_free()
 	for control in _nodes.values():
@@ -263,6 +274,8 @@ func _apply_theme_preset() -> void:
 	library.ui_theme = OpenUITheme.preset(_theme_preset)
 	theme = library.ui_theme.build()
 	if _program != null: _reconcile(last_result.get("root"), true, true)
+	for placeholder in _placeholders.values():
+		if is_instance_valid(placeholder): (placeholder as OpenUIPlaceholder).ui_theme = library.ui_theme
 
 
 func _ensure_library() -> void:
@@ -554,6 +567,159 @@ func _reveal(control: Control) -> void:
 	control.modulate.a = 0.0
 	var tween := control.create_tween()
 	tween.tween_property(control, "modulate:a", 1.0, 0.12)
+
+
+## Number of pending-reference placeholders on screen (tests, diagnostics).
+func placeholder_count() -> int:
+	return _placeholders.size()
+
+
+## Placeholders sit between managed children only after _sync_placeholders(); the reconciler's
+## _place() indexes managed children from the first one, so they wait at the end of their host.
+func _stash_placeholders() -> void:
+	for placeholder in _placeholders.values():
+		if is_instance_valid(placeholder) and placeholder.get_parent() != null:
+			var host: Node = placeholder.get_parent()
+			host.move_child(placeholder, host.get_child_count() - 1)
+
+
+func _clear_placeholders() -> void:
+	for placeholder in _placeholders.values(): _drop_placeholder(placeholder)
+	_placeholders.clear()
+
+
+## Detaches at once (the real node takes the index in the same frame) and frees.
+func _drop_placeholder(placeholder: Variant) -> void:
+	if not is_instance_valid(placeholder): return
+	var node := placeholder as Node
+	if node.get_parent() != null: node.get_parent().remove_child(node)
+	node.queue_free()
+
+
+## Walks every rendered statement's own expression: an entry of a component-children argument that
+## references a statement not defined yet gets a placeholder in the slot the child will take.
+func _sync_placeholders() -> void:
+	var wanted := {}
+	if stream_placeholders and _streaming and _program != null:
+		for key in _nodes:
+			if _hidden.has(key): continue
+			var control: Variant = _nodes[key]
+			if not is_instance_valid(control) or not (control as Control).visible: continue
+			var statement := _program.statement(str(key))
+			if statement.is_empty() or statement.get("kind") != "value": continue
+			_placeholders_for(statement.expr, control as Control, str(key), wanted)
+	for slot in _placeholders.keys():
+		if wanted.has(slot): continue
+		_drop_placeholder(_placeholders[slot])
+		_placeholders.erase(slot)
+
+
+func _placeholders_for(call: Dictionary, control: Control, slot_prefix: String, wanted: Dictionary) -> void:
+	if call.get("k") != "call": return
+	var type_name := str(call.name)
+	var definition: Variant = _program.library.components.get(type_name)
+	if definition == null or str(control.get_meta("openui_type", "")) != type_name: return
+	# components that route children into several hosts (Tabs, Form, ...) keep their own order
+	if library.routes_slots(type_name): return
+	var host := library.content_host(control, type_name)
+	var horizontal := host is HBoxContainer or host is GridContainer or host is HFlowContainer \
+		or (host is OpenUIFlexContainer and not (host as OpenUIFlexContainer).vertical)
+	var props: Dictionary = control.get_meta("openui_props", {})
+	var params: Array = definition.params
+	var managed := _managed_children(host)
+	var present := 0 # managed children of `host` accounted for so far, in the reconciler's order
+	var after: Control = null
+	for i in mini(call.args.size(), params.size()):
+		var arg: Dictionary = call.args[i]
+		var entries: Array = arg.values if arg.k == "array" else [arg]
+		# what the evaluator kept for this argument (missing references are dropped from arrays)
+		var evaluated: Variant = props.get(str(params[i].name))
+		var kept: Array = evaluated if evaluated is Array else ([evaluated] if evaluated is Dictionary else [])
+		if not _is_child_param(params[i], kept): continue
+		var cursor := 0
+		for j in entries.size():
+			var entry: Dictionary = entries[j]
+			var item: Variant = kept[cursor] if cursor < kept.size() else null
+			var is_component: bool = item is Dictionary and item.has("type") and item.has("props")
+			var rendered := false
+			var pending_name := ""
+			var entry_name := str(entry.get("n", entry.get("name", "")))
+			if entry.k == "ref":
+				rendered = is_component and str(item.get("statementId", "")) == entry_name
+				if not rendered and not is_component and cursor < kept.size() and not _program.statement(entry_name).is_empty():
+					cursor += 1 # a plain value (text, number) the host renders itself
+					continue
+				pending_name = entry_name
+			elif entry.k == "call" and not OpenUIParser.BUILTINS.has(entry_name) and not _program.library.functions.has(entry_name):
+				rendered = is_component and str(item.type) == entry_name
+				pending_name = entry_name
+			else:
+				# Each(...), a ternary, a literal: whatever it evaluated to is already in place
+				if cursor >= kept.size(): continue
+				cursor += 1
+				var count := 1 if is_component else 0
+				if item is Array:
+					for value in item: if value is Dictionary and value.has("type") and value.has("props"): count += 1
+				present += count
+				if count > 0:
+					if present - 1 < managed.size(): after = managed[present - 1]
+				continue
+			if not rendered:
+				if pending_name.is_empty(): continue
+				# a reference not defined yet, or a statement (or inline call) still too short to render
+				var slot := "%s|%d|%d" % [slot_prefix, i, j]
+				wanted[slot] = true
+				after = _place_placeholder(slot, host, after, pending_name, horizontal)
+				continue
+			cursor += 1
+			var child: Control = managed[present] if present < managed.size() else null
+			present += 1
+			if child == null: continue
+			after = child
+			if entry.k == "call": _placeholders_for(entry, child, "%s|%d|%d" % [slot_prefix, i, j], wanted)
+
+
+## A parameter holds child components when its schema says so (Node / component refs, or an
+## untyped `children`), or when what it evaluated to already holds a component.
+func _is_child_param(param: Dictionary, kept: Array) -> bool:
+	var schema: Dictionary = param.get("schema", {})
+	var items: Variant = schema.get("items", {}) if schema.get("type") == "array" else schema
+	if items is Dictionary:
+		if _program.library.is_component_slot(items) or str(items.get("$ref", "")).ends_with("/Node"): return true
+		if items.is_empty() and str(param.name) == "children": return true
+	for item in kept:
+		if item is Dictionary and item.has("type") and item.has("props"): return true
+	return false
+
+
+func _managed_children(host: Control) -> Array[Control]:
+	var result: Array[Control] = []
+	for child in host.get_children():
+		if child.has_meta("openui_managed") and (child as Control).visible: result.append(child as Control)
+	return result
+
+
+## Puts the placeholder for `slot` right after `after` (or before the host's first managed child)
+## and returns it, so the next pending entry lines up behind it.
+func _place_placeholder(slot: String, host: Control, after: Control, reference: String, horizontal: bool) -> Control:
+	var placeholder := _placeholders.get(slot) as OpenUIPlaceholder
+	if placeholder == null or not is_instance_valid(placeholder):
+		placeholder = OpenUIPlaceholder.new()
+		_placeholders[slot] = placeholder
+		host.add_child(placeholder)
+	elif placeholder.get_parent() != host:
+		placeholder.reparent(host, false)
+	placeholder.configure(reference, library.ui_theme, horizontal, reveal_pacing and not reduced_motion)
+	var target := 0
+	if after != null and after.get_parent() == host:
+		target = after.get_index() + 1
+	else:
+		while target < host.get_child_count() and not host.get_child(target).has_meta("openui_managed") \
+				and not host.get_child(target).has_meta(OpenUIPlaceholder.META):
+			target += 1
+	if placeholder.get_index() < target: target -= 1
+	if placeholder.get_index() != target: host.move_child(placeholder, target)
+	return placeholder
 
 
 func _animate_added(control: Control) -> void:
