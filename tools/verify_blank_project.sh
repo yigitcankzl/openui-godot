@@ -4,6 +4,9 @@
 #      over the Intelligent UI and game-kit libraries;
 #   2. core + world (addons/openui_world): panel plus a 3D world program.
 # Each must run and log zero errors (engine exit-leak reports are ignored).
+# The zips come from tools/package_addon.sh; set OPENUI_CORE_ZIP and OPENUI_WORLD_ZIP to check others
+# (tools/package_release.sh's GitHub Release zips). The import step is what the editor does when the
+# project is first opened; nothing else is run on the command line.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,9 +14,14 @@ if [[ -z "${GODOT:-}" ]]; then
 	source "$ROOT/tools/env.sh"
 fi
 
-mapfile -t ZIPS < <("$ROOT/tools/package_addon.sh")
-CORE_ZIP="${ZIPS[0]}"
-WORLD_ZIP="${ZIPS[1]}"
+if [[ -n "${OPENUI_CORE_ZIP:-}" && -n "${OPENUI_WORLD_ZIP:-}" ]]; then
+	CORE_ZIP="$OPENUI_CORE_ZIP"
+	WORLD_ZIP="$OPENUI_WORLD_ZIP"
+else
+	mapfile -t ZIPS < <("$ROOT/tools/package_addon.sh")
+	CORE_ZIP="${ZIPS[0]}"
+	WORLD_ZIP="${ZIPS[1]}"
+fi
 SCRATCH="$(mktemp -d /tmp/openui-blank.XXXXXX)"
 
 # write_project <dir> <root node type> <editor plugins section or "">
@@ -105,6 +113,8 @@ func _ready() -> void:
 	ui.register_tool("save_item", func(args: Dictionary) -> Variant: return {"saved": args.id})
 	_stream(ui, UI_STREAM, 7, "intelligent_ui", failures)
 	if calls[0] == 0: failures.append("intelligent_ui: Query never ran")
+	if _most_placeholders == 0: failures.append("intelligent_ui: no placeholder while streaming")
+	if ui.placeholder_count() != 0: failures.append("intelligent_ui: placeholders left after end_stream()")
 
 	var kit := OpenUIView.new()
 	kit.library = OpenUIComponentRegistry.from_file("res://addons/openui/library/game.spec.json")
@@ -122,9 +132,13 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+var _most_placeholders := 0
+
+
 func _stream(view: OpenUIView, source: String, chunk: int, label: String, failures: Array[String]) -> void:
 	for offset in range(0, source.length(), chunk):
 		view.push(source.substr(offset, chunk))
+		_most_placeholders = maxi(_most_placeholders, view.placeholder_count())
 	var result := view.end_stream()
 	if not (result.get("errors", []) as Array).is_empty(): failures.append("%s errors: %s" % [label, result.errors])
 	if result.get("root") == null: failures.append(label + ": no root")
@@ -145,7 +159,8 @@ FULL="$SCRATCH/full"
 mkdir -p "$FULL"
 unzip -q "$CORE_ZIP" -d "$FULL"
 unzip -qo "$WORLD_ZIP" -d "$FULL"
-write_project "$FULL" Node3D ""
+# Both editor plugins on, as after ticking them in Project Settings > Plugins.
+write_project "$FULL" Node3D $'[editor_plugins]\nenabled=PackedStringArray("res://addons/openui/plugin.cfg", "res://addons/openui_world/plugin.cfg")'
 cat > "$FULL/main.gd" <<'EOF'
 extends Node3D
 func _ready():
@@ -158,10 +173,15 @@ func _ready():
 	var table := Marker3D.new()
 	add_child(table)
 	world.register_anchor("table", table)
-	world.set_program(FileAccess.get_file_as_string("res://addons/openui_world/recordings/smoke_world.oui"))
+	var program := FileAccess.get_file_as_string("res://addons/openui_world/recordings/smoke_world.oui")
+	var ghosts := 0
+	for offset in range(0, program.length(), 9):
+		world.push(program.substr(offset, 9))
+		ghosts = maxi(ghosts, world.placeholder_count())
+	world.end_stream()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var built := panel.get_child_count() > 0 and world.get_child_count() > 0
+	var built := panel.get_child_count() > 0 and world.get_child_count() > 0 and ghosts > 0 and world.placeholder_count() == 0
 	print("OPENUI_BLANK_RAN panel+world" if built else "OPENUI_BLANK_EMPTY")
 	get_tree().quit()
 EOF

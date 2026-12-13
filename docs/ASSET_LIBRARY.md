@@ -27,7 +27,17 @@ tools/package_addon.sh
 
 It writes both packages to `dist/`, for example:
 
-- `dist/openui-godot-addon-0.2.0.zip`: `addons/openui` only (core, UI).
-- `dist/openui-godot-world-addon-0.2.0.zip`: `addons/openui_world` only (3D world, themes, assets).
+- `dist/openui-godot-addon-0.3.0.zip`: `addons/openui` only (core, UI).
+- `dist/openui-godot-world-addon-0.3.0.zip`: `addons/openui_world` only (3D world, themes, assets).
 
 `tools/verify_blank_project.sh` unpacks them into a blank project and checks the core alone, then core + world.
+
+## GitHub Release zips
+
+`tools/package_release.sh` builds the two downloads attached to each GitHub Release from the committed tree:
+`dist/release/openui-core.zip` (`addons/openui`) and `dist/release/openui-world.zip` (`addons/openui_world`), each one
+folder with the license inside it. Check them in blank projects with:
+
+```bash
+OPENUI_CORE_ZIP=dist/release/openui-core.zip OPENUI_WORLD_ZIP=dist/release/openui-world.zip tools/verify_blank_project.sh
+```
