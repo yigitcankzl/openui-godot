@@ -774,7 +774,7 @@ func _ghost_pending_children(call: Dictionary, part: Node3D, key: String, wanted
 		if fallback != null and is_instance_valid(fallback): stand = fallback
 	var unit := clampf(stand.global_basis.get_scale().x, 0.1, 1.0)
 	var size := OpenUIWorldPlaceholder.TOKEN_SIZE * unit
-	var spacing := size.x * 1.6
+	var spacing := size.x * 1.8
 	for n in pending.size():
 		var slot: String = pending[n][0]
 		wanted[slot] = true

@@ -10,7 +10,7 @@ extends Node3D
 
 const PULSE_SPEED := 3.6
 ## Used when a part has no meshes yet and for references that have not arrived.
-const TOKEN_SIZE := Vector3(0.22, 0.26, 0.22)
+const TOKEN_SIZE := Vector3(0.1, 0.12, 0.1)
 
 var ref_name := ""
 var _box := MeshInstance3D.new()
@@ -43,7 +43,8 @@ func configure(reference: String, bounds: AABB, color: Color) -> void:
 	if reference != ref_name: name = ("Pending_" + reference).validate_node_name()
 	ref_name = reference
 	_color = color
-	var size := bounds.size.clamp(Vector3(0.06, 0.06, 0.06), Vector3(2.5, 2.5, 2.5))
+	# a scenery piece can carry a wide ground decal; the ghost keeps to a figure-sized footprint
+	var size := bounds.size.clamp(Vector3(0.05, 0.05, 0.05), Vector3(0.7, 1.2, 0.7))
 	(_box.mesh as BoxMesh).size = size
 	_box.position = Vector3(0, size.y * 0.5, 0)
 	var base := _base.mesh as CylinderMesh
@@ -78,5 +79,5 @@ func _process(delta: float) -> void:
 
 func _paint() -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * PULSE_SPEED)
-	_material.albedo_color = Color(_color, lerpf(0.08, 0.22, pulse))
-	_base_material.albedo_color = Color(_color, lerpf(0.25, 0.5, pulse))
+	_material.albedo_color = Color(_color, lerpf(0.05, 0.14, pulse))
+	_base_material.albedo_color = Color(_color, lerpf(0.18, 0.38, pulse))
