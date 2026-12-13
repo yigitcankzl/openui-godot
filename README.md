@@ -4,17 +4,21 @@
 
 OpenUI Lang renderer for Godot 4 — the model writes what, your theme decides how it looks.
 
-**Demo video (1 min):** https://youtu.be/epaAQVjM45Q · **Try it in your browser:** https://openui-godot.yigitcankzl.dev
+**Try the Playground in your browser:** https://openui-godot.yigitcankzl.dev (no install, no key) · **Demo video (1 min):** https://youtu.be/epaAQVjM45Q
 
-![One recorded live OpenUI Lang answer (two skeleton knights, a stone bridge, a campfire and a ruined tower) streaming into the dungeon at 4× speed, then switching to paper and sci-fi without changing the program](docs/hero.gif)
+| The Playground: paste or stream any OpenUI Lang answer | A live answer streaming into a 3D world |
+|---|---|
+| ![The Playground: an OpenUI Lang program streaming into native Godot Controls, with the streamed lines tinted in the editor](docs/shots/playground-streaming.png) | ![One recorded live OpenUI Lang answer (two skeleton knights, a stone bridge, a campfire and a ruined tower) streaming into the dungeon at 4× speed, then switching to paper and sci-fi without changing the program](docs/hero.gif) |
 
-The hero is a recorded live answer (qwen3-next-80b-instruct, 11 Dec) to "Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike.", replayed at its recorded chunk timings played four times faster (the GIF says so), then switched with the Y key a player uses. It demonstrates streaming and theme switching, not an independent story sample. `tools/record_hero_gif.sh` rebuilds it.
+**Install:** download [`openui-core.zip`](https://github.com/yigitcankzl/openui-godot/releases/latest/download/openui-core.zip), unzip it into your Godot 4.7 project and open the project: that adds `addons/openui`, with nothing to build or run. For 3D worlds and themes, add [`openui-world.zip`](https://github.com/yigitcankzl/openui-godot/releases/latest/download/openui-world.zip) the same way.
+
+**71/71 official conformance (59 L1 + 12 L2)** · all 82 OpenUI default components · 14,560 fuzzed panel streams and 800 world streams, 0 mismatches in CI · sized placeholders hold every reference that has not streamed yet · pure GDScript, no native code · [component coverage](docs/COVERAGE.md)
+
+The 3D clip is a recorded live answer (qwen3-next-80b-instruct, 11 Dec) to "Two skeleton knights guard a stone bridge by a campfire and a ruined tower. Roll to strike.", replayed at its recorded chunk timings played four times faster (the GIF says so), then switched with the Y key a player uses. It demonstrates streaming and theme switching, not an independent story sample. `tools/record_hero_gif.sh` rebuilds it.
 
 Streamed OpenUI Lang becomes native Godot nodes—`Control` panels or 3D world parts—statement by statement.<br>
 The same program can render in any installed theme.<br>
 Edit supported generated parts in the in-game Inspector, then bake a static themed snapshot to `.tscn`.
-
-**71/71 official conformance (59 L1 + 12 L2)** · all 82 OpenUI default components · 14,560 fuzzed panel streams and 800 world streams, 0 mismatches in CI · pure GDScript, no native code · [component coverage](docs/COVERAGE.md)
 
 ## Try the demo
 
@@ -55,11 +59,19 @@ The web build opens the same launcher as the desktop one, with no install and no
 
 In the browser, Ctrl+V reads the page's own paste event, so no clipboard permission is needed. The Paste button asks the clipboard API; if the browser refuses, a paste box opens over the game. Details and the browser test are in [docs/WEB.md](docs/WEB.md#playground).
 
+### Placeholders while streaming
+
+A model often writes `root = Stack([header, kpis, chart])` first and defines the children afterwards. Until a child arrives, its slot holds a sized placeholder (a skeleton with a shimmer, in the view's theme), and the real node takes the same index when it renders. Nodes already on screen are never rebuilt, so their state and focus stay. In 3D, a ghost in the theme's accent colour stands where each part will appear, at its size, and pending children wait as tokens at their parent's anchor. `stream_placeholders = false` turns them off. [`tests/placeholder_stream_smoke.gd`](tests/placeholder_stream_smoke.gd) checks every push of four 1-character streams for gaps.
+
+| Default library, mid-stream (Dark, then Y to Parchment) | 3D: tokens for the figures, dice and speech still to come |
+|---|---|
+| ![The upstream KPI cards example mid-stream: two KPI cards rendered, the third and the product cards held by shimmer skeletons](docs/shots/placeholders/panel-dark.png) | ![The skeleton knights answer mid-stream on the paper table: tower, bridge and campfire placed, four tokens waiting for the rest](docs/shots/placeholders/world.png) |
+
 ## For developers
 
 ### Install
 
-Copy `addons/openui` into your project's `addons/` folder for UI; add `addons/openui_world` as well for 3D worlds and themes (it depends on the core addon). Enabling **OpenUI** under **Project > Project Settings > Plugins** is only needed for the editor dock (live preview and **Bake to scene**).
+Each [release](https://github.com/yigitcankzl/openui-godot/releases/latest) has two zips, one folder each: `openui-core.zip` holds `addons/openui` (UI) and `openui-world.zip` holds `addons/openui_world` (3D worlds and themes; it needs the core). Unzip into your project's root, or copy the folders from this repository into your `addons/`, and open the project in Godot 4.7: no `env.sh`, no command-line import. Enabling **OpenUI** under **Project > Project Settings > Plugins** is only needed for the editor dock: **Paste OpenUI Lang** (paste an answer, see it render and stream), **Panel tools** (live preview and **Bake to scene**) and, with the world addon, **World scene**.
 
 | Addon | What it holds | Size |
 |---|---|---|
@@ -121,6 +133,7 @@ Both paths are exercised from the packaged addons in a blank project by [`tools/
 | signal `action(event)` | yes | yes | `@ToAssistant` and custom actions: `{type, params, humanFriendlyMessage, formName, formState}`. |
 | signal `tool_call(name, args, callback)` | yes | yes | Answer tools asynchronously (network, MCP) by calling `callback(value)`. |
 | signals `statement_completed(id)`, `chunk_pushed(text)`, `stream_finished` | yes | yes | Stream progress hooks. |
+| `stream_placeholders`, `placeholder_count()` | yes | yes | Placeholders for references not streamed yet (on by default); how many are showing. |
 | `set_theme_preset(name)` | yes | | `default_dark`, `parchment`, `tavern_board`, `tavern_shop`. |
 | `set_theme(id_or_theme)`, `available_themes()`, signal `theme_changed` | | yes | Switch theme folders live; the program and state are kept. |
 | `register_anchor(name, node)`, `register_asset(key, resource)`, `register_part(name, script, schema)` | | yes | Host-owned places, models and custom parts; the model never sees `res://` paths. |
@@ -246,6 +259,7 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](tests/run_conformance.gd) |
 | Panel stream fuzz | 14,560 streams, 0 mismatches; 1,870 recovery cases | [`tests/stream_fuzz.gd`](tests/stream_fuzz.gd) |
 | World stream fuzz | 800 streams, 0 mismatches across 10 recordings | [`tests/world_stream_fuzz.gd`](tests/world_stream_fuzz.gd) |
+| Streaming placeholders | Every push of 4 one-character streams (2 panel, 2 world): no empty slot, each reference renders at its placeholder's index, none left after `end_stream()` | [`tests/placeholder_stream_smoke.gd`](tests/placeholder_stream_smoke.gd) |
 | OpenUI default library | 82/82 components render native Controls (76 full, 6 partial); 6/6 upstream examples; 28 random-chunk streams match the one-shot parse | [`tests/default_library_smoke.gd`](tests/default_library_smoke.gd) · [coverage](docs/COVERAGE.md#default-library-defaultspecjson) |
 | Live adventure evaluation | 30 capped live calls: the first 6 exposed a no-root prompt bug (fixed); the last 24 were 24/24 usable; the final 3, after the prompt-echo fix, were 3/3 usable with 0 copy matches and an 872 ms median first object | [method](docs/EVALS.md) · [redacted report](docs/evals/adventure-live-2026-12-10.json) |
 
