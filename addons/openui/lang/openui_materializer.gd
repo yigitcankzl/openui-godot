@@ -36,7 +36,8 @@ var unres: Array = []
 ## Value statements nothing has referenced yet.
 var unreached: Dictionary = {}
 ## Pure lowerings from earlier builds: "v:id" (value), "e:id" (runtime expression), "r:id" (the entry)
-## -> {value, trace, refs}. Shared across builds with the same `partial` flag.
+## -> {value, trace, refs, partial}. A lowering whose checks depended on `partial` (an enum, required object
+## keys, also in what it references) is kept under the key plus "|partial" or "|complete".
 var cache: Dictionary = {}
 ## Statement id -> ids whose cached lowering resolved it.
 var dependents: Dictionary = {}
@@ -44,6 +45,7 @@ var dependents: Dictionary = {}
 var computed := 0
 var _visited: Dictionary = {}
 var _memo: Dictionary = {}
+var _memo_sensitive: Dictionary = {}
 # Recording frames of the lowerings in progress: {trace, refs, mark}; `mark` is where the frame's own
 # errors start in check.errors.
 var _frames: Array[Dictionary] = []
@@ -63,23 +65,32 @@ func _init(compiled: OpenUILibrary, statements: Dictionary, partial: bool, share
 ## guard against cycles through itself, as in lang-core).
 func entry_value(id: String) -> Variant:
 	var key := "r:" + id
-	var cached: Variant = cache.get(key)
+	var cached: Variant = _cached(key)
 	if cached != null:
 		_replay(cached)
 		return cached.value
 	return _lower(key, id, func() -> Variant: return value(syms[id]))
 
 
+func _cached(key: String) -> Variant:
+	var entry: Variant = cache.get(key)
+	if entry == null: entry = cache.get(key + ("|partial" if check.partial else "|complete"))
+	return entry
+
+
 ## Lower a statement inside a recording frame; a pure result is cached.
 func _lower(key: String, id: String, lowering: Callable) -> Variant:
 	var unresolved_before := unres.size()
+	var reads_before := check.partial_reads
 	_frames.append({"trace": [], "refs": {}, "mark": check.errors.size()})
 	var result: Variant = lowering.call()
 	var frame: Dictionary = _frames.pop_back()
 	_flush(frame)
 	computed += 1
 	if unres.size() == unresolved_before:
-		cache[key] = {"value": result, "trace": frame.trace, "refs": frame.refs}
+		var sensitive := check.partial_reads != reads_before
+		var stored := key + ("|partial" if check.partial else "|complete") if sensitive else key
+		cache[stored] = {"value": result, "trace": frame.trace, "refs": frame.refs, "sensitive": sensitive}
 		for ref in frame.refs:
 			if not dependents.has(ref): dependents[ref] = {}
 			dependents[ref][id] = true
@@ -95,6 +106,7 @@ func _flush(frame: Dictionary) -> void:
 
 ## Report a cached lowering's errors and resolve its references again, in their original order.
 func _replay(entry: Dictionary) -> void:
+	if entry.sensitive: check.partial_reads += 1 # its enclosing lowerings depend on `partial` too
 	_frames.append({"trace": [], "refs": {}, "mark": check.errors.size()}) # absorbs the nested notes
 	for event in entry.trace:
 		if event is Dictionary: check.errors.append(event)
@@ -109,6 +121,7 @@ static func with_statement_id(element: Dictionary, id: String) -> Dictionary:
 		return element
 	var copy := element.duplicate()
 	copy.statementId = id
+	copy.erase("_summary") # a renderer summary names the statement
 	return copy
 
 
@@ -232,9 +245,12 @@ func _resolve_defined(name: String, expr_mode: bool) -> Variant:
 	if target.k == "call" and OpenUIParser.RESERVED.has(target.name):
 		return {"k": "rt", "n": name, "refType": "mutation" if target.name == "Mutation" else "query"}
 	var key := ("e:" if expr_mode else "v:") + name
-	if _memo.has(key): return _memo[key]
-	var cached: Variant = cache.get(key)
+	if _memo.has(key):
+		if _memo_sensitive.has(key): check.partial_reads += 1
+		return _memo[key]
+	var cached: Variant = _cached(key)
 	if cached != null:
+		if cached.sensitive: _memo_sensitive[key] = true
 		_replay(cached)
 		_memo[key] = cached.value
 		return cached.value
@@ -242,10 +258,13 @@ func _resolve_defined(name: String, expr_mode: bool) -> Variant:
 	var previous := check.statement_id
 	check.statement_id = name
 	var unresolved_before := unres.size()
+	var reads_before := check.partial_reads
 	var result: Variant = _lower(key, name, func() -> Variant:
 		var lowered: Variant = expr(target) if expr_mode else value(target)
 		return with_statement_id(lowered, name) if not expr_mode and OpenUISchemaCheck.is_element(lowered) else lowered)
-	if unres.size() == unresolved_before: _memo[key] = result
+	if unres.size() == unresolved_before:
+		_memo[key] = result
+		if check.partial_reads != reads_before: _memo_sensitive[key] = true
 	check.statement_id = previous
 	_visited.erase(name)
 	return result

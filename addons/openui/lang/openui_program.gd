@@ -33,9 +33,8 @@ var _statement_order: Array[String] = []
 var _pristine: Dictionary = {}
 # The last build, kept for reevaluate(): materialized root, declarations, queries, mutations, parse errors.
 var _built: Dictionary = {}
-# Pure lowerings kept across builds (see OpenUIMaterializer), one cache per value of the `partial` flag,
-# and who references whom among them.
-var _caches := {false: {}, true: {}}
+# Pure lowerings kept across builds (see OpenUIMaterializer) and who references whom among them.
+var _cache: Dictionary = {}
 var _dependents: Dictionary = {}
 # Statement id -> [statement, the $names its expression mentions].
 var _state_names: Dictionary = {}
@@ -73,7 +72,7 @@ func clear_statements() -> void:
 	_statements.clear()
 	_statement_order.clear()
 	_built = {}
-	_caches = {false: {}, true: {}}
+	_cache.clear()
 	_dependents.clear()
 	_state_names.clear()
 
@@ -102,7 +101,7 @@ func build(statements: Array, incomplete: bool, partial_ref: Dictionary = {}) ->
 	var syms := {}
 	for id in _statement_order: syms[id] = _statements[id].expr
 	var entry := _pick_entry()
-	var materializer := OpenUIMaterializer.new(library, syms, incomplete, _caches[incomplete], _dependents)
+	var materializer := OpenUIMaterializer.new(library, syms, incomplete, _cache, _dependents)
 	for id in _statement_order:
 		if id != entry and _statements[id].kind == "value": materializer.unreached[id] = true
 	materializer.check.statement_id = entry
@@ -240,10 +239,8 @@ static func _is_undefined(value: Variant) -> bool:
 ## Drop the cached lowerings of a statement that changed, and of everything that references it.
 func _invalidate(id: String) -> void:
 	_state_names.erase(id)
-	for cache in _caches.values():
-		cache.erase("v:" + id)
-		cache.erase("e:" + id)
-		cache.erase("r:" + id)
+	for prefix in ["v:", "e:", "r:"]:
+		for suffix in ["", "|partial", "|complete"]: _cache.erase(prefix + id + suffix)
 	var consumers: Variant = _dependents.get(id)
 	if consumers == null: return
 	_dependents.erase(id)

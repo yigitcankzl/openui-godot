@@ -6,7 +6,9 @@
 // createStreamingParser. After every character, and after the end of the stream, both results are reduced to
 // the conformance canonical form (root tree, errors, unresolved, orphans, incomplete, state) and compared.
 //
-//   node tools/stream_equality/run.mjs [--only <name substring>] [--show 5] [--json report.json]
+//   node tools/stream_equality/run.mjs [--only <name substring>] [--random 100] [--show 5] [--json report.json]
+//
+// --random: how many random programs each of the two incremental generators contributes (default 100).
 //
 // Needs `npm ci --prefix tools` (lang-core 1.3.0) and Godot ($GODOT, else tools/godot, else godot on PATH).
 // Exit code 0 only when every prefix of every program matches.
@@ -81,6 +83,7 @@ function differences(expected, actual) {
 
 const godotArgs = ["--headless", "--audio-driver", "Dummy", "--path", root, "-s", "tools/stream_equality/godot_prefixes.gd", "--", "--out", "-"];
 if (only) godotArgs.push("--only", only);
+if (args.includes("--random")) godotArgs.push("--random", option("--random", "100"));
 const godot = spawn(godotBinary(), godotArgs, { stdio: ["ignore", "pipe", "pipe"] });
 let godotErrors = "";
 godot.stderr.on("data", (d) => { godotErrors += d; });

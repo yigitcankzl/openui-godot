@@ -22,6 +22,8 @@ const AST_KINDS := {"lit": true, "state": true, "ref": true, "array": true, "obj
 
 var errors: Array = []
 var partial := false
+## How many checks so far depended on `partial` (an enum, or an object with required keys).
+var partial_reads := 0
 ## Component names a slot may hold; empty for runtime checks, which never reject a component slot.
 var components: Dictionary = {}
 ## The statement errors are reported against ("" for none).
@@ -95,6 +97,7 @@ func _validate_object(value: Variant, schema: Dictionary, component: String, pat
 	var required: Array = schema.required if schema.get("required") is Array else []
 	var out: Variant = null
 	var invalid := false
+	if not required.is_empty(): partial_reads += 1
 	if not partial:
 		for key in required:
 			var present := object.has(key)
@@ -153,8 +156,9 @@ func _leaf_mismatch(value: Variant, schema: Dictionary, component: String, path:
 			"number", "integer": expected = "number"
 			"boolean": expected = "boolean"
 			_: return false
-	elif partial:
-		return false
+	else:
+		partial_reads += 1
+		if partial: return false
 	var actual := _typeof(value)
 	if choices != null:
 		if not actual in ["string", "number", "boolean"]: return false

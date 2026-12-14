@@ -55,6 +55,19 @@ jobs:
           "$GODOT" --version
           tools/run_tests.sh ${{ matrix.args }}
 
+      - name: Set up Node
+        if: matrix.args == ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Stream equality with @openuidev/lang-core (every prefix of every program)
+        if: matrix.args == ''
+        run: |
+          export GODOT="$HOME/godot/godot"
+          npm ci --prefix tools --no-audit --no-fund
+          node tools/stream_equality/run.mjs
+
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@v4

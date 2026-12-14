@@ -7,6 +7,7 @@ extends SceneTree
 ## @openuidev/lang-core's streaming parser and compares each prefix.
 ##
 ##   godot --headless -s tools/stream_equality/godot_prefixes.gd -- --out <file or - for stdout> [--only <substring>]
+##       [--random <count>]   random programs from each of the two incremental generators (default 100)
 ##
 ## Output, one JSON value per line:
 ##   {"case": name, "library": id, "source": text}   starts a program
@@ -22,17 +23,20 @@ const LIBRARIES := {
 	"world": "res://addons/openui/library/world.spec.json",
 }
 const LIBRARY_ORDER: Array[String] = ["intelligent_ui", "default", "game", "world"]
+const RANDOM_PROGRAMS := 100
 
 var _specs := {}
 var _names := {}
 var _out: FileAccess
 var _cases := 0
+var _random := RANDOM_PROGRAMS
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out_path := args[args.find("--out") + 1] if args.has("--out") else "user://stream_equality.jsonl"
 	var only := args[args.find("--only") + 1] if args.has("--only") else ""
+	if args.has("--random"): _random = int(args[args.find("--random") + 1])
 	_specs["fixture"] = _json(FIXTURES + "/library.json")
 	for id in LIBRARIES:
 		_specs[id] = _json(LIBRARIES[id])
@@ -81,9 +85,9 @@ func corpus() -> Array[Dictionary]:
 	var equiv: GDScript = load("res://tests/incremental_equiv.gd")
 	var view: GDScript = load("res://tests/incremental_view.gd")
 	var generated := {
-		"incremental_equiv/random": equiv._random_programs(40),
+		"incremental_equiv/random": equiv._random_programs(_random),
 		"incremental_equiv/extra": equiv._extra_programs(),
-		"incremental_view/random": view._random_programs(40),
+		"incremental_view/random": view._random_programs(_random),
 		"incremental_view/extra": view._extra(),
 	}
 	for label in generated:
