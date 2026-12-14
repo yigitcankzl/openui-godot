@@ -1,0 +1,1393 @@
+{
+  "model": "qwen3-next-80b-instruct",
+  "date": "2026-12-14T00:21:59",
+  "prompt": "A potion seller's stall at a forest crossroads: three potions with price tags on the counter and a pile of coins.",
+  "mode": "world",
+  "source": "tools/live-proxy/record_answers.mjs through server.mjs (bundled system prompt)",
+  "chunks": [
+    {
+      "t_ms": 423,
+      "text": "root"
+    },
+    {
+      "t_ms": 423,
+      "text": " ="
+    },
+    {
+      "t_ms": 423,
+      "text": " Area"
+    },
+    {
+      "t_ms": 426,
+      "text": "(["
+    },
+    {
+      "t_ms": 430,
+      "text": "focus"
+    },
+    {
+      "t_ms": 436,
+      "text": ","
+    },
+    {
+      "t_ms": 439,
+      "text": " potion"
+    },
+    {
+      "t_ms": 444,
+      "text": "1"
+    },
+    {
+      "t_ms": 448,
+      "text": ","
+    },
+    {
+      "t_ms": 453,
+      "text": " tag"
+    },
+    {
+      "t_ms": 460,
+      "text": "1"
+    },
+    {
+      "t_ms": 464,
+      "text": ","
+    },
+    {
+      "t_ms": 469,
+      "text": " potion"
+    },
+    {
+      "t_ms": 473,
+      "text": "2"
+    },
+    {
+      "t_ms": 479,
+      "text": ","
+    },
+    {
+      "t_ms": 483,
+      "text": " tag"
+    },
+    {
+      "t_ms": 488,
+      "text": "2"
+    },
+    {
+      "t_ms": 493,
+      "text": ","
+    },
+    {
+      "t_ms": 499,
+      "text": " potion"
+    },
+    {
+      "t_ms": 502,
+      "text": "3"
+    },
+    {
+      "t_ms": 509,
+      "text": ","
+    },
+    {
+      "t_ms": 514,
+      "text": " tag"
+    },
+    {
+      "t_ms": 517,
+      "text": "3"
+    },
+    {
+      "t_ms": 522,
+      "text": ","
+    },
+    {
+      "t_ms": 527,
+      "text": " coins"
+    },
+    {
+      "t_ms": 532,
+      "text": ","
+    },
+    {
+      "t_ms": 536,
+      "text": " say"
+    },
+    {
+      "t_ms": 545,
+      "text": "])\n"
+    },
+    {
+      "t_ms": 548,
+      "text": "focus"
+    },
+    {
+      "t_ms": 551,
+      "text": " ="
+    },
+    {
+      "t_ms": 557,
+      "text": " Camera"
+    },
+    {
+      "t_ms": 561,
+      "text": "Focus"
+    },
+    {
+      "t_ms": 566,
+      "text": "(\""
+    },
+    {
+      "t_ms": 571,
+      "text": "counter"
+    },
+    {
+      "t_ms": 577,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 583,
+      "text": "p"
+    },
+    {
+      "t_ms": 587,
+      "text": "otion"
+    },
+    {
+      "t_ms": 591,
+      "text": "1"
+    },
+    {
+      "t_ms": 596,
+      "text": " ="
+    },
+    {
+      "t_ms": 600,
+      "text": " Item"
+    },
+    {
+      "t_ms": 605,
+      "text": "(\""
+    },
+    {
+      "t_ms": 610,
+      "text": "He"
+    },
+    {
+      "t_ms": 615,
+      "text": "aling"
+    },
+    {
+      "t_ms": 619,
+      "text": " Potion"
+    },
+    {
+      "t_ms": 624,
+      "text": "\","
+    },
+    {
+      "t_ms": 629,
+      "text": " \""
+    },
+    {
+      "t_ms": 634,
+      "text": "p"
+    },
+    {
+      "t_ms": 638,
+      "text": "otion"
+    },
+    {
+      "t_ms": 645,
+      "text": "\","
+    },
+    {
+      "t_ms": 648,
+      "text": " "
+    },
+    {
+      "t_ms": 653,
+      "text": "1"
+    },
+    {
+      "t_ms": 658,
+      "text": ","
+    },
+    {
+      "t_ms": 663,
+      "text": " \""
+    },
+    {
+      "t_ms": 667,
+      "text": "Rest"
+    },
+    {
+      "t_ms": 672,
+      "text": "ores"
+    },
+    {
+      "t_ms": 677,
+      "text": " "
+    },
+    {
+      "t_ms": 682,
+      "text": "2"
+    },
+    {
+      "t_ms": 687,
+      "text": " HP"
+    },
+    {
+      "t_ms": 692,
+      "text": "\","
+    },
+    {
+      "t_ms": 698,
+      "text": " Action"
+    },
+    {
+      "t_ms": 702,
+      "text": "(["
+    },
+    {
+      "t_ms": 707,
+      "text": "@"
+    },
+    {
+      "t_ms": 712,
+      "text": "Run"
+    },
+    {
+      "t_ms": 717,
+      "text": "(M"
+    },
+    {
+      "t_ms": 722,
+      "text": "utation"
+    },
+    {
+      "t_ms": 727,
+      "text": "(\""
+    },
+    {
+      "t_ms": 732,
+      "text": "buy"
+    },
+    {
+      "t_ms": 736,
+      "text": "_item"
+    },
+    {
+      "t_ms": 742,
+      "text": "\","
+    },
+    {
+      "t_ms": 746,
+      "text": " {"
+    },
+    {
+      "t_ms": 751,
+      "text": "item"
+    },
+    {
+      "t_ms": 763,
+      "text": "_id"
+    },
+    {
+      "t_ms": 763,
+      "text": ":"
+    },
+    {
+      "t_ms": 766,
+      "text": " \""
+    },
+    {
+      "t_ms": 771,
+      "text": "p"
+    },
+    {
+      "t_ms": 778,
+      "text": "otion"
+    },
+    {
+      "t_ms": 782,
+      "text": "_"
+    },
+    {
+      "t_ms": 785,
+      "text": "1"
+    },
+    {
+      "t_ms": 790,
+      "text": "\"}"
+    },
+    {
+      "t_ms": 794,
+      "text": ")),"
+    },
+    {
+      "t_ms": 799,
+      "text": " @"
+    },
+    {
+      "t_ms": 805,
+      "text": "Run"
+    },
+    {
+      "t_ms": 810,
+      "text": "(Query"
+    },
+    {
+      "t_ms": 814,
+      "text": "(\""
+    },
+    {
+      "t_ms": 819,
+      "text": "state"
+    },
+    {
+      "t_ms": 823,
+      "text": "\","
+    },
+    {
+      "t_ms": 829,
+      "text": " {},"
+    },
+    {
+      "t_ms": 835,
+      "text": " {"
+    },
+    {
+      "t_ms": 839,
+      "text": "gold"
+    },
+    {
+      "t_ms": 843,
+      "text": ":"
+    },
+    {
+      "t_ms": 849,
+      "text": " "
+    },
+    {
+      "t_ms": 853,
+      "text": "0"
+    },
+    {
+      "t_ms": 858,
+      "text": "}"
+    },
+    {
+      "t_ms": 862,
+      "text": ")),"
+    },
+    {
+      "t_ms": 869,
+      "text": " @"
+    },
+    {
+      "t_ms": 872,
+      "text": "To"
+    },
+    {
+      "t_ms": 878,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 883,
+      "text": "(\""
+    },
+    {
+      "t_ms": 887,
+      "text": "You"
+    },
+    {
+      "t_ms": 892,
+      "text": " bought"
+    },
+    {
+      "t_ms": 897,
+      "text": " the"
+    },
+    {
+      "t_ms": 902,
+      "text": " Healing"
+    },
+    {
+      "t_ms": 907,
+      "text": " Potion"
+    },
+    {
+      "t_ms": 911,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 917,
+      "text": "]),"
+    },
+    {
+      "t_ms": 921,
+      "text": " false"
+    },
+    {
+      "t_ms": 926,
+      "text": ","
+    },
+    {
+      "t_ms": 931,
+      "text": " \""
+    },
+    {
+      "t_ms": 936,
+      "text": "counter"
+    },
+    {
+      "t_ms": 940,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 946,
+      "text": "tag"
+    },
+    {
+      "t_ms": 951,
+      "text": "1"
+    },
+    {
+      "t_ms": 955,
+      "text": " ="
+    },
+    {
+      "t_ms": 962,
+      "text": " Price"
+    },
+    {
+      "t_ms": 972,
+      "text": "Tag"
+    },
+    {
+      "t_ms": 972,
+      "text": "(\""
+    },
+    {
+      "t_ms": 983,
+      "text": "5"
+    },
+    {
+      "t_ms": 986,
+      "text": " gold"
+    },
+    {
+      "t_ms": 986,
+      "text": "\","
+    },
+    {
+      "t_ms": 993,
+      "text": " \""
+    },
+    {
+      "t_ms": 995,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1000,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1006,
+      "text": "p"
+    },
+    {
+      "t_ms": 1010,
+      "text": "otion"
+    },
+    {
+      "t_ms": 1013,
+      "text": "2"
+    },
+    {
+      "t_ms": 1019,
+      "text": " ="
+    },
+    {
+      "t_ms": 1023,
+      "text": " Item"
+    },
+    {
+      "t_ms": 1028,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1033,
+      "text": "Strength"
+    },
+    {
+      "t_ms": 1037,
+      "text": " E"
+    },
+    {
+      "t_ms": 1042,
+      "text": "lixir"
+    },
+    {
+      "t_ms": 1047,
+      "text": "\","
+    },
+    {
+      "t_ms": 1052,
+      "text": " \""
+    },
+    {
+      "t_ms": 1058,
+      "text": "p"
+    },
+    {
+      "t_ms": 1062,
+      "text": "otion"
+    },
+    {
+      "t_ms": 1067,
+      "text": "\","
+    },
+    {
+      "t_ms": 1073,
+      "text": " "
+    },
+    {
+      "t_ms": 1077,
+      "text": "1"
+    },
+    {
+      "t_ms": 1082,
+      "text": ","
+    },
+    {
+      "t_ms": 1087,
+      "text": " \""
+    },
+    {
+      "t_ms": 1092,
+      "text": "Boost"
+    },
+    {
+      "t_ms": 1096,
+      "text": "s"
+    },
+    {
+      "t_ms": 1106,
+      "text": " attack"
+    },
+    {
+      "t_ms": 1106,
+      "text": " for"
+    },
+    {
+      "t_ms": 1111,
+      "text": " one"
+    },
+    {
+      "t_ms": 1116,
+      "text": " battle"
+    },
+    {
+      "t_ms": 1121,
+      "text": "\","
+    },
+    {
+      "t_ms": 1125,
+      "text": " Action"
+    },
+    {
+      "t_ms": 1130,
+      "text": "(["
+    },
+    {
+      "t_ms": 1135,
+      "text": "@"
+    },
+    {
+      "t_ms": 1140,
+      "text": "Run"
+    },
+    {
+      "t_ms": 1144,
+      "text": "(M"
+    },
+    {
+      "t_ms": 1150,
+      "text": "utation"
+    },
+    {
+      "t_ms": 1155,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1161,
+      "text": "buy"
+    },
+    {
+      "t_ms": 1164,
+      "text": "_item"
+    },
+    {
+      "t_ms": 1172,
+      "text": "\","
+    },
+    {
+      "t_ms": 1175,
+      "text": " {"
+    },
+    {
+      "t_ms": 1179,
+      "text": "item"
+    },
+    {
+      "t_ms": 1183,
+      "text": "_id"
+    },
+    {
+      "t_ms": 1188,
+      "text": ":"
+    },
+    {
+      "t_ms": 1193,
+      "text": " \""
+    },
+    {
+      "t_ms": 1198,
+      "text": "p"
+    },
+    {
+      "t_ms": 1203,
+      "text": "otion"
+    },
+    {
+      "t_ms": 1207,
+      "text": "_"
+    },
+    {
+      "t_ms": 1212,
+      "text": "2"
+    },
+    {
+      "t_ms": 1217,
+      "text": "\"}"
+    },
+    {
+      "t_ms": 1222,
+      "text": ")),"
+    },
+    {
+      "t_ms": 1227,
+      "text": " @"
+    },
+    {
+      "t_ms": 1232,
+      "text": "Run"
+    },
+    {
+      "t_ms": 1237,
+      "text": "(Query"
+    },
+    {
+      "t_ms": 1242,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1246,
+      "text": "state"
+    },
+    {
+      "t_ms": 1251,
+      "text": "\","
+    },
+    {
+      "t_ms": 1258,
+      "text": " {},"
+    },
+    {
+      "t_ms": 1260,
+      "text": " {"
+    },
+    {
+      "t_ms": 1266,
+      "text": "gold"
+    },
+    {
+      "t_ms": 1271,
+      "text": ":"
+    },
+    {
+      "t_ms": 1277,
+      "text": " "
+    },
+    {
+      "t_ms": 1283,
+      "text": "0"
+    },
+    {
+      "t_ms": 1286,
+      "text": "}"
+    },
+    {
+      "t_ms": 1292,
+      "text": ")),"
+    },
+    {
+      "t_ms": 1295,
+      "text": " @"
+    },
+    {
+      "t_ms": 1300,
+      "text": "To"
+    },
+    {
+      "t_ms": 1305,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 1310,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1314,
+      "text": "You"
+    },
+    {
+      "t_ms": 1319,
+      "text": " bought"
+    },
+    {
+      "t_ms": 1324,
+      "text": " the"
+    },
+    {
+      "t_ms": 1329,
+      "text": " Strength"
+    },
+    {
+      "t_ms": 1334,
+      "text": " E"
+    },
+    {
+      "t_ms": 1338,
+      "text": "lixir"
+    },
+    {
+      "t_ms": 1344,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 1349,
+      "text": "]),"
+    },
+    {
+      "t_ms": 1353,
+      "text": " false"
+    },
+    {
+      "t_ms": 1358,
+      "text": ","
+    },
+    {
+      "t_ms": 1363,
+      "text": " \""
+    },
+    {
+      "t_ms": 1368,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1374,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1378,
+      "text": "tag"
+    },
+    {
+      "t_ms": 1384,
+      "text": "2"
+    },
+    {
+      "t_ms": 1389,
+      "text": " ="
+    },
+    {
+      "t_ms": 1392,
+      "text": " Price"
+    },
+    {
+      "t_ms": 1398,
+      "text": "Tag"
+    },
+    {
+      "t_ms": 1402,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1408,
+      "text": "8"
+    },
+    {
+      "t_ms": 1412,
+      "text": " gold"
+    },
+    {
+      "t_ms": 1416,
+      "text": "\","
+    },
+    {
+      "t_ms": 1422,
+      "text": " \""
+    },
+    {
+      "t_ms": 1426,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1432,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1436,
+      "text": "p"
+    },
+    {
+      "t_ms": 1441,
+      "text": "otion"
+    },
+    {
+      "t_ms": 1446,
+      "text": "3"
+    },
+    {
+      "t_ms": 1451,
+      "text": " ="
+    },
+    {
+      "t_ms": 1462,
+      "text": " Item"
+    },
+    {
+      "t_ms": 1462,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1464,
+      "text": "In"
+    },
+    {
+      "t_ms": 1469,
+      "text": "visibility"
+    },
+    {
+      "t_ms": 1474,
+      "text": " Dra"
+    },
+    {
+      "t_ms": 1481,
+      "text": "ught"
+    },
+    {
+      "t_ms": 1485,
+      "text": "\","
+    },
+    {
+      "t_ms": 1491,
+      "text": " \""
+    },
+    {
+      "t_ms": 1495,
+      "text": "p"
+    },
+    {
+      "t_ms": 1499,
+      "text": "otion"
+    },
+    {
+      "t_ms": 1504,
+      "text": "\","
+    },
+    {
+      "t_ms": 1509,
+      "text": " "
+    },
+    {
+      "t_ms": 1514,
+      "text": "1"
+    },
+    {
+      "t_ms": 1520,
+      "text": ","
+    },
+    {
+      "t_ms": 1524,
+      "text": " \""
+    },
+    {
+      "t_ms": 1528,
+      "text": "Ev"
+    },
+    {
+      "t_ms": 1534,
+      "text": "ade"
+    },
+    {
+      "t_ms": 1539,
+      "text": " the"
+    },
+    {
+      "t_ms": 1544,
+      "text": " next"
+    },
+    {
+      "t_ms": 1550,
+      "text": " enemy"
+    },
+    {
+      "t_ms": 1559,
+      "text": "\","
+    },
+    {
+      "t_ms": 1560,
+      "text": " Action"
+    },
+    {
+      "t_ms": 1564,
+      "text": "(["
+    },
+    {
+      "t_ms": 1571,
+      "text": "@"
+    },
+    {
+      "t_ms": 1573,
+      "text": "Run"
+    },
+    {
+      "t_ms": 1578,
+      "text": "(M"
+    },
+    {
+      "t_ms": 1583,
+      "text": "utation"
+    },
+    {
+      "t_ms": 1588,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1591,
+      "text": "buy"
+    },
+    {
+      "t_ms": 1596,
+      "text": "_item"
+    },
+    {
+      "t_ms": 1601,
+      "text": "\","
+    },
+    {
+      "t_ms": 1609,
+      "text": " {"
+    },
+    {
+      "t_ms": 1612,
+      "text": "item"
+    },
+    {
+      "t_ms": 1617,
+      "text": "_id"
+    },
+    {
+      "t_ms": 1622,
+      "text": ":"
+    },
+    {
+      "t_ms": 1626,
+      "text": " \""
+    },
+    {
+      "t_ms": 1631,
+      "text": "p"
+    },
+    {
+      "t_ms": 1635,
+      "text": "otion"
+    },
+    {
+      "t_ms": 1640,
+      "text": "_"
+    },
+    {
+      "t_ms": 1646,
+      "text": "3"
+    },
+    {
+      "t_ms": 1650,
+      "text": "\"}"
+    },
+    {
+      "t_ms": 1655,
+      "text": ")),"
+    },
+    {
+      "t_ms": 1659,
+      "text": " @"
+    },
+    {
+      "t_ms": 1664,
+      "text": "Run"
+    },
+    {
+      "t_ms": 1669,
+      "text": "(Query"
+    },
+    {
+      "t_ms": 1673,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1678,
+      "text": "state"
+    },
+    {
+      "t_ms": 1683,
+      "text": "\","
+    },
+    {
+      "t_ms": 1688,
+      "text": " {},"
+    },
+    {
+      "t_ms": 1694,
+      "text": " {"
+    },
+    {
+      "t_ms": 1698,
+      "text": "gold"
+    },
+    {
+      "t_ms": 1703,
+      "text": ":"
+    },
+    {
+      "t_ms": 1708,
+      "text": " "
+    },
+    {
+      "t_ms": 1713,
+      "text": "0"
+    },
+    {
+      "t_ms": 1719,
+      "text": "}"
+    },
+    {
+      "t_ms": 1724,
+      "text": ")),"
+    },
+    {
+      "t_ms": 1728,
+      "text": " @"
+    },
+    {
+      "t_ms": 1733,
+      "text": "To"
+    },
+    {
+      "t_ms": 1739,
+      "text": "Assistant"
+    },
+    {
+      "t_ms": 1743,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1748,
+      "text": "You"
+    },
+    {
+      "t_ms": 1753,
+      "text": " bought"
+    },
+    {
+      "t_ms": 1758,
+      "text": " the"
+    },
+    {
+      "t_ms": 1762,
+      "text": " In"
+    },
+    {
+      "t_ms": 1770,
+      "text": "visibility"
+    },
+    {
+      "t_ms": 1772,
+      "text": " Dra"
+    },
+    {
+      "t_ms": 1778,
+      "text": "ught"
+    },
+    {
+      "t_ms": 1783,
+      "text": ".\")"
+    },
+    {
+      "t_ms": 1787,
+      "text": "]),"
+    },
+    {
+      "t_ms": 1794,
+      "text": " false"
+    },
+    {
+      "t_ms": 1796,
+      "text": ","
+    },
+    {
+      "t_ms": 1802,
+      "text": " \""
+    },
+    {
+      "t_ms": 1807,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1811,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1816,
+      "text": "tag"
+    },
+    {
+      "t_ms": 1821,
+      "text": "3"
+    },
+    {
+      "t_ms": 1825,
+      "text": " ="
+    },
+    {
+      "t_ms": 1832,
+      "text": " Price"
+    },
+    {
+      "t_ms": 1837,
+      "text": "Tag"
+    },
+    {
+      "t_ms": 1841,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1845,
+      "text": "1"
+    },
+    {
+      "t_ms": 1850,
+      "text": "2"
+    },
+    {
+      "t_ms": 1855,
+      "text": " gold"
+    },
+    {
+      "t_ms": 1860,
+      "text": "\","
+    },
+    {
+      "t_ms": 1865,
+      "text": " \""
+    },
+    {
+      "t_ms": 1870,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1874,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1880,
+      "text": "coins"
+    },
+    {
+      "t_ms": 1884,
+      "text": " ="
+    },
+    {
+      "t_ms": 1889,
+      "text": " Coin"
+    },
+    {
+      "t_ms": 1894,
+      "text": "P"
+    },
+    {
+      "t_ms": 1898,
+      "text": "ile"
+    },
+    {
+      "t_ms": 1903,
+      "text": "("
+    },
+    {
+      "t_ms": 1908,
+      "text": "4"
+    },
+    {
+      "t_ms": 1913,
+      "text": "7"
+    },
+    {
+      "t_ms": 1917,
+      "text": ","
+    },
+    {
+      "t_ms": 1923,
+      "text": " \""
+    },
+    {
+      "t_ms": 1928,
+      "text": "counter"
+    },
+    {
+      "t_ms": 1933,
+      "text": "\")\n"
+    },
+    {
+      "t_ms": 1938,
+      "text": "say"
+    },
+    {
+      "t_ms": 1942,
+      "text": " ="
+    },
+    {
+      "t_ms": 1947,
+      "text": " Say"
+    },
+    {
+      "t_ms": 1951,
+      "text": "(\""
+    },
+    {
+      "t_ms": 1958,
+      "text": "Forest"
+    },
+    {
+      "t_ms": 1962,
+      "text": " Al"
+    },
+    {
+      "t_ms": 1967,
+      "text": "chemist"
+    },
+    {
+      "t_ms": 1973,
+      "text": "\","
+    },
+    {
+      "t_ms": 1977,
+      "text": " \""
+    },
+    {
+      "t_ms": 1982,
+      "text": "Three"
+    },
+    {
+      "t_ms": 1987,
+      "text": " potions"
+    },
+    {
+      "t_ms": 1992,
+      "text": " gle"
+    },
+    {
+      "t_ms": 1996,
+      "text": "am"
+    },
+    {
+      "t_ms": 2000,
+      "text": " under"
+    },
+    {
+      "t_ms": 2006,
+      "text": " the"
+    },
+    {
+      "t_ms": 2011,
+      "text": " d"
+    },
+    {
+      "t_ms": 2016,
+      "text": "app"
+    },
+    {
+      "t_ms": 2021,
+      "text": "led"
+    },
+    {
+      "t_ms": 2025,
+      "text": " light"
+    },
+    {
+      "t_ms": 2030,
+      "text": "—"
+    },
+    {
+      "t_ms": 2034,
+      "text": "each"
+    },
+    {
+      "t_ms": 2040,
+      "text": " a"
+    },
+    {
+      "t_ms": 2044,
+      "text": " lif"
+    },
+    {
+      "t_ms": 2049,
+      "text": "eline"
+    },
+    {
+      "t_ms": 2054,
+      "text": ","
+    },
+    {
+      "t_ms": 2059,
+      "text": " each"
+    },
+    {
+      "t_ms": 2063,
+      "text": " a"
+    },
+    {
+      "t_ms": 2069,
+      "text": " price"
+    },
+    {
+      "t_ms": 2074,
+      "text": ".\","
+    },
+    {
+      "t_ms": 2078,
+      "text": " \""
+    },
+    {
+      "t_ms": 2083,
+      "text": "counter"
+    },
+    {
+      "t_ms": 2089,
+      "text": "\")"
+    }
+  ]
+}

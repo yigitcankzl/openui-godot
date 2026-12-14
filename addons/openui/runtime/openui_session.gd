@@ -71,10 +71,7 @@ func ask(message: String, context: Variant = null) -> bool:
 	_editing = not current_program.is_empty()
 	_pending_history = message
 	if context != null: _pending_history += "\ncontext and form values = " + JSON.stringify(context)
-	var system_prompt := FileAccess.get_file_as_string(prompt_path)
-	if not persona.is_empty(): system_prompt += "\n\n" + persona
-	system_prompt += "\n\n" + RELIABILITY_TAIL
-	var messages: Array[Dictionary] = [{"role": "system", "content": system_prompt}]
+	var messages: Array[Dictionary] = [{"role": "system", "content": compose_system_prompt(prompt_path, persona)}]
 	var start := maxi(0, history.size() - 6)
 	for index in range(start, history.size()): messages.append(history[index])
 	var request := _pending_history
@@ -84,6 +81,14 @@ func ask(message: String, context: Variant = null) -> bool:
 	messages.append({"role": "user", "content": request})
 	status_changed.emit("streaming")
 	return _client.start(messages)
+
+
+## The system prompt ask() sends: the library prompt file, the persona (if any), then RELIABILITY_TAIL.
+## Static so a host or a server-side proxy can build the exact same text without a session.
+static func compose_system_prompt(library_prompt_path: String, extra_persona := "") -> String:
+	var text := FileAccess.get_file_as_string(library_prompt_path)
+	if not extra_persona.is_empty(): text += "\n\n" + extra_persona
+	return text + "\n\n" + RELIABILITY_TAIL
 
 
 func cancel() -> void:
