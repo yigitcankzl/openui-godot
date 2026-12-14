@@ -57,8 +57,20 @@ run_case() {
 		grep -E "OPENUI_BLANK" "$logs/run.log" >&2 || true
 		return 1
 	fi
+	# Godot 4.4's headless (dummy renderer) import of glTF scenes prints 'Parameter "t" is null' from
+	# servers/rendering/dummy/storage/texture_storage.h; only that exact engine pair is dropped.
+	local log
+	for log in import run; do
+		awk '
+			held != "" && /^[[:space:]]+at: texture_2d_get \(servers\/rendering\/dummy\// { held = ""; next }
+			held != "" { print held; held = "" }
+			/^ERROR: Parameter "t" is null\.$/ { held = $0; next }
+			{ print }
+			END { if (held != "") print held }
+		' "$logs/$log.log" > "$logs/$log.checked.log"
+	done
 	local status=0
-	grep -En "ERROR|Parse Error|Unexpected NUL" "$logs/import.log" "$logs/run.log" \
+	grep -En "ERROR|Parse Error|Unexpected NUL" "$logs/import.checked.log" "$logs/run.checked.log" \
 		| grep -vE "resources? still in use at exit|leaked at exit|Pages in use exist at exit" > "$logs/errors.log" || status=$?
 	if [[ $status -eq 0 ]]; then
 		echo "blank project ($name) logged errors:" >&2

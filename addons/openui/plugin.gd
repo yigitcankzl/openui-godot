@@ -6,7 +6,8 @@ const EDITOR_DOCK := "res://addons/openui/editor/openui_editor_dock.gd"
 const WORLD_VIEW := "res://addons/openui_world/openui_world_view.gd"
 
 var _dock
-var _holder: EditorDock
+## The EditorDock holding the panel (Godot 4.6+), or the panel itself on older editors.
+var _holder: Control
 var _world_menu := false
 
 
@@ -26,11 +27,16 @@ func _install_dock_when_ready() -> void:
 	_dock = (load(EDITOR_DOCK) as GDScript).new()
 	_dock.name = "OpenUI"
 	_dock.setup(self)
-	_holder = EditorDock.new()
-	_holder.title = "OpenUI"
-	_holder.default_slot = EditorDock.DOCK_SLOT_RIGHT_UL
-	_holder.add_child(_dock)
-	add_dock(_holder)
+	# EditorDock and add_dock() arrived in Godot 4.6; they are looked up by name so the addon still parses on 4.4/4.5.
+	if ClassDB.class_exists("EditorDock"):
+		_holder = ClassDB.instantiate("EditorDock")
+		_holder.set("title", "OpenUI")
+		_holder.set("default_slot", ClassDB.class_get_integer_constant("EditorDock", "DOCK_SLOT_RIGHT_UL"))
+		_holder.add_child(_dock)
+		call("add_dock", _holder)
+	else:
+		_holder = _dock
+		add_control_to_dock(DOCK_SLOT_RIGHT_UL, _holder)
 	if ResourceLoader.exists(WORLD_VIEW):
 		add_tool_menu_item("OpenUI → Bake current world view", _bake_current_world_view)
 		_world_menu = true
@@ -46,7 +52,8 @@ func _exit_tree() -> void:
 	if _world_menu:
 		remove_tool_menu_item("OpenUI → Bake current world view")
 		_world_menu = false
-	remove_dock(_holder)
+	if _holder == _dock: remove_control_from_docks(_holder)
+	else: call("remove_dock", _holder)
 	_holder.free()
 	_holder = null
 	_dock = null
@@ -63,7 +70,7 @@ func _demo() -> void:
 	var root := EditorInterface.get_edited_scene_root()
 	if root == null: return
 	EditorInterface.set_main_screen_editor("2D")
-	_holder.make_visible()
+	if _holder.has_method("make_visible"): _holder.call("make_visible")
 	var selection := EditorInterface.get_selection()
 	selection.clear()
 	for child in root.get_children(): selection.add_node(child)

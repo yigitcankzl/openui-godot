@@ -152,13 +152,14 @@ func _ready() -> void:
 	paste_preview.visible = false
 	add_child(paste_preview)
 
+	# Added before current_path is set: on Godot 4.4 setting it focuses the file name field, which must be in the tree.
+	add_child(_save_dialog)
 	_save_dialog.access = EditorFileDialog.ACCESS_RESOURCES
 	_save_dialog.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE
 	_save_dialog.title = "Bake OpenUI Scene"
 	_save_dialog.current_path = "res://openui_baked.tscn"
 	_save_dialog.add_filter("*.tscn ; Godot Scene")
 	_save_dialog.file_selected.connect(_bake_selected)
-	add_child(_save_dialog)
 	client.name = "Client"
 	add_child(client)
 	session.name = "Session"
