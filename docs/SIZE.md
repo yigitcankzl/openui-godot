@@ -19,9 +19,10 @@ git checkout 0bb49d2 && tools/size_report.sh && git checkout -   # the "before" 
 The last row is `ls -l .godot/imported/Skeleton_*.glb-*.scn` after an import (the addon copies; the
 repo-root copies are imported too and did not change).
 
-The web pack was not re-exported for this change. The export ships the addon's four skeleton rigs (it
-excludes the repo-root copies and the addon's two adventurers), so it should shrink by about the
-6.2 MB difference in the last row. Rerun the web export to get the real number.
+The web pack ships the addon's four skeleton rigs (it excludes the repo-root copies and the addon's
+two adventurers). Re-exported with the "Web" preset on December 14, `export/web/index.pck` went from
+25,999,984 bytes (0.3.0 export) to 19,387,932 bytes; `index.wasm` and `index.js` are the engine and
+did not change.
 
 ## What changed
 
