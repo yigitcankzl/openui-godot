@@ -37,7 +37,7 @@ func _initialize() -> void:
 	quit(1 if _mismatches > 0 else 0)
 
 
-func _extra() -> Array[String]:
+static func _extra() -> Array[String]:
 	return [
 		'root = Col([a, b, a, Text("inline"), c])\na = Text("shared")\nb = Card([Text("in card"), a])\n',
 		'root = Col([a, b, c, d])\nd = Text("last")\nc = Text("third")\nb = Text("second")\na = Text("first")\n',
@@ -52,7 +52,7 @@ func _random_count() -> int:
 
 
 ## Random trees of Col/Row/Card statements: shared children, forward references, redefinitions, inline nodes.
-func _random_programs(count: int) -> Array[String]:
+static func _random_programs(count: int) -> Array[String]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 424242
 	var programs: Array[String] = []

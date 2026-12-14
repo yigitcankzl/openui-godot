@@ -44,7 +44,7 @@ func _random_count() -> int:
 
 ## Random programs mixing forward references, redefinitions, cycles, ternaries on $state, Each, bindings and
 ## member access, in random statement order.
-func _random_programs(count: int) -> Array[String]:
+static func _random_programs(count: int) -> Array[String]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 987654
 	var programs: Array[String] = []
@@ -81,7 +81,7 @@ func _random_programs(count: int) -> Array[String]:
 	return programs
 
 
-func _extra_programs() -> Array[String]:
+static func _extra_programs() -> Array[String]:
 	return [
 		# Shared statements, redefinition, forward refs, cycles, ternaries, Each scope, comments and strings with markers.
 		'root = Col([a, b, a, loop1, each])\n# comment\na = Text("x # not a comment // either")\nb = Text(a.text + "y")\nloop1 = Col([loop2])\nloop2 = Col([loop1, late])\neach = Col(Each([1, 2, 3], n, Text("n" + n)))\na = Text("redefined")\nlate = Text("late")\n',
