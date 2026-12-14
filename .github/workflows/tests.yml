@@ -62,3 +62,56 @@ jobs:
           name: test-logs-${{ strategy.job-index }}
           path: .home/test-logs/
           retention-days: 7
+
+  # Older Godot releases the addons are checked on: the same suite (fuzz subset) and the packaged-addon
+  # blank-project check. Only versions that pass locally are listed; docs/asset-library/README.md has the results.
+  compat:
+    name: Godot ${{ matrix.version }} compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # SHA-512 of Godot_v<version>-stable_linux.x86_64.zip from each release's SHA512-SUMS.txt.
+          - version: 4.6.3
+            sha512: a035258da32b77f966a5376f9fa29c30a6adde826a85ba918e1605bd1fc9823eba7d85f1dd5e748956bd2ba72827c0025ffa11bb82aec91128c407a2e723c99c
+          - version: 4.5.2
+            sha512: e3ce6194b6d4d2dcef5e5b5136752c084d9d8b9071c10bc2d2011b947ec7439a257c8d23c541cb30699f16d9edea6dff36e6e84d2bec14a8fe9b4e9aacbe5a8d
+          - version: 4.4.1
+            sha512: ef4e76880a514257175544952c61191106fdef3095b909bafed9fcbeb230c3e5533920a0f3012882dd4bbde83028a67549825794e2d2c3cf76eba7918b71370e
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ matrix.version }}-stable-linux-x86_64
+
+      - name: Install Godot ${{ matrix.version }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ matrix.version }}-stable
+          SHA512: ${{ matrix.sha512 }}
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${VERSION}/Godot_v${VERSION}_linux.x86_64.zip"
+          echo "${SHA512}  godot.zip" | sha512sum -c -
+          unzip -q godot.zip && rm godot.zip
+          mv "Godot_v${VERSION}_linux.x86_64" godot
+
+      - name: Run tests
+        run: |
+          export GODOT="$HOME/godot/godot"
+          "$GODOT" --version
+          tools/run_tests.sh
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-godot-${{ matrix.version }}
+          path: .home/test-logs/
+          retention-days: 7
