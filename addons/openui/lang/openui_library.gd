@@ -75,6 +75,26 @@ func _init(library_spec: Dictionary, host_functions: Dictionary = {}) -> void:
 		call_defs[name] = {"kind": "action", "params": compiled.params, "builtin": false, "lazy": false}
 
 
+## Props without the ones whose value is plainly the wrong type for the component's schema (a number,
+## boolean or string param given something else). lang-core passes evaluated values through unchecked, so
+## mid-stream `Item(name, stock.items` can hand `price` a whole list; renderers that convert with int()
+## or bool() call this first.
+func fit_props(type_name: String, props: Dictionary) -> Dictionary:
+	var fitted := props
+	for param in components.get(type_name, {}).get("params", []):
+		var value: Variant = props.get(param.name)
+		if value == null: continue
+		var fits := true
+		match param.schema.get("type"):
+			"number", "integer": fits = value is int or value is float
+			"boolean": fits = value is bool
+			"string": fits = value is String
+		if not fits:
+			if fitted == props: fitted = props.duplicate()
+			fitted.erase(param.name)
+	return fitted
+
+
 func component_names() -> Array:
 	return components.keys()
 

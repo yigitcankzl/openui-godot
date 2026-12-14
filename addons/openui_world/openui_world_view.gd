@@ -926,6 +926,7 @@ func _apply_part(part: Node3D, data: Dictionary) -> void:
 	_applied[key] = data.duplicate(true)
 	var resolved_props: Variant = _resolve_bindings(data.get("props", {}))
 	var props: Dictionary = resolved_props if resolved_props is Dictionary else {}
+	if _program != null: props = _program.library.fit_props(str(data.get("type", "")), props)
 	part.set_meta("openui_props", props)
 	part.set_meta("openui_theme", theme)
 	if part.has_method("set_world_theme"): part.call("set_world_theme", theme)
