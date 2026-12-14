@@ -1,10 +1,17 @@
 class_name OpenUIParser
 extends RefCounted
 
-## Full OpenUI Lang expression and statement parser. AST nodes are dictionaries
-## with a compact `k` discriminator so they remain easy to inspect in Godot.
+## Full OpenUI Lang expression and statement parser, a port of @openuidev/lang-core 1.3.0's Pratt parser
+## (src/parser/expressions.ts). AST nodes are dictionaries with a compact `k` discriminator so they remain
+## easy to inspect in Godot: lit, state, ref, array, object, binary, unary, ternary, member, index, assign and
+## call ({name, args, at}; `at` marks an `@Name(...)` call).
 
+## Built-in functions.
 const BUILTINS: Array[String] = ["Count", "First", "Last", "Sum", "Avg", "Min", "Max", "Filter", "Sort", "Round", "Abs", "Floor", "Ceil", "Each"]
+## Built-in action steps, and Action([...]) which groups them.
+const STEPS: Array[String] = ["Run", "ToAssistant", "OpenUrl", "Set", "Reset", "Action"]
+## Statement-level calls: never components, never inline values.
+const RESERVED: Array[String] = ["Query", "Mutation"]
 
 
 class ExpressionParser:
@@ -37,7 +44,7 @@ class ExpressionParser:
 					return {"k": "assign", "target": token.v, "value": parse()}
 				return {"k": "state", "n": token.v}
 			"type":
-				if _peek().t == "lparen" and (not BUILTINS.has(token.v) or token.v == "Action"):
+				if _peek().t == "lparen" and (not OpenUIParser.is_builtin(token.v) or token.v == "Action"):
 					return _call(false)
 				_advance()
 				return {"k": "ref", "n": token.v}
@@ -144,6 +151,11 @@ class ExpressionParser:
 		if _current().t == kind: _advance()
 
 
+## True for a built-in function, step, or Action (never a component).
+static func is_builtin(name: String) -> bool:
+	return BUILTINS.has(name) or STEPS.has(name)
+
+
 static func parse_expression(tokens: Array[Dictionary]) -> Dictionary:
 	return ExpressionParser.new(tokens).parse()
 
@@ -153,16 +165,20 @@ static func parse(source: String) -> Dictionary:
 	if clean.is_empty():
 		return {"source": clean, "statements": [], "incomplete": true}
 	var closed := OpenUILexer.auto_close(clean)
-	var raw_statements := OpenUILexer.split_statements(OpenUILexer.tokenize(closed.text), closed.text)
+	return {"source": clean, "statements": parse_statements(closed.text), "incomplete": closed.incomplete}
+
+
+## The statements of already cleaned text, as written (no auto-closing): `{id, kind, expr, raw}` with kind
+## value, state, query or mutation.
+static func parse_statements(text: String) -> Array[Dictionary]:
 	var statements: Array[Dictionary] = []
-	for raw in raw_statements:
+	for raw in OpenUILexer.split_statements(OpenUILexer.tokenize(text), text):
 		var expression := parse_expression(raw.tokens)
 		var kind := "value"
-		if expression.k == "call" and expression.name == "Query": kind = "query"
-		elif expression.k == "call" and expression.name == "Mutation": kind = "mutation"
-		elif str(raw.id).begins_with("$"): kind = "state"
+		if expression.k == "call" and RESERVED.has(expression.name): kind = str(expression.name).to_lower()
+		elif raw.id_type == "state": kind = "state"
 		statements.append({"id": raw.id, "kind": kind, "expr": expression, "raw": raw.raw})
-	return {"source": clean, "statements": statements, "incomplete": closed.incomplete}
+	return statements
 
 
 static func collect_refs(node: Variant, refs: Dictionary, states: Dictionary = {}) -> void:
