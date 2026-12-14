@@ -76,6 +76,8 @@ var _tree_valid := false          # bookkeeping above describes the current tree
 var _root_key := ""
 var _abort_incremental := false
 var _placeholders: Dictionary = {} # slot key -> OpenUIPlaceholder, live only while streaming
+var _mounted_program: OpenUIProgram # set_mounted_source()
+var _mounted_call: Dictionary = {}
 ## Number of component nodes visited by the last reconcile (diagnostics, tests, benchmarks).
 var reconciled_count := 0
 
@@ -188,8 +190,24 @@ func mount_tree(root_value: Variant, streaming := false) -> void:
 	var force := _streaming != streaming
 	_streaming = streaming
 	_mounted_root = root_value
-	_clear_placeholders()
+	_stash_placeholders()
 	_reconcile(root_value, true, force)
+	_sync_placeholders()
+
+
+## For a view fed by mount_tree() from a host that owns the program (a world Window renders its
+## children here): the host's program, and the call whose children the mounted root lists, in source
+## order. While streaming, each child that has not arrived (or that the host still hides) then holds
+## its slot with a placeholder, as a statement's children do in a streamed panel. `{}` turns it off.
+func set_mounted_source(program: OpenUIProgram, root_call: Dictionary) -> void:
+	_mounted_program = program
+	_mounted_call = root_call
+
+
+## Re-places the streaming placeholders (after a host changed which children are visible).
+func refresh_placeholders() -> void:
+	_stash_placeholders()
+	_sync_placeholders()
 
 
 ## Re-applies the library's OpenUITheme to every mounted control (after library.ui_theme changed).
@@ -197,6 +215,12 @@ func restyle() -> void:
 	_ensure_library()
 	theme = library.ui_theme.build()
 	_reconcile(_mounted_root if _program == null else last_result.get("root"), true, true)
+	_restyle_placeholders()
+
+
+func _restyle_placeholders() -> void:
+	for placeholder in _placeholders.values():
+		if is_instance_valid(placeholder): (placeholder as OpenUIPlaceholder).ui_theme = library.ui_theme
 
 
 func reset() -> void:
@@ -274,8 +298,7 @@ func _apply_theme_preset() -> void:
 	library.ui_theme = OpenUITheme.preset(_theme_preset)
 	theme = library.ui_theme.build()
 	if _program != null: _reconcile(last_result.get("root"), true, true)
-	for placeholder in _placeholders.values():
-		if is_instance_valid(placeholder): (placeholder as OpenUIPlaceholder).ui_theme = library.ui_theme
+	_restyle_placeholders()
 
 
 func _ensure_library() -> void:
@@ -380,7 +403,7 @@ func _reconcile_component(data: Dictionary, parent: Control, path: String, form_
 		# Same evaluated value as last pass: nothing to update. A full walk still has to visit the children.
 		if not incremental:
 			var unchanged_form := str(props.name) if type_name == "Form" and props.has("name") else form_name
-			_reconcile_children(key, props, library.content_host(control, type_name), path, unchanged_form, seen, false)
+			_reconcile_children(key, props, library.content_host(control, type_name), path, unchanged_form, seen, false, control, type_name)
 		return key
 	_applied[key] = data
 	control.set_meta("openui_key", key)
@@ -600,93 +623,158 @@ func _drop_placeholder(placeholder: Variant) -> void:
 ## references a statement not defined yet gets a placeholder in the slot the child will take.
 func _sync_placeholders() -> void:
 	var wanted := {}
-	if stream_placeholders and _streaming and _program != null:
+	var program := _program if _program != null else _mounted_program
+	if stream_placeholders and _streaming and program != null:
+		if _program == null and not _mounted_call.is_empty():
+			var mounted: Variant = _nodes.get(_root_key)
+			if mounted != null and is_instance_valid(mounted):
+				_placeholders_for(program, _mounted_call, mounted as Control, "mounted", wanted)
 		for key in _nodes:
 			if _hidden.has(key): continue
 			var control: Variant = _nodes[key]
 			if not is_instance_valid(control) or not (control as Control).visible: continue
-			var statement := _program.statement(str(key))
+			var statement := program.statement(str(key))
 			if statement.is_empty() or statement.get("kind") != "value": continue
-			_placeholders_for(statement.expr, control as Control, str(key), wanted)
+			_placeholders_for(program, statement.expr, control as Control, str(key), wanted)
 	for slot in _placeholders.keys():
 		if wanted.has(slot): continue
 		_drop_placeholder(_placeholders[slot])
 		_placeholders.erase(slot)
 
 
-func _placeholders_for(call: Dictionary, control: Control, slot_prefix: String, wanted: Dictionary) -> void:
+func _placeholders_for(program: OpenUIProgram, call: Dictionary, control: Control, slot_prefix: String, wanted: Dictionary) -> void:
 	if call.get("k") != "call": return
 	var type_name := str(call.name)
-	var definition: Variant = _program.library.components.get(type_name)
+	var definition: Variant = program.library.components.get(type_name)
 	if definition == null or str(control.get_meta("openui_type", "")) != type_name: return
-	# components that route children into several hosts (Tabs, Form, ...) keep their own order
-	if library.routes_slots(type_name): return
-	var host := library.content_host(control, type_name)
-	var horizontal := host is HBoxContainer or host is GridContainer or host is HFlowContainer \
-		or (host is OpenUIFlexContainer and not (host as OpenUIFlexContainer).vertical)
+	var content := library.content_host(control, type_name)
+	# Components with several slots (a Form's fields and buttons, a Carousel's slides, a card item's
+	# header, body and footer) put each child in the host the library returns for its prop path, in
+	# order per host, as _reconcile_children() does.
+	var routed := library.routes_slots(type_name)
 	var props: Dictionary = control.get_meta("openui_props", {})
 	var params: Array = definition.params
-	var managed := _managed_children(host)
-	var present := 0 # managed children of `host` accounted for so far, in the reconciler's order
-	var after: Control = null
+	var hosts := {} # host instance id -> {managed, present, after}: managed children accounted for so far
 	for i in mini(call.args.size(), params.size()):
-		var arg: Dictionary = call.args[i]
-		var entries: Array = arg.values if arg.k == "array" else [arg]
-		# what the evaluator kept for this argument (missing references are dropped from arrays)
 		var evaluated: Variant = props.get(str(params[i].name))
-		var kept: Array = evaluated if evaluated is Array else ([evaluated] if evaluated is Dictionary else [])
-		if not _is_child_param(params[i], kept): continue
-		var cursor := 0
-		for j in entries.size():
-			var entry: Dictionary = entries[j]
-			var item: Variant = kept[cursor] if cursor < kept.size() else null
-			var is_component: bool = item is Dictionary and item.has("type") and item.has("props")
-			var rendered := false
-			var pending_name := ""
-			var entry_name := str(entry.get("n", entry.get("name", "")))
-			if entry.k == "ref":
-				rendered = is_component and str(item.get("statementId", "")) == entry_name
-				if not rendered and not is_component and cursor < kept.size() and not _program.statement(entry_name).is_empty():
-					cursor += 1 # a plain value (text, number) the host renders itself
-					continue
-				pending_name = entry_name
-			elif entry.k == "call" and not OpenUIParser.BUILTINS.has(entry_name) and not _program.library.functions.has(entry_name):
-				rendered = is_component and str(item.type) == entry_name
-				pending_name = entry_name
-			else:
-				# Each(...), a ternary, a literal: whatever it evaluated to is already in place
-				if cursor >= kept.size(): continue
-				cursor += 1
-				var count := 1 if is_component else 0
-				if item is Array:
-					for value in item: if value is Dictionary and value.has("type") and value.has("props"): count += 1
-				present += count
-				if count > 0:
-					if present - 1 < managed.size(): after = managed[present - 1]
+		if not _is_child_param(program, params[i], evaluated if evaluated is Array else ([evaluated] if evaluated is Dictionary else [])): continue
+		var slots: Array[Dictionary] = []
+		_slot_entries(program, call.args[i], evaluated, str(params[i].name), slots)
+		for j in slots.size():
+			var slot: Dictionary = slots[j]
+			var host: Control = library.slot_host(control, type_name, slot.path, content) if routed else content
+			var at: Dictionary = hosts.get(host.get_instance_id(), {})
+			if at.is_empty():
+				at = {"managed": _managed_children(host), "present": 0, "after": null}
+				hosts[host.get_instance_id()] = at
+			var managed: Array[Control] = at.managed
+			if slot.count >= 0:
+				# Each(...), a ternary, a literal, a plain value: whatever it evaluated to is already in place
+				at.present += slot.count
+				if slot.count > 0 and at.present - 1 < managed.size(): at.after = managed[at.present - 1]
 				continue
-			if not rendered:
-				if pending_name.is_empty(): continue
+			var entry: Dictionary = slot.entry
+			# A statement its host still hides (a world Window shows each child once its line completes)
+			# is not on screen yet either.
+			if not slot.arrived or (entry.k == "ref" and not _shown(str(entry.n))):
 				# a reference not defined yet, or a statement (or inline call) still too short to render
-				var slot := "%s|%d|%d" % [slot_prefix, i, j]
-				wanted[slot] = true
-				after = _place_placeholder(slot, host, after, pending_name, horizontal)
+				var key := "%s|%d|%d" % [slot_prefix, i, j]
+				wanted[key] = true
+				at.after = _place_placeholder(key, host, at.after, str(entry.get("n", entry.get("name", ""))), _is_horizontal(host))
 				continue
-			cursor += 1
-			var child: Control = managed[present] if present < managed.size() else null
-			present += 1
+			var child: Control = managed[at.present] if at.present < managed.size() else null
+			at.present += 1
 			if child == null: continue
-			after = child
-			if entry.k == "call": _placeholders_for(entry, child, "%s|%d|%d" % [slot_prefix, i, j], wanted)
+			at.after = child
+			if entry.k == "call": _placeholders_for(program, entry, child, "%s|%d|%d" % [slot_prefix, i, j], wanted)
+
+
+## Flattens one argument into its child entries in source order, each with the relative prop path its
+## node takes ("fields/0", "children/1/0", "footer/price") and whether it arrived in `value`, what the
+## evaluator kept (references not defined yet are dropped from arrays, so indexes follow `value`).
+## An entry that is not a reference or component call gets `count`: how many components it holds.
+func _slot_entries(program: OpenUIProgram, ast: Dictionary, value: Variant, path: String, out: Array[Dictionary]) -> void:
+	match ast.get("k"):
+		"array":
+			var kept: Array = value if value is Array else []
+			var cursor := 0
+			for entry in ast.values:
+				var item: Variant = kept[cursor] if cursor < kept.size() else null
+				var at_path := "%s/%d" % [path, cursor]
+				if entry.k == "array" or entry.k == "object":
+					cursor += 1
+					_slot_entries(program, entry, item, at_path, out)
+				elif _is_child_entry(program, entry):
+					var arrived := _arrived(entry, item)
+					if arrived: cursor += 1
+					elif entry.k == "ref" and item != null and not _is_component(item) and not program.statement(str(entry.n)).is_empty():
+						cursor += 1 # a plain value (text, number) the host renders itself
+						out.append({"count": 0, "path": at_path})
+						continue
+					out.append({"entry": entry, "arrived": arrived, "count": -1, "path": at_path})
+				elif cursor < kept.size():
+					cursor += 1
+					out.append({"count": _component_count(item), "path": at_path})
+		"object":
+			var fields: Dictionary = value if value is Dictionary and not _is_component(value) else {}
+			for key in ast.values:
+				_slot_entries(program, ast.values[key], fields.get(key), "%s/%s" % [path, key], out)
+		_:
+			if _is_child_entry(program, ast):
+				if ast.k == "ref" and value != null and not _is_component(value) and not program.statement(str(ast.n)).is_empty():
+					out.append({"count": 0, "path": path})
+				else:
+					out.append({"entry": ast, "arrived": _arrived(ast, value), "count": -1, "path": path})
+			else:
+				out.append({"count": _component_count(value), "path": path})
+
+
+func _is_child_entry(program: OpenUIProgram, entry: Dictionary) -> bool:
+	if entry.k == "ref": return true
+	var name := str(entry.get("name", ""))
+	return entry.k == "call" and not OpenUIParser.BUILTINS.has(name) and not program.library.functions.has(name)
+
+
+static func _is_component(value: Variant) -> bool:
+	return value is Dictionary and value.has("type") and value.has("props")
+
+
+static func _arrived(entry: Dictionary, item: Variant) -> bool:
+	if not _is_component(item): return false
+	return str(item.get("statementId", "")) == str(entry.n) if entry.k == "ref" else str(item.type) == str(entry.name)
+
+
+static func _component_count(value: Variant) -> int:
+	if _is_component(value): return 1
+	var count := 0
+	if value is Array:
+		for item in value: count += _component_count(item)
+	return count
+
+
+func _shown(statement_id: String) -> bool:
+	var node: Variant = _nodes.get(statement_id)
+	return node != null and is_instance_valid(node) and (node as Control).visible
+
+
+static func _is_horizontal(host: Control) -> bool:
+	return host is HBoxContainer or host is GridContainer or host is HFlowContainer \
+		or (host is OpenUIFlexContainer and not (host as OpenUIFlexContainer).vertical)
 
 
 ## A parameter holds child components when its schema says so (Node / component refs, or an
 ## untyped `children`), or when what it evaluated to already holds a component.
-func _is_child_param(param: Dictionary, kept: Array) -> bool:
+func _is_child_param(program: OpenUIProgram, param: Dictionary, kept: Array) -> bool:
 	var schema: Dictionary = param.get("schema", {})
 	var items: Variant = schema.get("items", {}) if schema.get("type") == "array" else schema
+	while items is Dictionary and items.get("type") == "array": items = items.get("items", {}) # Carousel slides
 	if items is Dictionary:
-		if _program.library.is_component_slot(items) or str(items.get("$ref", "")).ends_with("/Node"): return true
+		if program.library.is_component_slot(items) or str(items.get("$ref", "")).ends_with("/Node"): return true
 		if items.is_empty() and str(param.name) == "children": return true
+		# an object of component slots (a card item's footer: {price, button})
+		if items.get("type") == "object":
+			for property in (items.get("properties", {}) as Dictionary).values():
+				if property is Dictionary and program.library.is_component_slot(property): return true
 	for item in kept:
 		if item is Dictionary and item.has("type") and item.has("props"): return true
 	return false

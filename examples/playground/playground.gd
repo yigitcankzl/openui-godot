@@ -47,6 +47,10 @@ const SAMPLES := [
 		"note": "Live answer recorded from qwen3-next-80b-instruct"},
 	{"title": "Broken on purpose · errors and recovery", "path": "res://examples/playground/samples/broken_on_purpose.oui",
 		"note": "A typo, a missing reference and an unclosed call"},
+	{"title": "Default library · Trip planner, every slot", "path": "res://examples/playground/samples/trip_planner_slots.oui",
+		"note": "Hand-authored: Form, Tabs, Accordion, Steps, Carousel and card items, each slot held while it streams"},
+	{"title": "3D world · Brom's stall, an in-game window", "path": "res://examples/adventure/recordings/window-shop.oui",
+		"note": "Hand-authored: a shop Window over the 3D counter"},
 ]
 const LIBRARY_ORDER := ["intelligent_ui", "default", "game", "world"]
 const LIBRARY_NAMES := {"default": "Default library", "intelligent_ui": "Intelligent UI", "game": "Game kit", "world": "3D world"}

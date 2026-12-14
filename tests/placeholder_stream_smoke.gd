@@ -19,9 +19,19 @@ table = Table(["Item", "Qty"], [["Sword", 2], ["Shield", 1]])
 save = Button("Save")
 notes = Text("Ship on Friday.")"""
 
+## Default-library components with several child slots or item lists: Form (buttons + fields),
+## Tabs/Accordion items and their content, Steps, Carousel slides, card items' header/body/footer.
+const MULTI_SLOT := "res://examples/playground/samples/trip_planner_slots.oui"
+
 const WORLD_FIXTURES := [
 	"res://addons/openui_world/recordings/smoke_world.oui",
 	"res://examples/adventure/recordings/beat-2.oui",
+]
+
+## Worlds with an in-game Window: its children are standard UI controls, held by placeholders too.
+const WINDOW_FIXTURES := [
+	"res://examples/adventure/recordings/window-shop.oui",
+	"res://examples/adventure/recordings/window-character.oui",
 ]
 
 var failures: Array[String] = []
@@ -35,12 +45,17 @@ func _run() -> void:
 	await _check_panel("intelligent_ui dashboard", "", DASHBOARD, true)
 	await _check_panel("default library showcase", "default",
 		FileAccess.get_file_as_string("res://examples/default_library/showcase.oui"), false)
+	await _check_panel("default library multi-slot", "default", FileAccess.get_file_as_string(MULTI_SLOT), false)
 	for path in WORLD_FIXTURES: await _check_world(path)
+	for path in WINDOW_FIXTURES: await _check_world(path)
 	if failures.is_empty():
 		print("placeholder_stream_smoke: OK")
 		quit(0)
 	else:
 		for failure in failures.slice(0, 20): print("FAIL " + failure)
+		var per_label := {}
+		for failure in failures: per_label[failure.get_slice(" @", 0).get_slice(":", 0)] = int(per_label.get(failure.get_slice(" @", 0).get_slice(":", 0), 0)) + 1
+		print("failures per fixture: ", per_label)
 		print("placeholder_stream_smoke: %d failure(s)" % failures.size())
 		quit(1)
 
@@ -129,43 +144,57 @@ func _panel_slots(view: OpenUIView) -> Dictionary:
 	return {"problems": problems, "placeholders": placeholders}
 
 
-func _check_call(view: OpenUIView, call: Dictionary, control: Control, problems: Array[String], placeholders: Dictionary) -> void:
+func _check_call(view: OpenUIView, call: Dictionary, control: Control, problems: Array[String], placeholders: Dictionary, program: OpenUIProgram = null) -> void:
+	if program == null: program = view._program
 	var type_name := str(call.name)
-	if str(control.get_meta("openui_type", "")) != type_name or view.library.routes_slots(type_name): return
-	var host := view.library.content_host(control, type_name)
-	var visible: Array[Control] = []
-	for child in host.get_children():
-		if child is Control and (child as Control).visible and (child.has_meta("openui_managed") or child.has_meta(OpenUIPlaceholder.META)):
-			if not child.is_queued_for_deletion(): visible.append(child)
+	if str(control.get_meta("openui_type", "")) != type_name: return
+	# Components with several slots (Form, Carousel, card items) route each child to its own host.
+	var routed := view.library.routes_slots(type_name)
+	var content := view.library.content_host(control, type_name)
+	var hosts := {} # host instance id -> [visible children, next index]
 	var props: Dictionary = control.get_meta("openui_props", {})
-	var params: Array = view._program.library.components[type_name].params
-	var at := 0
+	var params: Array = program.library.components[type_name].params
 	for i in mini(call.args.size(), params.size()):
-		var arg: Dictionary = call.args[i]
-		if arg.k != "array": continue
 		var kept: Variant = props.get(str(params[i].name))
-		if not kept is Array: kept = []
-		var holds_children := str(params[i].name) == "children" or (kept as Array).any(func(v: Variant) -> bool: return v is Dictionary and v.has("type"))
+		var schema: Dictionary = params[i].get("schema", {})
+		var items: Variant = schema.get("items", {}) if schema.get("type") == "array" else schema
+		while items is Dictionary and items.get("type") == "array": items = items.get("items", {})
+		var slot: bool = items is Dictionary and (program.library.is_component_slot(items) or str(items.get("$ref", "")).ends_with("/Node") \
+			or (items.get("type") == "object" and (items.get("properties", {}) as Dictionary).values().any(func(p: Variant) -> bool: return p is Dictionary and program.library.is_component_slot(p))))
+		var holds_children: bool = slot or str(params[i].name) == "children" or (kept is Array and (kept as Array).any(func(v: Variant) -> bool: return v is Dictionary and v.has("type")))
 		if not holds_children: continue
-		var cursor := 0
-		for entry in arg.values:
-			if entry.k != "ref" and entry.k != "call": continue
+		var entries: Array = []
+		_entries(call.args[i], kept, str(params[i].name), entries)
+		for pair in entries:
+			var entry: Dictionary = pair[0]
+			var item: Variant = pair[1]
 			var name := str(entry.get("n", entry.get("name", "")))
-			var item: Variant = kept[cursor] if cursor < kept.size() else null
-			var done: bool = item is Dictionary and item.has("type") and (
+			var arrived: bool = item is Dictionary and item.has("type") and (
 				str(item.get("statementId", "")) == name if entry.k == "ref" else str(item.type) == name)
-			var node: Control = visible[at] if at < visible.size() else null
+			var host := content
+			if routed: host = view.library.slot_host(control, type_name, str(pair[2]), content)
+			if not hosts.has(host.get_instance_id()):
+				var visible: Array[Control] = []
+				for child in host.get_children():
+					if child is Control and (child as Control).visible and (child.has_meta("openui_managed") or child.has_meta(OpenUIPlaceholder.META)):
+						if not child.is_queued_for_deletion(): visible.append(child)
+				hosts[host.get_instance_id()] = [visible, 0]
+			var at: Array = hosts[host.get_instance_id()]
+			var shown := arrived
+			if arrived and entry.k == "ref":
+				var target := view.statement_node(name)
+				shown = target != null and target.visible
+			var node: Control = at[0][at[1]] if at[1] < at[0].size() else null
 			if node == null:
-				problems.append("%s: nothing in the slot of %s (%s)" % [type_name, name, "rendered" if done else "pending"])
+				problems.append("%s: nothing in the slot of %s (%s)" % [type_name, name, "rendered" if shown else "pending"])
 				return
-			if done:
-				cursor += 1
+			if shown:
 				if node.has_meta(OpenUIPlaceholder.META):
 					problems.append("%s: placeholder where %s already rendered" % [type_name, name])
 					return
-				if entry.k == "call": _check_call(view, entry, node, problems, placeholders)
+				if entry.k == "call": _check_call(view, entry, node, problems, placeholders, program)
 			elif not node.has_meta(OpenUIPlaceholder.META):
-				problems.append("%s: gap, %s has no placeholder" % [type_name, name])
+				problems.append("%s.%s: gap, %s has no placeholder" % [type_name, params[i].name, name])
 				return
 			elif (node as OpenUIPlaceholder).ref_name != name:
 				problems.append("%s: placeholder for %s stands where %s belongs" % [type_name, (node as OpenUIPlaceholder).ref_name, name])
@@ -174,7 +203,33 @@ func _check_call(view: OpenUIView, call: Dictionary, control: Control, problems:
 				if not placeholders.has(name): placeholders[name] = []
 				placeholders[name].append(node)
 				if node.custom_minimum_size.y <= 0.0: problems.append("placeholder for %s has no height" % name)
-			at += 1
+			at[1] += 1
+
+
+## [entry, evaluated item, prop path] for each reference or component call in `ast`, through nested
+## lists and objects. Lists drop references that have not arrived, so indexes follow `value`.
+func _entries(ast: Dictionary, value: Variant, path: String, out: Array) -> void:
+	if ast.k == "array":
+		var kept: Array = value if value is Array else []
+		var cursor := 0
+		for entry in ast.values:
+			var item: Variant = kept[cursor] if cursor < kept.size() else null
+			if entry.k == "array" or entry.k == "object":
+				_entries(entry, item, "%s/%d" % [path, cursor], out)
+				cursor += 1
+			elif entry.k == "ref" or (entry.k == "call" and not OpenUIParser.BUILTINS.has(str(entry.name)) and not OpenUIFunctions.all().has(str(entry.name))):
+				var name := str(entry.get("n", entry.get("name", "")))
+				if entry.k == "ref" and item != null and not (item is Dictionary and item.has("type")):
+					cursor += 1 # a plain value the host renders itself
+					continue
+				var here: bool = item is Dictionary and item.has("type") and (str(item.get("statementId", "")) == name if entry.k == "ref" else str(item.type) == name)
+				out.append([entry, item if here else null, "%s/%d" % [path, cursor]])
+				if here: cursor += 1
+			else: cursor += 1
+	elif ast.k == "object":
+		for key in ast.values: _entries(ast.values[key], value.get(key) if value is Dictionary else null, "%s/%s" % [path, key], out)
+	elif ast.k == "ref" or ast.k == "call":
+		out.append([ast, value, path])
 
 
 # --- world ------------------------------------------------------------------------------------
@@ -193,15 +248,22 @@ func _check_world(path: String) -> void:
 		view.register_anchor(anchor_name, marker)
 	var shown := 0
 	var label := path.get_file()
+	var window_shown := 0
 	for i in source.length():
 		view.push(source[i])
 		shown = maxi(shown, view.placeholder_count())
 		for problem in _world_problems(view): failures.append("%s @%d: %s" % [label, i, problem])
+		var window := _window_problems(view)
+		window_shown = maxi(window_shown, window.shown)
+		for problem in window.problems: failures.append("%s @%d: window %s" % [label, i, problem])
+	if WINDOW_FIXTURES.has(path) and window_shown == 0: failures.append(label + ": no placeholder was ever shown in the window")
 	if shown == 0: failures.append(label + ": no world placeholder was ever shown")
 	view.end_stream()
 	await process_frame
 	if view.placeholder_count() != 0: failures.append(label + ": world placeholders left after end_stream()")
-	print("%s: %d pushes, up to %d world placeholders at once" % [label, source.length(), shown])
+	for window in _windows(view):
+		if window.body.placeholder_count() != 0: failures.append(label + ": window placeholders left after end_stream()")
+	print("%s: %d pushes, up to %d world placeholders at once, up to %d in a window" % [label, source.length(), shown, window_shown])
 	stage.queue_free()
 	await process_frame
 
@@ -226,6 +288,7 @@ func _world_problems(view: OpenUIWorldView) -> Array[String]:
 				if (ghost as Node3D).global_position.distance_to(foot) > 0.05:
 					problems.append("ghost of %s stands %.2f m from it" % [id, (ghost as Node3D).global_position.distance_to(foot)])
 		if part == null or not part.visible: continue
+		if part.has_method("owns_children"): continue # a Window's children are UI controls: _window_problems()
 		var statement := program.statement(str(id))
 		if statement.is_empty() or statement.kind != "value" or statement.expr.k != "call": continue
 		var props: Dictionary = part.get_meta("openui_props", {})
@@ -246,3 +309,34 @@ func _world_problems(view: OpenUIWorldView) -> Array[String]:
 	for slot in ghosts:
 		if not expected.has(slot): problems.append("ghost %s has nothing to hold" % slot)
 	return problems
+
+
+func _windows(view: OpenUIWorldView) -> Array[Node]:
+	var result: Array[Node] = []
+	for id in view.last_result.get("statements", []):
+		var part := view.statement_node(str(id))
+		if part != null and part.has_method("owns_children"): result.append(part)
+	return result
+
+
+## A shown Window's body lists its children in the statement's order: rendered children whose line
+## has completed, and a placeholder for each one not written or not complete yet.
+func _window_problems(view: OpenUIWorldView) -> Dictionary:
+	var problems: Array[String] = []
+	var shown := 0
+	for window in _windows(view):
+		if not window.visible: continue
+		var body: OpenUIView = window.body
+		var call: Dictionary = window.call("_children_call")
+		var mounted := body.statement_node(body._root_key) if body._nodes.has(body._root_key) else null
+		if call.is_empty() or mounted == null: continue
+		shown = maxi(shown, body.placeholder_count())
+		var placeholders := {}
+		_check_call(body, call, mounted, problems, placeholders, view._program)
+		# nested statements inside the window's children
+		for id in body._nodes:
+			var statement := view._program.statement(str(id))
+			var control := body.statement_node(str(id))
+			if statement.is_empty() or statement.kind != "value" or statement.expr.k != "call" or control == null or not control.is_visible_in_tree(): continue
+			_check_call(body, statement.expr, control, problems, placeholders, view._program)
+	return {"problems": problems, "shown": shown}

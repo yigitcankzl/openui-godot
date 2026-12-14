@@ -7,7 +7,7 @@ extends SceneTree
 ## the program and streams; a hand edit shows "Custom program" in the sample menu; the Y hint is
 ## clickable; chunk splitting is lossless in every mode.
 
-const EXPECTED_LIBRARY := ["default", "default", "default", "default", "intelligent_ui", "game", "world", "world", "default"]
+const EXPECTED_LIBRARY := ["default", "default", "default", "default", "intelligent_ui", "game", "world", "world", "default", "default", "world"]
 
 var _failures: Array[String] = []
 

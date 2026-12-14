@@ -1,7 +1,8 @@
 # Usage: xvfb-run -a -s "-screen 0 1600x900x24" $GODOT --path . --audio-driver Dummy --resolution 1600x900 -s tools/shoot_placeholders.gd
 # Screenshots of pending-reference placeholders in the Playground, taken mid-stream:
 # docs/shots/placeholders/panel-dark.png, panel-parchment.png (same moment, Y pressed),
-# intelligent-ui.png, world-paper.png. The stream is advanced by a fixed number of chunks, so the
+# intelligent-ui.png, world.png, multi-slot.png (Form, Tabs, Carousel, card items mid-stream) and
+# window.png (an in-game Window's children held over the 3D counter). The stream is advanced by a fixed number of chunks, so the
 # shots are the same every run.
 extends SceneTree
 
@@ -31,6 +32,12 @@ func _run() -> void:
 	await _stream_to(6, 3, 0.55)
 	await create_timer(0.4).timeout
 	await _snap("world.png")
+	# every default-library slot kind (sample 9), and an in-game Window (sample 10)
+	await _stream_to(9, 6, 0.62)
+	await _snap("multi-slot.png")
+	await _stream_to(10, 4, 0.74)
+	await create_timer(0.6).timeout
+	await _snap("window.png")
 	quit()
 
 

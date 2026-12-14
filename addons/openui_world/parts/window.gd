@@ -98,6 +98,8 @@ func configure(next: Dictionary) -> void:
 	if raw is Array:
 		for child in raw:
 			if child is Dictionary and child.has("type"): children.append(child)
+	# While streaming, children not written yet hold their slots with placeholders in the window's theme.
+	body.set_mounted_source(_program(), _children_call())
 	body.mount_tree({"type": "Col", "props": {"children": children, "gap": 3}, "statementId": ""}, _streaming())
 	_apply_reveal()
 
@@ -204,6 +206,24 @@ func owns_children() -> bool:
 
 
 
+func _program() -> OpenUIProgram:
+	return _view.get("_program") as OpenUIProgram if _view != null else null
+
+
+## This window's `children` argument as the mounted Col's call, so the body can match each child
+## entry to its control ({} when the statement is unknown).
+func _children_call() -> Dictionary:
+	var program := _program()
+	if program == null: return {}
+	var statement := program.statement(str(get_meta("openui_statement_id", "")))
+	var window: Variant = program.library.components.get("Window")
+	if statement.is_empty() or statement.get("kind") != "value" or statement.expr.get("k") != "call" or window == null: return {}
+	var params: Array = window.params
+	for i in mini(statement.expr.args.size(), params.size()):
+		if str(params[i].name) == "children": return {"k": "call", "name": "Col", "args": [statement.expr.args[i]]}
+	return {}
+
+
 func _streaming() -> bool:
 	return _view != null and bool(_view.call("is_streaming"))
 
@@ -227,6 +247,7 @@ func _apply_reveal() -> void:
 		if _revealed.has(id): continue
 		_revealed[id] = true
 		if _opened and frame != null and is_inside_tree(): frame.call("reveal_motion", control)
+	body.refresh_placeholders()
 
 
 func _on_statement_completed(_id: String) -> void:
