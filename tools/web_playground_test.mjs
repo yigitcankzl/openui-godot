@@ -40,8 +40,8 @@ const state = () => page.evaluate(() => (window.OPENUI_PLAYGROUND && window.OPEN
 const expect = (ok, what) => { if (!ok) failures.push(what); console.log((ok ? "ok   " : "FAIL ") + what); };
 const until = async (test, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = await state(); if (test(s)) return s; await sleep(100); } return state(); };
 const setClipboard = (text) => page.evaluate((t) => navigator.clipboard.writeText(t), text);
-// Layout at 1280x720 (see docs/shots/playground-*.png).
-const AT = { editor: [270, 360], paste: [388, 135], stream: [153, 673], render: [382, 673], chunk: [101, 586], rate: [378, 608], stats: [890, 668], samples: [195, 135] };
+// Layout at 1280x720 with the Ask row above the sample picker (see docs/shots/playground-ask-recorded.png).
+const AT = { editor: [270, 400], paste: [388, 224], stream: [153, 673], render: [382, 673], chunk: [101, 586], rate: [378, 608], stats: [890, 598], samples: [195, 224] };
 const click = (where) => page.mouse.click(...AT[where]);
 
 await page.goto(`http://127.0.0.1:${port}/index.html`);
