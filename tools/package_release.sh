@@ -3,7 +3,7 @@
 # what is tracked; local import caches are left out):
 #   dist/release/openui-core.zip   addons/openui        (core: UI, streaming, editor dock)
 #   dist/release/openui-world.zip  addons/openui_world  (optional: 3D world, themes, assets; needs core)
-# Each zip holds one folder, addons/<name>/, with the license inside it: unzip into a Godot 4.7
+# Each zip holds one folder, addons/<name>/, with the license inside it: unzip into a Godot 4.4+
 # project's root (or copy the folder into its addons/) and open the project. Prints both paths.
 set -euo pipefail
 

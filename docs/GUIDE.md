@@ -4,7 +4,7 @@ The full guide behind the [README](../README.md): the demos, install, the API, r
 
 ## Try the demo
 
-Use the standard Godot 4.7 build, not .NET:
+The demo project uses the standard Godot 4.7 build, not .NET (the addons alone need Godot 4.4 or newer, see Install):
 
 ```bash
 git clone https://github.com/yigitcankzl/openui-godot
@@ -53,12 +53,12 @@ A model often writes `root = Stack([header, kpis, chart])` first and defines the
 
 ### Install
 
-Each [release](https://github.com/yigitcankzl/openui-godot/releases/latest) has two zips, one folder each: `openui-core.zip` holds `addons/openui` (UI) and `openui-world.zip` holds `addons/openui_world` (3D worlds and themes; it needs the core). Unzip into your project's root, or copy the folders from this repository into your `addons/`, and open the project in Godot 4.7: no `env.sh`, no command-line import. Enabling **OpenUI** under **Project > Project Settings > Plugins** is only needed for the editor dock: **Paste OpenUI Lang** (paste an answer, see it render and stream), **Panel tools** (live preview and **Bake to scene**) and, with the world addon, **World scene**.
+Each [release](https://github.com/yigitcankzl/openui-godot/releases/latest) has two zips, one folder each: `openui-core.zip` holds `addons/openui` (UI) and `openui-world.zip` holds `addons/openui_world` (3D worlds and themes; it needs the core). Unzip into your project's root, or copy the folders from this repository into your `addons/`, and open the project in Godot 4.4 or newer (tested on 4.4.1, 4.5.2, 4.6.3 and 4.7; [results](asset-library/README.md)): no `env.sh`, no command-line import. Enabling **OpenUI** under **Project > Project Settings > Plugins** is only needed for the editor dock: **Paste OpenUI Lang** (paste an answer, see it render and stream), **Panel tools** (live preview and **Bake to scene**) and, with the world addon, **World scene**.
 
 | Addon | What it holds | Size |
 |---|---|---|
 | `addons/openui` | Core: streaming parser, `OpenUIView`, component registry, the Intelligent UI, OpenUI default (82 components) and game-kit libraries, functions, `Query`/`Mutation` tools, `OpenUITheme`, editor dock | about 1 MB |
-| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 42 MB |
+| `addons/openui_world` | Optional: `OpenUIWorldView`, 3D world parts, the paper/sci-fi/dungeon/ember themes with their CC0 models, textures and sounds, world baker, part inspector | about 18 MB ([size report](SIZE.md)) |
 
 ### 60-second quick start
 
@@ -241,7 +241,9 @@ Those edits rewrite only the matching OpenUI Lang statement and preserve the res
 | OpenUI L2 interactions | 12/12 | [`tests/run_conformance.gd`](../tests/run_conformance.gd) |
 | Panel stream fuzz | 14,560 streams, 0 mismatches; 1,870 recovery cases | [`tests/stream_fuzz.gd`](../tests/stream_fuzz.gd) |
 | World stream fuzz | 800 streams, 0 mismatches across 10 recordings | [`tests/world_stream_fuzz.gd`](../tests/world_stream_fuzz.gd) |
-| Streaming placeholders | Every push of 4 one-character streams (2 panel, 2 world): no empty slot, each reference renders at its placeholder's index, none left after `end_stream()` | [`tests/placeholder_stream_smoke.gd`](../tests/placeholder_stream_smoke.gd) |
+| Streaming placeholders | Every push of 7 one-character streams (3 panel incl. one covering Form, Tabs, Accordion, Steps, Carousel and card-item slots; 4 world incl. 2 with an in-game Window): no empty slot, each reference renders at its placeholder's index, none left after `end_stream()` | [`tests/placeholder_stream_smoke.gd`](../tests/placeholder_stream_smoke.gd) |
+| Stream equality with lang-core | 121,914 prefixes of 364 programs, each streamed one character at a time: parse and evaluation state equal to `@openuidev/lang-core` 1.3.0 at every prefix, 0 mismatches | [`tools/stream_equality/run.mjs`](../tools/stream_equality/run.mjs) · [method](STREAM_EQUALITY.md) |
+| Godot versions | Both addons pass the suite and a blank-project install on 4.4.1, 4.5.2, 4.6.3 and 4.7 | [results](asset-library/README.md#compatibility-check) |
 | OpenUI default library | 82/82 components render native Controls (76 full, 6 partial); 6/6 upstream examples; 28 random-chunk streams match the one-shot parse | [`tests/default_library_smoke.gd`](../tests/default_library_smoke.gd) · [coverage](COVERAGE.md#default-library-defaultspecjson) |
 | Live adventure evaluation | 30 capped live calls: the first 6 exposed a no-root prompt bug (fixed); the last 24 were 24/24 usable; the final 3, after the prompt-echo fix, were 3/3 usable with 0 copy matches and an 872 ms median first object | [method](EVALS.md) · [redacted report](evals/adventure-live-2026-12-10.json) |
 
