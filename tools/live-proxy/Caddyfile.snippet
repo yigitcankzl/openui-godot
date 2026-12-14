@@ -1,0 +1,11 @@
+# Inside the existing site block. The static site stays exactly as it is; only /api/* goes to the proxy.
+openui-godot.yigitcankzl.dev {
+	# ...existing lines (root, encode, header, file_server) unchanged...
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787 {
+			# stream each SSE chunk as it arrives instead of buffering
+			flush_interval -1
+		}
+	}
+}
