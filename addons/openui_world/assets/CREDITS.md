@@ -5,6 +5,7 @@ The bundled dungeon theme uses only CC0 assets already shipped with this reposit
 - KayKit Dungeon Remastered 1.0 by Kay Lousberg — CC0 1.0, license in `kaykit_dungeon/LICENSE.txt`.
 - KayKit Character Pack: Adventurers 1.0 by Kay Lousberg — CC0 1.0, license in `kaykit_adventurers/LICENSE.txt`.
 - KayKit skeleton models — CC0 1.0, license in `assets/kaykit_skeletons/LICENSE.txt`.
+- The six rigged `.glb` characters (`kaykit_skeletons/Skeleton_*.glb`, `kaykit_adventurers/characters/*.glb`) are trimmed to the animation clips the addon plays (idle variants, `Hit_A`, `Death_A`, `Cheer`, `Interact`) by `tools/strip_glb_animations.py`; meshes, rigs and textures are unchanged (docs/SIZE.md).
 - IM FELL English / IM FELL English SC fonts — SIL Open Font License 1.1, license beside `assets/fonts/im_fell_english*`.
 
 ## Dungeon theme (`themes/dungeon/`)
