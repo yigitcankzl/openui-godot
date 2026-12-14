@@ -132,6 +132,7 @@ function record(kind, expected, actual, prefix) {
   }
 }
 
+const selfInconsistent = [];
 const lines = readline.createInterface({ input: godot.stdout, crlfDelay: Infinity });
 let done = null;
 for await (const line of lines) {
@@ -141,10 +142,15 @@ for await (const line of lines) {
   if (value && typeof value === "object" && "done" in value) { done = value.done; continue; }
   if (value && typeof value === "object" && "end" in value) {
     current.parser.push("", true);
-    record("end", canonical(current.lib, current.parser.getResult(true)), value.end);
+    const streamEnd = canonical(current.lib, current.parser.getResult(true));
+    record("end", streamEnd, value.end);
     // Streaming equals parsing (language.md, section 4): lang-core's one-shot parse of the whole text.
     const batch = canonical(current.lib, batchParse(current.lib, current.chars.join("")));
-    record("end", batch, value.end);
+    // Where lang-core's own stream end and batch parse disagree, ours can only equal one of them: such
+    // programs are counted and listed apart (ours is held to the stream end above), never dropped.
+    const selfDiffs = differences(batch, streamEnd);
+    if (selfDiffs.length) selfInconsistent.push({ program: current.name, keys: selfDiffs, reason: "lang-core's stream end differs from its own batch parse" });
+    else record("end", batch, value.end);
     continue;
   }
   if (value !== "=") current.ours = value;
@@ -169,5 +175,7 @@ console.log(
   `stream equality with @openuidev/lang-core ${langCoreVersion}: ${totals.programs} programs, ${totals.characters} characters streamed one at a time, ` +
   `${totals.prefixes} prefixes + ${totals.ends} end-of-stream checks, ${totals.mismatches} mismatches`,
 );
-if (reportPath) fs.writeFileSync(reportPath, JSON.stringify({ langCore: langCoreVersion, ...totals, byLibrary, failures }, null, 2) + "\n");
+console.log(`lang-core self-inconsistencies (stream end != its own batch parse): ${selfInconsistent.length}`);
+for (const s of selfInconsistent) console.log(`  ${s.program}: ${s.keys.join(", ")} (${s.reason})`);
+if (reportPath) fs.writeFileSync(reportPath, JSON.stringify({ langCore: langCoreVersion, ...totals, byLibrary, selfInconsistent, failures }, null, 2) + "\n");
 process.exit(totals.mismatches === 0 ? 0 : 1);
