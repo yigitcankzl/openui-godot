@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Runs the README's "60-second quick start" block verbatim: the GDScript after the
+## Runs the guide's "60-second quick start" block (docs/GUIDE.md, linked from the README) verbatim: the GDScript after the
 ## marker comment is compiled, attached to a Control, and must stream to a root with no errors.
 
 const MARKER := "<!-- tests/readme_streaming_smoke.gd runs this block verbatim -->"
@@ -17,11 +17,11 @@ func _run() -> void:
 
 
 func _run_readme_block() -> String:
-	var readme := FileAccess.get_file_as_string("res://README.md")
+	var readme := FileAccess.get_file_as_string("res://docs/GUIDE.md")
 	var at := readme.find(MARKER)
 	var open := readme.find("```gdscript\n", at)
 	var close := readme.find("\n```", open + 1)
-	if at < 0 or open < 0 or close < 0: return "quick start block not found in README.md"
+	if at < 0 or open < 0 or close < 0: return "quick start block not found in docs/GUIDE.md"
 	var script := GDScript.new()
 	script.source_code = readme.substr(open + 12, close - open - 12)
 	if script.reload() != OK: return "quick start block does not compile"

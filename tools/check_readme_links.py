@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when README.md names a missing relative file."""
+"""Fail when README.md or docs/GUIDE.md names a missing relative file."""
 
 import re
 from pathlib import Path
@@ -18,12 +18,15 @@ def relative_targets(markdown: str) -> list[str]:
 assert relative_targets('[x](a.md) <img src="b.png">') == ["a.md", "b.png"]
 
 missing = []
-for target in relative_targets(README.read_text(encoding="utf-8")):
-    path = unquote(target.split("#", 1)[0])
-    if path and "://" not in path and not path.startswith(("#", "mailto:")):
-        if not (README.parent / path).exists():
-            missing.append(target)
+count = 0
+for page in (README, ROOT / "docs" / "GUIDE.md"):
+    for target in relative_targets(page.read_text(encoding="utf-8")):
+        count += 1
+        path = unquote(target.split("#", 1)[0])
+        if path and "://" not in path and not path.startswith(("#", "mailto:")):
+            if not (page.parent / path).exists():
+                missing.append(f"{page.name}: {target}")
 
 if missing:
     raise SystemExit("missing README links:\n" + "\n".join(missing))
-print(f"README links: {len(relative_targets(README.read_text(encoding='utf-8')))} resolved")
+print(f"README and guide links: {count} resolved")
