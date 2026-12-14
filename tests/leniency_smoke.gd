@@ -42,7 +42,8 @@ func _initialize() -> void:
 	}
 	var defaults := OpenUIProgram.new(default_spec)
 	var null_default := defaults.parse("root = Box(null)")
-	_check(null_default.root != null and null_default.root.props.mode == "a" and null_default.errors.is_empty(), "null should apply a schema default")
+	# lang-core keeps an explicit null for an optional prop (summaries leave it out); renderers apply the default.
+	_check(null_default.root != null and not null_default.root.props.has("mode") and null_default.errors.is_empty(), "null should leave an optional prop out")
 	var bad_default := defaults.parse('root = Box("bad")')
 	_check(bad_default.root != null and bad_default.root.props.mode == "a" and _warnings_only(bad_default.errors), "invalid enum should apply its default")
 

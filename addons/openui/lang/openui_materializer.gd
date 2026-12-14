@@ -18,6 +18,12 @@ extends RefCounted
 ##
 ## One materializer serves one build: references are memoized per pass (a statement referenced twice is
 ## lowered and reports its errors once) unless the result met an unresolved or cyclic reference.
+##
+## Across builds (streaming), `cache` keeps each pure lowering: one that met no unresolved or cyclic
+## reference, so its value cannot depend on where it was reached from. Its trace (its own errors, and the
+## references it resolved, in order) is replayed instead of lowering the statement again, so errors, memo
+## hits and reached statements come out exactly as a fresh lowering's. The owner drops the entries of
+## changed statements and of everything that references them (`dependents`).
 
 const _LIT_NULL := {"k": "lit", "v": null}
 
@@ -29,16 +35,71 @@ var syms: Dictionary = {}
 var unres: Array = []
 ## Value statements nothing has referenced yet.
 var unreached: Dictionary = {}
+## Pure lowerings from earlier builds: "v:id" (value), "e:id" (runtime expression), "r:id" (the entry)
+## -> {value, trace, refs}. Shared across builds with the same `partial` flag.
+var cache: Dictionary = {}
+## Statement id -> ids whose cached lowering resolved it.
+var dependents: Dictionary = {}
+## Statements lowered from scratch in this build (cache misses).
+var computed := 0
 var _visited: Dictionary = {}
 var _memo: Dictionary = {}
+# Recording frames of the lowerings in progress: {trace, refs, mark}; `mark` is where the frame's own
+# errors start in check.errors.
+var _frames: Array[Dictionary] = []
 
 
-func _init(compiled: OpenUILibrary, statements: Dictionary, partial: bool) -> void:
+func _init(compiled: OpenUILibrary, statements: Dictionary, partial: bool, shared_cache: Dictionary = {}, shared_dependents: Dictionary = {}) -> void:
 	library = compiled
 	syms = statements
+	cache = shared_cache
+	dependents = shared_dependents
 	check.partial = partial
 	check.components = compiled.components
 	check.warnings = true
+
+
+## The entry statement's value, lowered directly (not as a reference: it is not memoized and does not
+## guard against cycles through itself, as in lang-core).
+func entry_value(id: String) -> Variant:
+	var key := "r:" + id
+	var cached: Variant = cache.get(key)
+	if cached != null:
+		_replay(cached)
+		return cached.value
+	return _lower(key, id, func() -> Variant: return value(syms[id]))
+
+
+## Lower a statement inside a recording frame; a pure result is cached.
+func _lower(key: String, id: String, lowering: Callable) -> Variant:
+	var unresolved_before := unres.size()
+	_frames.append({"trace": [], "refs": {}, "mark": check.errors.size()})
+	var result: Variant = lowering.call()
+	var frame: Dictionary = _frames.pop_back()
+	_flush(frame)
+	computed += 1
+	if unres.size() == unresolved_before:
+		cache[key] = {"value": result, "trace": frame.trace, "refs": frame.refs}
+		for ref in frame.refs:
+			if not dependents.has(ref): dependents[ref] = {}
+			dependents[ref][id] = true
+	return result
+
+
+## Move the errors reported since the frame's mark into its trace.
+func _flush(frame: Dictionary) -> void:
+	var errors: Array = check.errors
+	for i in range(frame.mark, errors.size()): frame.trace.append(errors[i])
+	frame.mark = errors.size()
+
+
+## Report a cached lowering's errors and resolve its references again, in their original order.
+func _replay(entry: Dictionary) -> void:
+	_frames.append({"trace": [], "refs": {}, "mark": check.errors.size()}) # absorbs the nested notes
+	for event in entry.trace:
+		if event is Dictionary: check.errors.append(event)
+		else: _resolve(event[1], event[0])
+	_frames.pop_back()
 
 
 ## A copy of `element` tagged with the statement it came from (lang-core's withStatementId).
@@ -155,18 +216,35 @@ func _resolve(name: String, expr_mode: bool) -> Variant:
 	if _visited.has(name) or not syms.has(name):
 		unres.append(name)
 		return {"k": "ph", "n": name} if expr_mode else null
+	var parent: Variant = _frames.back() if not _frames.is_empty() else null
+	if parent != null:
+		_flush(parent)
+		parent.trace.append([expr_mode, name])
+		parent.refs[name] = true
+	var result: Variant = _resolve_defined(name, expr_mode)
+	if parent != null: parent.mark = check.errors.size()
+	return result
+
+
+func _resolve_defined(name: String, expr_mode: bool) -> Variant:
 	var target: Dictionary = syms[name]
 	unreached.erase(name)
 	if target.k == "call" and OpenUIParser.RESERVED.has(target.name):
 		return {"k": "rt", "n": name, "refType": "mutation" if target.name == "Mutation" else "query"}
 	var key := ("e:" if expr_mode else "v:") + name
 	if _memo.has(key): return _memo[key]
+	var cached: Variant = cache.get(key)
+	if cached != null:
+		_replay(cached)
+		_memo[key] = cached.value
+		return cached.value
 	_visited[name] = true
 	var previous := check.statement_id
 	check.statement_id = name
 	var unresolved_before := unres.size()
-	var result: Variant = expr(target) if expr_mode else value(target)
-	if not expr_mode and OpenUISchemaCheck.is_element(result): result = with_statement_id(result, name)
+	var result: Variant = _lower(key, name, func() -> Variant:
+		var lowered: Variant = expr(target) if expr_mode else value(target)
+		return with_statement_id(lowered, name) if not expr_mode and OpenUISchemaCheck.is_element(lowered) else lowered)
 	if unres.size() == unresolved_before: _memo[key] = result
 	check.statement_id = previous
 	_visited.erase(name)

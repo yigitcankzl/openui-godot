@@ -33,6 +33,12 @@ var _statement_order: Array[String] = []
 var _pristine: Dictionary = {}
 # The last build, kept for reevaluate(): materialized root, declarations, queries, mutations, parse errors.
 var _built: Dictionary = {}
+# Pure lowerings kept across builds (see OpenUIMaterializer), one cache per value of the `partial` flag,
+# and who references whom among them.
+var _caches := {false: {}, true: {}}
+var _dependents: Dictionary = {}
+# Statement id -> [statement, the $names its expression mentions].
+var _state_names: Dictionary = {}
 
 
 func _init(library_spec: Dictionary, functions: Dictionary = {}, include_provenance := false) -> void:
@@ -67,6 +73,9 @@ func clear_statements() -> void:
 	_statements.clear()
 	_statement_order.clear()
 	_built = {}
+	_caches = {false: {}, true: {}}
+	_dependents.clear()
+	_state_names.clear()
 
 
 ## lang-core's emptyResult: nothing to render yet, no errors.
@@ -80,22 +89,27 @@ func empty_result(incomplete: bool) -> Dictionary:
 ## earlier one in its place). `partial_ref` ({name, ids}) is a `$name` still being typed at the end of a
 ## stream: the statements in `ids` do not declare it as an implicit null state yet.
 func build(statements: Array, incomplete: bool, partial_ref: Dictionary = {}) -> Dictionary:
-	_statements.clear()
+	var previous := _statements
+	_statements = {}
 	_statement_order.clear()
 	for item in statements:
 		if not _statements.has(item.id): _statement_order.append(item.id)
 		_statements[item.id] = item
+	for id in previous:
+		if not is_same(previous[id], _statements.get(id)): _invalidate(id)
+	for id in _statements:
+		if not previous.has(id): _invalidate(id)
 	var syms := {}
 	for id in _statement_order: syms[id] = _statements[id].expr
 	var entry := _pick_entry()
-	var materializer := OpenUIMaterializer.new(library, syms, incomplete)
+	var materializer := OpenUIMaterializer.new(library, syms, incomplete, _caches[incomplete], _dependents)
 	for id in _statement_order:
 		if id != entry and _statements[id].kind == "value": materializer.unreached[id] = true
 	materializer.check.statement_id = entry
 	var root_element: Variant = null
 	var root_expression: Variant = null
 	if not entry.is_empty():
-		var value: Variant = materializer.value(syms[entry])
+		var value: Variant = materializer.entry_value(entry)
 		if OpenUISchemaCheck.is_element(value): root_element = OpenUIMaterializer.with_statement_id(value, entry)
 		elif OpenUISchemaCheck.is_ast(value) and _contains_component(value): root_expression = value
 	var declarations := {}
@@ -122,12 +136,9 @@ func build(statements: Array, incomplete: bool, partial_ref: Dictionary = {}) ->
 		materializer.check.statement_id = cycle[0]
 		materializer.check.issue("Query", "", "query-cycle", ", ".join(cycle))
 	for id in _statement_order:
-		var item: Dictionary = _statements[id]
-		var nodes: Array = item.expr.args if item.kind == "query" or item.kind == "mutation" else [item.expr]
-		for node in nodes:
-			for name in _state_refs(node):
-				if name == partial_ref.get("name") and partial_ref.get("ids", {}).has(id): continue
-				if not declarations.has(name): declarations[name] = null
+		for name in _mentioned_states(id):
+			if name == partial_ref.get("name") and partial_ref.get("ids", {}).has(id): continue
+			if not declarations.has(name): declarations[name] = null
 	materializer.check.statement_id = entry
 	var root_name := library.root_name
 	if entry.is_empty():
@@ -145,7 +156,7 @@ func build(statements: Array, incomplete: bool, partial_ref: Dictionary = {}) ->
 		if not seen.has(name):
 			seen[name] = true
 			unresolved.append(name)
-	evaluated_count = _statement_order.size()
+	evaluated_count = materializer.computed
 	_built = {"root_element": root_element, "root_expression": root_expression, "declarations": declarations, "queries": queries, "mutations": mutations, "errors": materializer.check.errors, "unresolved": unresolved, "orphans": orphans, "incomplete": incomplete}
 	return _evaluate()
 
@@ -224,6 +235,32 @@ static func _json_value(value: Variant) -> Variant:
 
 static func _is_undefined(value: Variant) -> bool:
 	return value is Object and is_same(value, OpenUISchemaCheck.UNDEFINED)
+
+
+## Drop the cached lowerings of a statement that changed, and of everything that references it.
+func _invalidate(id: String) -> void:
+	_state_names.erase(id)
+	for cache in _caches.values():
+		cache.erase("v:" + id)
+		cache.erase("e:" + id)
+		cache.erase("r:" + id)
+	var consumers: Variant = _dependents.get(id)
+	if consumers == null: return
+	_dependents.erase(id)
+	for consumer in consumers: _invalidate(consumer)
+
+
+## The $names a statement's expression mentions (Query/Mutation arguments included).
+func _mentioned_states(id: String) -> Array:
+	var item: Dictionary = _statements[id]
+	var known: Variant = _state_names.get(id)
+	if known != null and is_same(known[0], item): return known[1]
+	var nodes: Array = item.expr.args if item.kind == "query" or item.kind == "mutation" else [item.expr]
+	var names := {}
+	for node in nodes:
+		for name in _state_refs(node): names[name] = true
+	_state_names[id] = [item, names.keys()]
+	return names.keys()
 
 
 static func _same(a: Variant, b: Variant) -> bool:
