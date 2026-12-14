@@ -111,6 +111,10 @@ What older versions needed:
   failed to parse. `addons/openui/plugin.gd` now looks them up by name and falls back to `add_control_to_dock()`.
 - On 4.4, setting the bake dialog's path before it was in the tree logged `Condition "!is_inside_tree()"`; the
   dialog is now added first.
+- Rechecked on 4.4.1 after the 0.4.0 merges (56 tests then): one run of `layout_stability_smoke` failed (a sci-fi
+  foe moved 1.1 m after it showed) and two reruns passed; one first-open import of the release zips crashed inside
+  the 4.4.1 editor (core dump in `variant_op.cpp`) and two reruns passed. Neither happens on 4.5.2 and newer in
+  these runs.
 - 4.4's headless import of glTF models logs `Parameter "t" is null` from the dummy renderer (engine side, not addon
   code); the blank-project check ignores exactly that pair.
 
