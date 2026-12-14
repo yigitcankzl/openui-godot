@@ -78,6 +78,7 @@ var _abort_incremental := false
 var _placeholders: Dictionary = {} # slot key -> OpenUIPlaceholder, live only while streaming
 var _mounted_program: OpenUIProgram # set_mounted_source()
 var _mounted_call: Dictionary = {}
+var _settled := {} # statement id -> [expr, props] whose last placeholder walk found every slot filled
 ## Number of component nodes visited by the last reconcile (diagnostics, tests, benchmarks).
 var reconciled_count := 0
 
@@ -113,6 +114,7 @@ func push(chunk: String) -> Dictionary:
 		var previous_state := _program.state.duplicate(true) if _program != null else {}
 		_stream = OpenUIStreamParser.new(library.spec, library.functions, true)
 		_stream.program().state = previous_state
+		_settled.clear()
 		_source = ""
 		_streaming = true
 		_emitted_completed.clear()
@@ -635,7 +637,15 @@ func _sync_placeholders() -> void:
 			if not is_instance_valid(control) or not (control as Control).visible: continue
 			var statement := program.statement(str(key))
 			if statement.is_empty() or statement.get("kind") != "value": continue
+			# A statement whose slots were all filled stays filled while its expression and props are the
+			# same instances, so only new or changed statements are walked again.
+			var props: Variant = (control as Control).get_meta("openui_props", null)
+			var settled: Variant = _settled.get(key)
+			if settled != null and is_same(settled[0], statement.expr) and is_same(settled[1], props): continue
+			var before := wanted.size()
 			_placeholders_for(program, statement.expr, control as Control, str(key), wanted)
+			if wanted.size() == before: _settled[key] = [statement.expr, props]
+			else: _settled.erase(key)
 	for slot in _placeholders.keys():
 		if wanted.has(slot): continue
 		_drop_placeholder(_placeholders[slot])
