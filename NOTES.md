@@ -1,3 +1,36 @@
+# Notes: renderer v2 (December 14)
+
+Decisions made on `renderer-v2`, with the reason for each. The work ran as four parallel branches (equality,
+live, compat, size) plus placeholders on the main branch, merged with `--no-ff`.
+
+- **Placeholders in routed slots.** Form, Carousel and card items put children in several hosts
+  (`library.slot_host`). The placeholder walk now flattens nested lists and objects into entries with their prop
+  path and asks the library for each entry's host, so a pending Form field waits in the fields box, not after the
+  buttons. A full walk had the same routing bug (an unchanged routed component's children moved to its content
+  host); fixed in the same commit.
+- **In-game Window children.** A world Window mounts UI controls into an `OpenUIView` body. The body now gets the
+  world program and the Window's `children` call (`set_mounted_source`), so its pending children get panel
+  placeholders in the window's theme, and refreshes after each reveal step.
+- **Test sample is a Playground sample.** The multi-slot program lives in
+  `examples/playground/samples/trip_planner_slots.oui` and is listed in the Playground, so the test, the
+  screenshot and the demo use one file. The Form fields are the last lines so the shot shows them pending.
+- **Mutation check.** With routed-slot placeholders off and the Window body unwired, the test fails 2,744 times
+  (multi-slot 448, showcase 38, the two Window worlds 2,258).
+- **Placeholder cost.** A statement whose last walk filled every slot is skipped while its expression and props are
+  the same instances. The parent with pending children is still walked each push; at 200 statements that costs
+  about 2.7 ms of the 4.1 ms push. Accepted; flattening it is the next step if large answers matter.
+- **Equality reference.** The published `@openuidev/lang-core` 1.3.0 dist in `tools/node_modules` is the reference,
+  not `vendor/openui` (newer than 1.3.0). Host functions are stubbed the same way on both sides.
+- **README.** Cut to one screen; the full old README is `docs/GUIDE.md` with links rewritten. The quick-start test
+  and link checker read the guide.
+- **Bench text.** The old "cost no longer grows with the program" line was no longer true after the port and is
+  replaced with what happens now; a 200-statement frame row was added.
+- **Minimum version 4.4.** The demo project still targets 4.7 (`config/features`); the addons are what the 4.4+
+  claim covers.
+- **Web test click positions** were stale after the Ask row moved the editor card; one step had been passing by
+  clicking an Ask button. Fixed.
+- **Not done on purpose:** no font subsetting or lossy textures (size), no Asset Library submission, no deploy.
+
 # Notes: judge fixes (December 14)
 
 Decisions made on the `judge-fixes` branch, with the reason for each.
