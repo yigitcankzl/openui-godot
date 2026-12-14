@@ -6,7 +6,9 @@
 // createStreamingParser. After every character, and after the end of the stream, both results are reduced to
 // the conformance canonical form (root tree, errors, unresolved, orphans, incomplete, state) and compared.
 //
-//   node tools/stream_equality/run.mjs [--only <name substring>] [--show 5] [--json report.json]
+//   node tools/stream_equality/run.mjs [--only <name substring>] [--random 100] [--show 5] [--json report.json]
+//
+// --random: how many random programs each of the two incremental generators contributes (default 100).
 //
 // Needs `npm ci --prefix tools` (lang-core 1.3.0) and Godot ($GODOT, else tools/godot, else godot on PATH).
 // Exit code 0 only when every prefix of every program matches.
@@ -81,6 +83,7 @@ function differences(expected, actual) {
 
 const godotArgs = ["--headless", "--audio-driver", "Dummy", "--path", root, "-s", "tools/stream_equality/godot_prefixes.gd", "--", "--out", "-"];
 if (only) godotArgs.push("--only", only);
+if (args.includes("--random")) godotArgs.push("--random", option("--random", "100"));
 const godot = spawn(godotBinary(), godotArgs, { stdio: ["ignore", "pipe", "pipe"] });
 let godotErrors = "";
 godot.stderr.on("data", (d) => { godotErrors += d; });
@@ -129,6 +132,7 @@ function record(kind, expected, actual, prefix) {
   }
 }
 
+const selfInconsistent = [];
 const lines = readline.createInterface({ input: godot.stdout, crlfDelay: Infinity });
 let done = null;
 for await (const line of lines) {
@@ -138,10 +142,15 @@ for await (const line of lines) {
   if (value && typeof value === "object" && "done" in value) { done = value.done; continue; }
   if (value && typeof value === "object" && "end" in value) {
     current.parser.push("", true);
-    record("end", canonical(current.lib, current.parser.getResult(true)), value.end);
+    const streamEnd = canonical(current.lib, current.parser.getResult(true));
+    record("end", streamEnd, value.end);
     // Streaming equals parsing (language.md, section 4): lang-core's one-shot parse of the whole text.
     const batch = canonical(current.lib, batchParse(current.lib, current.chars.join("")));
-    record("end", batch, value.end);
+    // Where lang-core's own stream end and batch parse disagree, ours can only equal one of them: such
+    // programs are counted and listed apart (ours is held to the stream end above), never dropped.
+    const selfDiffs = differences(batch, streamEnd);
+    if (selfDiffs.length) selfInconsistent.push({ program: current.name, keys: selfDiffs, reason: "lang-core's stream end differs from its own batch parse" });
+    else record("end", batch, value.end);
     continue;
   }
   if (value !== "=") current.ours = value;
@@ -166,5 +175,7 @@ console.log(
   `stream equality with @openuidev/lang-core ${langCoreVersion}: ${totals.programs} programs, ${totals.characters} characters streamed one at a time, ` +
   `${totals.prefixes} prefixes + ${totals.ends} end-of-stream checks, ${totals.mismatches} mismatches`,
 );
-if (reportPath) fs.writeFileSync(reportPath, JSON.stringify({ langCore: langCoreVersion, ...totals, byLibrary, failures }, null, 2) + "\n");
+console.log(`lang-core self-inconsistencies (stream end != its own batch parse): ${selfInconsistent.length}`);
+for (const s of selfInconsistent) console.log(`  ${s.program}: ${s.keys.join(", ")} (${s.reason})`);
+if (reportPath) fs.writeFileSync(reportPath, JSON.stringify({ langCore: langCoreVersion, ...totals, byLibrary, selfInconsistent, failures }, null, 2) + "\n");
 process.exit(totals.mismatches === 0 ? 0 : 1);

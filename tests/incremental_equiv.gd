@@ -1,6 +1,7 @@
 extends SceneTree
 
-## Incremental evaluation must equal a from-scratch parse at every push, and re-evaluation after
+## Incremental evaluation must equal a from-scratch parse at every push (a fresh stream parser given the whole
+## prefix at once; tools/stream_equality/run.mjs checks that one against lang-core), and re-evaluation after
 ## $state / Query changes must equal a from-scratch parse of the same text.
 
 const KEYS: Array[String] = ["root", "state", "errors", "errorObjects", "unresolved", "orphans", "incomplete", "statements"]
@@ -100,7 +101,6 @@ static func _extra_programs() -> Array[String]:
 
 func _stream(label: String, source: String, seed: int) -> bool:
 	var stream := OpenUIStreamParser.new(_library.spec, _library.functions, true)
-	var reference := OpenUIProgram.new(_library.spec, _library.functions, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 7919 + source.length()
 	var offset := 0
@@ -109,10 +109,7 @@ func _stream(label: String, source: String, seed: int) -> bool:
 		var chunk := source.substr(offset, size)
 		offset += chunk.length()
 		var actual := stream.push(chunk)
-		var text := stream.source_text()
-		var expected := reference.parse(text)
-		expected.errors = expected.errors.filter(func(error: Dictionary) -> bool: return error.code != "no-root")
-		expected.errorObjects = expected.errorObjects.filter(func(error: Dictionary) -> bool: return error.code != "no-root")
+		var expected := OpenUIStreamParser.new(_library.spec, _library.functions, true).push(source.substr(0, offset))
 		_checks += 1
 		_evaluated += stream.program().evaluated_count
 		_reused += stream.program().get("_statement_order").size() - stream.program().evaluated_count
