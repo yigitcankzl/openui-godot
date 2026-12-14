@@ -33,7 +33,7 @@ func _run() -> void:
 	await create_timer(0.4).timeout
 	await _snap("world.png")
 	# every default-library slot kind (sample 9), and an in-game Window (sample 10)
-	await _stream_to(9, 6, 0.62)
+	await _stream_to(9, 6, 0.27)
 	await _snap("multi-slot.png")
 	await _stream_to(10, 4, 0.74)
 	await create_timer(0.6).timeout
