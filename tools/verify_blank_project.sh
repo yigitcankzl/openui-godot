@@ -52,8 +52,9 @@ run_case() {
 	mkdir -p "$logs"
 	timeout 600 nice -n 10 "$GODOT" --headless --audio-driver Dummy --path "$dir" --import > "$logs/import.log" 2>&1 || true
 	# A first headless import sometimes exits before the fonts are imported (seen on 4.4.1 and 4.5.2 CI);
-	# a second pass finishes them and is a no-op otherwise.
-	timeout 600 nice -n 10 "$GODOT" --headless --audio-driver Dummy --path "$dir" --import >> "$logs/import.log" 2>&1 || true
+	# a second pass finishes them and is a no-op otherwise. Its log is kept but not checked: on 4.5.2 a
+	# re-import prints an engine-side "Caller thread can't call this function" from the editor's own thread.
+	timeout 600 nice -n 10 "$GODOT" --headless --audio-driver Dummy --path "$dir" --import > "$logs/import2.log" 2>&1 || true
 	timeout 300 nice -n 10 "$GODOT" --headless --audio-driver Dummy --path "$dir" > "$logs/run.log" 2>&1 || true
 	if ! grep -q "$marker" "$logs/run.log"; then
 		echo "blank project ($name) did not pass its scene check; see $logs/run.log" >&2
