@@ -156,9 +156,13 @@ func _exit_tree() -> void:
 
 ## Switches between live (with a question box) and recorded answers; tests call it directly.
 func configure(mode: String, proxy := "") -> void:
+	if client.is_active(): client.cancel()
 	live_mode = mode
 	proxy_base = proxy.strip_edges().trim_suffix("/")
 	quota = {}
+	status = "idle"
+	current = {}
+	_sync_buttons()
 	live_row.visible = not live_mode.is_empty()
 	recorded_row.visible = live_mode.is_empty()
 	recorded_title.text = "Ask"

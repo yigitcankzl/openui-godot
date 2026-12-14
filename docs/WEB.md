@@ -21,8 +21,9 @@ tag, and plays the picked one through the real streaming parser and renderer:
 
 The 9 Dec recorders did not log the model name, so those tags carry only the date. Every demo has Replay, Next
 and a 1×/2×/4× speed toggle, and a small note in its own HUD style: "Replay mode — recorded answers, no model
-calls. Add a key (desktop .env) or a proxy (web) for live." The Playground is unchanged: pasting is the visitor's
-own input, not a model call. `examples/launcher/demo_mode.gd` decides the mode and holds the shared helpers;
+calls. Add a key (desktop .env) or a proxy (web) for live." In the Playground, pasting is the visitor's own input,
+not a model call; its [Ask box](#ask-box-live-answers-in-the-playground) has its own switch,
+`window.OPENUI_ASK_PROXY`, and plays three recorded answers while that is empty. `examples/launcher/demo_mode.gd` decides the mode and holds the shared helpers;
 `examples/launcher/replay_choices.gd` is the card list. `tests/replay_mode_smoke.gd` checks both modes (live with a
 fake configuration that is never called), and `tools/shoot_replay_mode.gd` shoots every demo in replay mode.
 
@@ -106,6 +107,55 @@ every streamed chunk and every 0.42 s cursor blink, while nobody could see it. I
 shown, at most once per frame: 6.6 → 1.5 ms per push on desktop. What is left is mostly relayout of the anchor
 groups and scenery around the new parts, which runs on every push and is cheap enough not to throttle.
 
+## Ask box: live answers in the Playground
+
+The Playground's Ask box (top of the editor card, `examples/playground/playground_ask.gd`) sends a question
+to a model and streams the answer through `OpenUILLMClient` and `push()` into the panel (Intelligent UI
+library) or the 3D table (world parts): the same placeholders, library pick, stats and error list as a
+pasted answer. **Auto** picks the table when the question names a place, a fight or things on a table;
+**2D panel** and **3D world** force it.
+
+It is off by default. The "Web" preset's head sets `window.OPENUI_ASK_PROXY = ""` next to (and separate
+from) `OPENUI_WEB_PROXY`, so an export offers three recorded answers instead, with the note "Live answers
+are off on this build":
+
+| Choice | Question (as asked) | Renders |
+|--------|---------------------|---------|
+| Settings panel | A pause menu settings panel for my game: music and sound volume sliders, a difficulty select, a subtitles switch, and Save and Back buttons. | panel |
+| Quest log | A quest log for an RPG: three active quests with progress bars and gold rewards, and a small chart of XP earned this week. | panel |
+| Potion stall · 3D | A potion seller's stall at a forest crossroads: three potions with price tags on the counter and a pile of coins. | 3D table |
+
+Each is a real `qwen3-next-80b-instruct` answer recorded on 2026-12-14 through the proxy below
+(`tools/live-proxy/record_answers.sh`), stored as `examples/playground/ask/*.ouirec` with the question, model
+id as the API returned it, date and every chunk with its time, and replayed at that timing.
+
+![The Ask box in recorded mode: three recorded questions, the model and date, and a recorded settings panel streamed into the Playground](shots/playground-ask-recorded.png)
+
+To go live, run the proxy (`tools/live-proxy/`, Node stdlib, Docker image, Caddy `handle /api/*`; deploy
+steps in [its README](../tools/live-proxy/README.md)) and point the export at it:
+
+```bash
+tools/live-proxy/enable_ask.sh export/web https://openui-godot.yigitcankzl.dev/api
+```
+
+The browser then sends only `{"messages":[{"role":"user","content":"<question>"}]}` to
+`<base>/panel/chat/completions` or `<base>/world/chat/completions`; the proxy keeps that one message, adds
+the bundled system prompt for the mode (`tools/live-proxy/prompts/`, generated from the addon's prompt files
+by `tools/live-proxy/export_prompts.gd`), the model and a `max_tokens` cap, and streams back only the answer
+text. Limits (defaults): 8 answers per address per hour, 300 per UTC day for everyone, 8 KB bodies,
+500-character questions, 2048 tokens, 4 streams at once, one allowed origin. The status line shows
+"streaming / done / error" and "7 of 8 left this hour · 291 of 300 today" (`GET <base>/quota`). On a 429 it
+says which limit, when it comes back, and shows the recorded answers again.
+
+Desktop: the box is live with a key in `.env` (it then sends the same system prompt itself) or with the
+`OPENUI_ASK_PROXY` environment variable; `-- replay` forces the recorded answers. A refused or failed
+question leaves the last program in place; the stage is cleared only when the first chunk arrives. Tests:
+`tools/run_tests.sh ask_box_smoke` (recorded answers stream to the same tree as a one-shot render; a stub
+proxy for live and for 429) and `node --test tools/live-proxy/test/*.test.mjs` (limits, headers, prompt
+injection, SSE streaming and no key in any response, against a fake upstream; with `GODOT` set it also drives
+the desktop Playground through the real proxy). `tools/shoot_ask_box.gd` shoots the box (the live and limit
+shots use a fixed quota, no proxy).
+
 ## Sizes and load time (2026-12-12)
 
 | File | Raw | gzip -9 |
@@ -140,6 +190,7 @@ serves): 12.3 s, against 17.1 s for the 55 MB pack. On a real connection the dow
 | Brom's shop | Intro card explains replay mode; the room and NPCs render, Mara's board and Brom's counter play on open, **E** lists each NPC's recorded or hand-authored questions. |
 | Panels & 2D | Blacksmith recording on open under three recorded-prompt cards; **3** streams the KPI cards, bar chart and table. |
 | Playground | Ctrl+V and the Paste button replace the program, Stream and Render instantly work, `Y` cycles panel and world themes, the 3D table loads on the first world program. See [Playground](#playground). |
+| Playground Ask box | Recorded answers by default (three choices, model and date in the tooltip, "Live answers are off on this build"); live through `tools/live-proxy` once `OPENUI_ASK_PROXY` is set. See [Ask box](#ask-box-live-answers-in-the-playground). |
 
 No console errors or failed requests during the walk-through, and no key prompt (`web_test.mjs` and
 `web_playground_test.mjs`, 2026-12-12). Until then the adventure walk logged 12 `Parameter "material" is null`
