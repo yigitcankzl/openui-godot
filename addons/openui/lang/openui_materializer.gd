@@ -107,7 +107,7 @@ func _flush(frame: Dictionary) -> void:
 ## Report a cached lowering's errors and resolve its references again, in their original order.
 func _replay(entry: Dictionary) -> void:
 	if entry.sensitive: check.partial_reads += 1 # its enclosing lowerings depend on `partial` too
-	_frames.append({"trace": [], "refs": {}, "mark": check.errors.size()}) # absorbs the nested notes
+	_frames.append({}) # nested references are not recorded: they are in the cached trace already
 	for event in entry.trace:
 		if event is Dictionary: check.errors.append(event)
 		else: _resolve(event[1], event[0])
@@ -229,7 +229,7 @@ func _resolve(name: String, expr_mode: bool) -> Variant:
 	if _visited.has(name) or not syms.has(name):
 		unres.append(name)
 		return {"k": "ph", "n": name} if expr_mode else null
-	var parent: Variant = _frames.back() if not _frames.is_empty() else null
+	var parent: Variant = _frames.back() if not _frames.is_empty() and not _frames.back().is_empty() else null
 	if parent != null:
 		_flush(parent)
 		parent.trace.append([expr_mode, name])
