@@ -30,6 +30,7 @@ func _initialize() -> void:
 			"tail_stream": tail_stream.per_chunk, "tail_reparse": tail_reparse.per_chunk,
 		})
 	var frame := _stream_frames(_program(SIZES.large))
+	frame["medium"] = _stream_frames(_program(SIZES.medium))
 	var nested_rows: Array[Dictionary] = []
 	for label in ["medium", "large"]:
 		var nested := _program_nested(SIZES[label])
@@ -206,9 +207,12 @@ func _tables(rows: Array[Dictionary], frame: Dictionary) -> Array[String]:
 	for row in rows:
 		lines.append("| %s | %.3f | %.3f | %.3f | %.3f |" % [row.label, row.stream, row.reparse, row.tail_stream, row.tail_reparse])
 	lines.append_array(["", "### Streaming frame work", "",
-		"The 2,000-statement program through `OpenUIView.push()` at 40 evenly spaced 12-character updates (approximately 60 tokens/s at 20 provider flushes/s); intervening text is fast-forwarded in larger chunks. This is main-thread parser + evaluation + reconciliation work without artificial sleeping. Finalize is `end_stream()`: one full batch parse and reconcile.", "",
-		"| Updates | p50 (ms) | p95 (ms) | Max update (ms) | After root: updates | After root: p50 (ms) | After root: p95 (ms) | After root: max (ms) | Finalize (ms) |", "|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-		"| %d | %.2f | %.2f | %.2f | %d | %.2f | %.2f | %.2f | %.2f |" % [frame.updates, frame.p50, frame.p95, frame.max_update, frame.tail_updates, frame.tail_p50, frame.tail_p95, frame.tail_max, frame.finalize]])
+		"The 200- and 2,000-statement programs through `OpenUIView.push()` (placeholders on, the default) at 40 evenly spaced 12-character updates (approximately 60 tokens/s at 20 provider flushes/s); intervening text is fast-forwarded in larger chunks. This is main-thread parser + evaluation + reconciliation + placeholder work without artificial sleeping. Finalize is `end_stream()`: one full batch parse and reconcile.", "",
+		"| Program | Updates | p50 (ms) | p95 (ms) | Max update (ms) | After root: updates | After root: p50 (ms) | After root: p95 (ms) | After root: max (ms) | Finalize (ms) |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
+	for pair in [["medium", frame.get("medium", {})], ["large", frame]]:
+		var f: Dictionary = pair[1]
+		if f.is_empty(): continue
+		lines.append("| %s | %d | %.2f | %.2f | %.2f | %d | %.2f | %.2f | %.2f | %.2f |" % [pair[0], f.updates, f.p50, f.p95, f.max_update, f.tail_updates, f.tail_p50, f.tail_p95, f.tail_max, f.finalize])
 	lines.append_array(["", "### Same measurements, nested program", "",
 		"A realistic shape: a short root of sections, each section a list of 20 rows that stream in right after it (%d statements in the large case)." % SIZES.large, "",
 		"| Program | Stream parser, whole program (ms) | Full re-parse, whole program (ms) | Stream parser, after root (ms) | Full re-parse, after root (ms) |", "|---|---:|---:|---:|---:|"])
@@ -231,7 +235,7 @@ func _markdown(rows: Array[Dictionary], frame: Dictionary) -> String:
 		"- CPU: %s (%d logical cores)" % [OS.get_processor_name(), OS.get_processor_count()],
 		"- Renderer: headless; timings are averages of the fixed run counts in `tools/bench.gd` after one warm-up. The machine is shared with other jobs, so expect +-30% noise on single numbers.", "",
 		"## Result", "",
-		"Streaming cost no longer grows with the size of the program already received: completed statements are parsed once, only new or changed statements (and the statements that depend on them, including through `$state`) are evaluated, and `OpenUIView` reconciles only the changed subtrees. The numbers below compare this branch with the previous implementation, which re-parsed and re-evaluated the whole program on every `push()`.", "",
+		"Completed statements are lexed and parsed once, only new or changed statements (and the statements that depend on them, including through `$state`) are lowered again, and `OpenUIView` reconciles only the changed subtrees. Since 0.4.0 every push also builds the result the way `@openuidev/lang-core` does (a walk of the whole reference tree from the root, replaying cached lowerings), so a push still grows with the size of the program received, much more slowly than a full re-parse. The \"Before\" tables are the implementation that re-parsed and re-evaluated the whole program on every `push()`.", "",
 		"## After (incremental evaluation and reconcile)", ""]
 	lines.append_array(_tables(rows, frame))
 	var baseline := "res://docs/BENCH_BASELINE.md"
@@ -239,6 +243,7 @@ func _markdown(rows: Array[Dictionary], frame: Dictionary) -> String:
 		lines.append_array(["", "## Before (whole program re-parsed and re-evaluated on every push)", "", FileAccess.get_file_as_string(baseline).strip_edges()])
 	lines.append_array(["", "## What is still not incremental", "",
 		"- A statement that is itself long is lexed, parsed and evaluated again on every push until its newline arrives (the 2,000-reference root line costs up to 50 ms per update while it streams); a completed statement is never re-parsed.",
+		"- Building each push's result walks the whole reference tree from the root, as lang-core does (cached lowerings are replayed, not recomputed), and `OpenUIView` checks every rendered statement for pending slots unless its last check found them all filled. Both grow with the program: see the 200- and 2,000-statement rows above.",
 		"- Re-evaluating a statement costs time proportional to its own direct children (a flat 2,000-row list is about 4 ms to rebuild and validate); only statements that changed or read something that changed are rebuilt.",
 		"- `end()` / `end_stream()` still run one full batch parse and one full reconcile, so a stream always finishes on exactly the batch result (that is what `tests/stream_fuzz.gd` proves); this is a one-time cost per stream.",
 		"- Statements evaluated inside an `Each` body and calls to `@Random`, `@Pick`, `@Shuffle`, `@Now` and `@Today` are never cached. A statement shown in two places, or nodes whose position shifts as siblings arrive, make `OpenUIView` fall back to a full walk of the node tree (it still skips unchanged nodes by identity, but visits every node).", ""])
