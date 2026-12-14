@@ -5,7 +5,8 @@ extends Control
 ## kit or 3D world parts) or by hand. Panels render in OpenUIView; world programs render in the
 ## adventure's own table (OpenUIWorldView) inside a SubViewport. Stream replays the text through
 ## push() in chunks of a chosen size and rate; Y restyles without touching the program text.
-## Offline: no key, no model call.
+## The Ask box (playground_ask.gd) streams a model's answer into the same views: recorded answers by
+## default, live only with a proxy (window.OPENUI_ASK_PROXY) or, on desktop, a key in .env.
 
 const DISPLAY := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Regular.ttf")
 const ITALIC := preload("res://addons/openui_world/themes/paper/fonts/DMSerifDisplay-Italic.ttf")
@@ -13,6 +14,7 @@ const BODY := preload("res://addons/openui_world/themes/paper/fonts/Karla.ttf")
 const MONO := preload("res://addons/openui_world/themes/scifi/fonts/JetBrainsMono.ttf")
 const TITLE_STRIP := preload("res://addons/openui_world/themes/paper/cutouts/hud_title.png")
 const Clipboard := preload("res://examples/playground/playground_clipboard.gd")
+const Ask := preload("res://examples/playground/playground_ask.gd")
 
 const DESK := Color("201d19")
 const LAMP := Color("4a3d2c")
@@ -120,6 +122,11 @@ var last_result: Dictionary = {}
 var world_theme_index := 0
 
 var clipboard: Clipboard
+var ask_box: Ask
+## True while an Ask answer streams into the active view (the editor follows it, read-only).
+var _asking := false
+var _ask_chunks := 0
+var _ask_entry: Dictionary = {}
 var _chunks: PackedStringArray = []
 var _chunk_index := 0
 var _budget := 0.0
@@ -148,6 +155,10 @@ func _ready() -> void:
 	add_child(clipboard)
 	clipboard.pasted.connect(_on_clipboard_text)
 	clipboard.failed.connect(func(message: String) -> void: _set_status(message, true))
+	ask_box.requested.connect(_on_ask_requested)
+	ask_box.chunk.connect(_on_ask_chunk)
+	ask_box.finished.connect(_on_ask_finished)
+	ask_box.failed.connect(_on_ask_failed)
 	_fill_samples()
 	if _kept_text.is_empty():
 		_load_sample(0, false)
@@ -376,6 +387,7 @@ func _start_stream() -> void:
 
 
 func _stop_stream() -> void:
+	if _asking: _cancel_ask()
 	if not _streaming: return
 	_streaming = false
 	editor.editable = true
@@ -481,7 +493,8 @@ static func count_of(count: int, noun: String) -> String:
 func _publish(extra := {}) -> void:
 	if clipboard == null or not clipboard.web: return
 	var state := {"text_length": editor.text.length(), "text_head": editor.text.left(80), "library": library, "target": target,
-		"theme": current_theme_id(), "streaming": _streaming, "chunks": _chunks.size(), "frame": Engine.get_frames_drawn()}
+		"theme": current_theme_id(), "streaming": _streaming, "chunks": _chunks.size(), "frame": Engine.get_frames_drawn(),
+		"asking": _asking, "ask": ask_box.state()}
 	state.merge(extra, true)
 	clipboard.publish(state)
 
@@ -511,6 +524,93 @@ func _clear_tints() -> void:
 func _on_action(event: Dictionary) -> void:
 	var message := str(event.get("humanFriendlyMessage", ""))
 	_set_status("Action %s%s · in a game this goes back to the model or your code" % [str(event.get("type", "")), (": " + message) if not message.is_empty() else ""])
+
+
+# ------------------------------------------------------------------ ask box
+
+## A question (or a recorded one) is about to be answered: pick the library its prompt uses, get
+## that view ready (the 3D table loads the first time), then let the Ask box start the stream.
+func _on_ask_requested(entry: Dictionary) -> void:
+	_stop_stream()
+	library = "world" if str(entry.get("mode", "")) == "world" else "intelligent_ui"
+	library_pick.select(["default", "intelligent_ui", "game", "world"].find(library) + 1)
+	_update_target_chip()
+	if not _ensure_target():
+		_pending_action = _begin_ask.bind(entry)
+		return
+	_begin_ask(entry)
+
+
+func _begin_ask(entry: Dictionary) -> void:
+	_asking = true
+	_ask_entry = entry
+	_ask_chunks = 0
+	_pushed_chars = 0
+	_push_us = 0
+	_first_node_ms = -1.0
+	_first_node_chars = 0
+	_stream_started_us = Time.get_ticks_usec()
+	_set_status("Waiting for the first chunk...")
+	if not ask_box.start(entry): _asking = false
+
+
+## The first chunk clears the stage (a refused question leaves the last program in place); every
+## chunk goes into the editor (read-only while it streams) and through push().
+func _on_ask_chunk(text: String) -> void:
+	if not _asking: return
+	var view: Variant = _active_view()
+	if _ask_chunks == 0:
+		view.reset()
+		_clear_world_subtitle()
+		_set_editor_text("")
+		var how := DemoMode.tag(_ask_entry) if str(_ask_entry.get("source", "")) == "recorded" else "live answer"
+		_mark_custom("Asked: " + str(_ask_entry.get("question", "")), "%s · \"%s\"" % [how, _ask_entry.get("question", "")])
+		errors_list.clear()
+		errors_list.visible = false
+		editor.editable = false
+		progress.value = 0.0
+	editor.text += text
+	_set_text = editor.text
+	editor.set_caret_line(editor.get_line_count() - 1)
+	var started := Time.get_ticks_usec()
+	view.push(text)
+	_push_us += Time.get_ticks_usec() - started
+	_ask_chunks += 1
+	_pushed_chars += text.length()
+	if _first_node_ms < 0.0 and view.rendered_node_count() > 0:
+		_first_node_ms = (Time.get_ticks_usec() - _stream_started_us) / 1000.0
+		_first_node_chars = _pushed_chars
+	var live: Dictionary = view.last_result
+	stats_line.text = "%s · %s so far · %s" % [count_of(_ask_chunks, "chunk"), count_of((live.get("statements", []) as Array).size(), "statement"), count_of(view.rendered_node_count(), "node")]
+	_set_status("Streaming the answer...")
+
+
+func _on_ask_finished(_text: String) -> void:
+	if not _asking: return
+	_asking = false
+	editor.editable = true
+	var result: Dictionary = _active_view().end_stream()
+	var seconds := (Time.get_ticks_usec() - _stream_started_us) / 1000000.0
+	progress.value = 100.0
+	_report(result, "Answer streamed: %d chunks in %.1f s · %.2f ms per push" % [_ask_chunks, seconds, _push_us / 1000.0 / maxf(1.0, _ask_chunks)])
+
+
+func _on_ask_failed(message: String) -> void:
+	if not _asking: return
+	_asking = false
+	editor.editable = true
+	if _ask_chunks > 0:
+		_report(_active_view().end_stream(), "Answer cut off after %d chunks: %s" % [_ask_chunks, message])
+	else:
+		_set_status("No answer (%s) · the program above is unchanged" % message.trim_prefix("LLM endpoint returned "), true)
+
+
+func _cancel_ask() -> void:
+	_asking = false
+	editor.editable = true
+	ask_box.cancel()
+	var view: Variant = _active_view()
+	if view != null and bool(view.get("_streaming")): view.end_stream()
 
 
 # ------------------------------------------------------------------ themes
@@ -618,6 +718,9 @@ func _on_paste_pressed() -> void:
 func _on_clipboard_text(text: String, mode: String) -> void:
 	if text.strip_edges().is_empty():
 		_set_status("The clipboard is empty", true)
+		return
+	if ask_box.question_edit.has_focus():
+		ask_box.question_edit.insert_text_at_caret(text.strip_edges().replace("\n", " "))
 		return
 	_stop_stream()
 	if mode == "replace" or (mode == "auto" and not editor.has_focus()):
@@ -765,6 +868,8 @@ func _editor_card() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	card.add_child(column)
+	ask_box = Ask.new()
+	column.add_child(ask_box)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	column.add_child(head)

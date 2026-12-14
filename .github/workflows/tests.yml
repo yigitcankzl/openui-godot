@@ -62,3 +62,15 @@ jobs:
           name: test-logs-${{ strategy.job-index }}
           path: .home/test-logs/
           retention-days: 7
+
+  live-proxy:
+    name: Ask proxy (node --test, fake upstream)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Proxy tests
+        run: node --test tools/live-proxy/test/*.test.mjs
